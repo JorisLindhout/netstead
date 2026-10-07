@@ -183,6 +183,7 @@ Vapor → Condenser → Clearwater → stabilizes upgraded buildings
 | Processors | Gatherer, Kiln, Heart, Picker, Loom, Bench, Listener, Weaver, Hearth, Diver, Spanworks | Placeable on Land |
 | Logistics | Path, Junction, Store | Junction = flag handoff |
 | Demand | Neighbor | Appears on connected lands; consumes Comfort |
+| Dwelling | Lodging | Provides Room for Neighbors |
 | Wonder link | Deep Span | Built via Spanworks project |
 
 Exact counts can trim for the vertical slice (see Implementation plan).
@@ -217,6 +218,25 @@ Visible soft marks:
 ```
 Balance = average(Comfort, Warmth, Flow, Room)
 ```
+
+### Warmth (power)
+
+- Produced by the Warmth chain: Hearts burn Ember and emit Warmth into a **local supply** = the road-connected network they sit on (a Deep Span joins networks). The Nest has a tiny built-in glow so the first chain can bootstrap.
+- Nest / Stores buffer some spare Warmth.
+- Most working buildings draw Warmth (processors, Hearths, Spanworks; upgraded tiers draw more).
+- Meter = supply vs demand over a short window: plenty spare → high; barely enough → middling; deficit → low and buildings slow or pause (dim pulse), never explode.
+- Upgrades and Deep Spans are Warmth-hungry on purpose.
+- Player read: dim/slow glyphs when short; bright steady Hearts when healthy.
+
+### Room (Neighbor capacity)
+
+- Each Neighbor needs 1 Room. Room comes from the Nest (some at start) and **Lodgings** (soft roosts).
+- Meter = Room provided ÷ Neighbors present (capped at 100%).
+- Spanning to a new land spawns Neighbors → Room drops until you build Lodgings.
+- When short: Balance suffers and overcrowded Neighbors lose Comfort faster. No death / fail state.
+- Player read: snug Neighbors when fine; restless jitter when cramped.
+
+**Comfort is separate** — "are Neighbors getting enough Murmur?" You can have Room for everyone and still fail Comfort if the Murmur chain is broken.
 
 UI: four tiny indicators + one number. World-readability first (piles, dim Hearts, slow carriers).
 
@@ -295,32 +315,32 @@ Never required in UI: server, packet, bandwidth, ISP, TCP, cable landing station
 **First delivery = Phases 0–3 only.** Phases 4+ stay checked off as future todos.
 
 ### Phase 0 — Skeleton
-- [ ] Vite + TypeScript + Three.js app on an uncommon port
-- [ ] No UI framework; thin DOM overlay
-- [ ] Orthographic scene, soft ground, **mobile-first** pan/zoom (touch + mouse)
-- [ ] README with run instructions
-- [ ] Palette + primitive glyph helpers (no external models)
+- [x] Vite + TypeScript + Three.js app on an uncommon port
+- [x] No UI framework; thin DOM overlay
+- [x] Orthographic scene, soft ground, **mobile-first** pan/zoom (touch + mouse)
+- [x] README with run instructions
+- [x] Palette + primitive glyph helpers (no external models)
 
 ### Phase 1 — Logistics vertical slice
-- [ ] Land plate + place Nest, path, junction, Store (touch-friendly placement)
-- [ ] **One carrier per segment**, handoff at junctions
-- [ ] Visible goods as soft bodies; congestion piles
-- [ ] One mini-chain only to prove logistics: Grove → Picker → Fiber → Loom → Thread (or even shorter)
+- [x] Land plate + place Nest, path, junction, Store (touch-friendly placement)
+- [x] **One carrier per segment**, handoff at junctions
+- [x] Visible goods as soft bodies; congestion piles
+- [x] One mini-chain only to prove logistics: Grove → Picker → Fiber → Loom → Thread (or even shorter)
 
 ### Phase 2 — v1 economy (home land)
-- [ ] Warmth chain end-to-end
-- [ ] Softgoods chain end-to-end
-- [ ] Murmur chain + Neighbors + Comfort
-- [ ] Buildings consume Warmth
-- [ ] Soft meters + Balance (DOM overlay)
-- [ ] Tier 1→2 in-place upgrade on 1–2 building types
+- [x] Warmth chain end-to-end
+- [x] Softgoods chain end-to-end
+- [x] Murmur chain + Neighbors + Comfort
+- [x] Buildings consume Warmth
+- [x] Soft meters + Balance (DOM overlay)
+- [x] Tier 1→2 in-place upgrade on 1–2 building types
 
 ### Phase 3 — Span identity beat *(end of first build)*
-- [ ] Procedural 2-land map with Deep gap
-- [ ] Shell → Diver → Pearlstrand
-- [ ] Spanworks project → Deep Span
-- [ ] Connecting land **spawns new Neighbors** (demand creation)
-- [ ] High throughput across Span
+- [x] Procedural 2-land map with Deep gap
+- [x] Shell → Diver → Pearlstrand
+- [x] Spanworks project → Deep Span
+- [x] Connecting land **spawns new Neighbors** (demand creation)
+- [x] High throughput across Span
 
 ---
 
@@ -379,6 +399,17 @@ A player can, **on a phone-sized viewport**:
 Visuals stay glyph-based and soft throughout. No save/load yet.
 
 ---
+
+## Decisions for the first build
+
+- **Hex grid.** Buildings sit on a hex; each has a door Junction on its lower-right neighbor (Settlers flag). Paths run hex to hex between Junctions.
+- **Path gesture: drag.** Drag from a Junction (or building) along hexes; releasing on open land auto-places a Junction. Tapping a path hex with the Junction tool splits the segment (more carriers, more throughput).
+- **Construction is carried.** New sites request Fittings, which carriers deliver; the Nest starts with a stockpile to bootstrap.
+- **Harvesters** (Gatherer, Picker, Listener, Diver) must sit within 2 hexes of their source patch.
+- **Comfort is a carried good**: Hearth → Comfort → delivered to each Neighbor's door.
+- **Deep Span**: drag with the Span tool from a shore Junction across Deep to another land. A Spanworks on the same network gathers Pearlstrand + Fittings and draws heavy Warmth while building. The finished Span is one fast segment that carries several goods per trip.
+- **Upgrades**: Heart and Bench can go Tier 1 → 2.
+- Deep-only water, equal Balance weights, invented cozy pacing.
 
 ## Open choices (minor; builder may pick defaults)
 
