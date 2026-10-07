@@ -102,6 +102,8 @@ function emptyGoods(): Record<Good, number> {
 
 const HARVESTERS = new Set<BuildingKind>(['gatherer', 'picker', 'listener', 'diver']);
 
+export const NEED_SHORE_NODE = 'Start a Sea Cable from a Node on the shore.';
+
 export class World {
   readonly seed: number;
   tiles: Map<number, Tile>;
@@ -208,7 +210,7 @@ export class World {
     const t = this.tile(h);
     if (!def.placeable) return 'That can’t be placed.';
     if (!t || t.land < 0) return 'Buildings need land.';
-    if (!this.lands[t.land].reached) return 'That land isn’t reached yet — raise a Deep Span.';
+    if (!this.lands[t.land].reached) return 'That island is offline — lay a Sea Cable to it first.';
     if (t.patch) return `That hex is a ${PATCH_NAMES[t.patch]}.`;
     if (t.occ) return 'That hex is taken.';
     const doorHex = add(h, DOOR_DIR);
@@ -216,8 +218,8 @@ export class World {
     if (!door || door.land !== t.land || door.patch) return 'Needs open land on its lower-right for a door.';
     if (door.occ?.kind === 'building') return 'Needs open land on its lower-right for a door.';
     if (door.occ?.kind === 'junction' && this.junctions.get(door.occ.id)?.door != null)
-      return 'That door ring already serves a building.';
-    if (door.occ?.kind === 'road' && this.segments.get(door.occ.id)?.span) return 'Can’t put a door on a Span.';
+      return 'That door Node already serves a building.';
+    if (door.occ?.kind === 'road' && this.segments.get(door.occ.id)?.span) return 'Can’t put a door on a Sea Cable.';
     if (def.patch) {
       const near = this.patchTiles.some((p) => p.patch === def.patch && distance(p, h) <= TUNING.harvestReach);
       if (!near) return `Needs a ${PATCH_NAMES[def.patch]} within ${TUNING.harvestReach} hexes.`;
@@ -236,11 +238,11 @@ export class World {
 
   canJunction(h: Hex): string | null {
     const t = this.tile(h);
-    if (!t || t.land < 0 || !this.lands[t.land].reached) return 'Rings go on reached land.';
-    if (t.occ?.kind === 'junction') return 'There’s already a ring here.';
+    if (!t || t.land < 0 || !this.lands[t.land].reached) return 'Nodes go on land that’s online.';
+    if (t.occ?.kind === 'junction') return 'There’s already a Node here.';
     if (t.occ?.kind === 'road') {
       const s = this.segments.get(t.occ.id);
-      if (s?.span) return 'Can’t split a Span.';
+      if (s?.span) return 'Can’t split a Sea Cable.';
       return null;
     }
     if (t.occ || t.patch) return 'That hex is taken.';
@@ -254,12 +256,12 @@ export class World {
     return null;
   }
 
-  /** Validates a drawn path. Interior hexes must be open; ends may be rings, paths, or open land. */
+  /** Validates a drawn path. Interior hexes must be open; ends may be junctions, paths, or open land. */
   checkPath(path: Hex[]): string | null {
     if (path.length < 2) return 'Drag a little further.';
-    for (let i = 1; i < path.length; i++) if (!adjacent(path[i - 1], path[i])) return 'Paths step hex by hex.';
+    for (let i = 1; i < path.length; i++) if (!adjacent(path[i - 1], path[i])) return 'Links step hex by hex.';
     const keys = new Set(path.map((h) => hkey(h.q, h.r)));
-    if (keys.size !== path.length) return 'Paths can’t cross themselves.';
+    if (keys.size !== path.length) return 'Links can’t cross themselves.';
     const endOk = (h: Hex) => {
       const t = this.tile(h);
       if (!t || t.land < 0 || !this.lands[t.land].reached) return false;
@@ -267,11 +269,11 @@ export class World {
       if (t.occ?.kind === 'road') return !this.segments.get(t.occ.id)?.span;
       return !t.occ && !t.patch;
     };
-    if (!endOk(path[0]) || !endOk(path[path.length - 1])) return 'Paths must end on a ring or open land.';
-    for (let i = 1; i < path.length - 1; i++) if (!this.isFreeLand(path[i])) return 'Path is blocked.';
+    if (!endOk(path[0]) || !endOk(path[path.length - 1])) return 'Links must end on a Node or open land.';
+    for (let i = 1; i < path.length - 1; i++) if (!this.isFreeLand(path[i])) return 'Link is blocked.';
     const a = this.junctionAt(path[0]);
     const b = this.junctionAt(path[path.length - 1]);
-    if (a && b && a.id === b.id) return 'Path loops back on itself.';
+    if (a && b && a.id === b.id) return 'Link loops back on itself.';
     return null;
   }
 
@@ -287,18 +289,18 @@ export class World {
   checkSpan(from: Hex, to: Hex): { err: string | null; path: Hex[] } {
     const path = line(from, to);
     const sj = this.junctionAt(from);
-    if (!sj) return { err: 'Start a Span from a ring on the shore.', path };
-    if (!this.isShore(from)) return { err: 'That ring isn’t on the shore.', path };
+    if (!sj) return { err: NEED_SHORE_NODE, path };
+    if (!this.isShore(from)) return { err: 'That Node isn’t on the shore.', path };
     const st = this.tile(from)!;
     const et = this.tile(to);
-    if (!et || et.land < 0) return { err: 'End the Span on land across the Deep.', path };
-    if (et.land === st.land) return { err: 'Spans cross the Deep to another land.', path };
-    if (path.length - 1 > TUNING.spanworksMaxReach) return { err: 'Too far for one Span.', path };
+    if (!et || et.land < 0) return { err: 'Land the Sea Cable on an island across the sea.', path };
+    if (et.land === st.land) return { err: 'Sea Cables cross the sea to another island.', path };
+    if (path.length - 1 > TUNING.spanworksMaxReach) return { err: 'Too far for one Sea Cable.', path };
     for (let i = 1; i < path.length - 1; i++)
-      if ((this.tile(path[i])?.land ?? -1) >= 0) return { err: 'A Span crosses only Deep water.', path };
+      if ((this.tile(path[i])?.land ?? -1) >= 0) return { err: 'A Sea Cable runs only under open sea.', path };
     if (et.patch || (et.occ && et.occ.kind !== 'junction')) return { err: 'The far end needs open land.', path };
-    if (this.project) return { err: 'A Span is already being raised.', path };
-    if (!this.spanworksFor(sj.id)) return { err: 'Build a Spanworks on this network first.', path };
+    if (this.project) return { err: 'A Sea Cable is already being laid.', path };
+    if (!this.spanworksFor(sj.id)) return { err: 'Build a Cable Yard on this network first.', path };
     return { err: null, path };
   }
 
@@ -348,7 +350,7 @@ export class World {
     const j = this.junctions.get(t.occ.id)!;
     if (j.door != null) {
       const b = this.buildings.get(j.door);
-      if (b && (b.kind === 'nest' || b.kind === 'neighbor')) return `That ring is the ${BUILDINGS[b.kind].name}’s door.`;
+      if (b && (b.kind === 'nest' || b.kind === 'neighbor')) return `That Node is the ${BUILDINGS[b.kind].name}’s door.`;
     }
     if (this.project?.from === j.id) this.project = null;
     this.removeJunction(j);
@@ -1025,7 +1027,7 @@ export class World {
     const toTile = this.tile(p.to)!;
     if (toTile.occ && toTile.occ.kind !== 'junction') {
       this.project = null;
-      this.events.push({ type: 'toast', text: 'The Span’s far end got built over. Commission it again.' });
+      this.events.push({ type: 'toast', text: 'The Sea Cable’s landing spot got built over. Lay it again.' });
       this.version++;
       return;
     }
@@ -1041,7 +1043,7 @@ export class World {
       land.reached = true;
       land.timer = TUNING.neighborSpawnEvery - 4;
       this.events.push({ type: 'landReached', land: land.id });
-      this.events.push({ type: 'toast', text: 'The Span holds. A new land stirs — Neighbors are coming.' });
+      this.events.push({ type: 'toast', text: 'The Sea Cable is live. A new island comes online — Users are joining.' });
     }
     this.markDirty();
   }

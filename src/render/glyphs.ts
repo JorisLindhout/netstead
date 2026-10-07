@@ -144,19 +144,24 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
       part(glyph, G.sphere, P.cream, [0, 0.62, 0], [0.12, 0.08, 0.12]);
       break;
     case 'lodging':
-      part(glyph, G.sphere, P.clay, [0, 0.32, 0], [0.36, 0.32, 0.36]);
-      part(glyph, G.sphere, P.cream, [0, 0.76, 0], [0.24, 0.22, 0.24]);
-      part(glyph, G.sphere, P.clayLight, [0.3, 0.2, 0.2], [0.16, 0.16, 0.16]);
+      part(glyph, G.dome, P.clay, [0, 0, 0], [0.32, 0.24, 0.32]);
+      part(glyph, G.capsule, P.softInk, [0, 0.5, 0], [0.08, 0.6, 0.08]);
+      part(glyph, G.sphere, P.accent, [0, 0.92, 0], [0.1, 0.1, 0.1]);
+      part(glyph, G.thinRing, P.leaf, [0, 0.7, 0], [0.22, 0.22, 0.22], [Math.PI / 2, 0, 0]);
+      part(glyph, G.thinRing, P.leaf, [0, 0.82, 0], [0.34, 0.34, 0.34], [Math.PI / 2, 0, 0]);
       break;
     case 'gatherer':
-      part(glyph, G.bowl, P.cream, [0, 0.4, 0], [0.42, 0.36, 0.42]);
-      part(glyph, G.cyl, P.softInk, [0, 0.08, 0], [0.12, 0.16, 0.12]);
-      part(glyph, G.sphere, C.glow, [0, 0.46, 0], [0.18, 0.18, 0.18]);
+      part(glyph, G.cyl, P.softInk, [0, 0.2, 0], [0.06, 0.4, 0.06]);
+      part(glyph, G.box, 0x4a5f86, [0, 0.46, 0], [0.8, 0.05, 0.56], [-0.5, 0, 0]);
+      part(glyph, G.box, C.glow, [0, 0.47, 0.01], [0.74, 0.03, 0.04], [-0.5, 0, 0]);
+      part(glyph, G.sphere, C.glow, [0.3, 0.75, -0.2], [0.1, 0.1, 0.1]);
       break;
     case 'kiln':
-      part(glyph, G.cyl, P.clay, [0, 0.35, 0], [0.42, 0.7, 0.42]);
-      part(glyph, G.cone, P.clay, [0, 0.82, 0], [0.32, 0.26, 0.32]);
-      part(glyph, G.torus, C.ember, [0, 0.98, 0], [0.12, 0.12, 0.12], [Math.PI / 2, 0, 0]);
+      part(glyph, G.capsule, C.ember, [-0.2, 0.42, 0], [0.24, 0.5, 0.24]);
+      part(glyph, G.capsule, P.clay, [0.2, 0.36, 0], [0.24, 0.38, 0.24]);
+      part(glyph, G.cyl, P.ink, [-0.2, 0.84, 0], [0.07, 0.08, 0.07]);
+      part(glyph, G.cyl, P.ink, [0.2, 0.68, 0], [0.07, 0.08, 0.07]);
+      part(glyph, G.box, P.softInk, [0, 0.06, 0], [0.8, 0.12, 0.45]);
       break;
     case 'heart': {
       part(glyph, G.cyl, P.ink, [0, 0.08, 0], [0.3, 0.16, 0.3]);
@@ -165,10 +170,10 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
       break;
     }
     case 'picker':
-      part(glyph, G.capsule, P.leafDark, [0, 0.4, 0], [0.12, 0.5, 0.12]);
-      part(glyph, G.sphere, P.leaf, [0.22, 0.6, 0], [0.22, 0.1, 0.14], [0, 0, 0.5]);
-      part(glyph, G.sphere, P.leaf, [-0.22, 0.75, 0], [0.22, 0.1, 0.14], [0, 0, -0.5]);
-      part(glyph, G.sphere, C.fiber, [0, 0.95, 0], [0.14, 0.14, 0.14]);
+      part(glyph, G.cone, P.softInk, [0, 0.55, 0], [0.38, 0.5, 0.38], [Math.PI, 0, 0]);
+      part(glyph, G.cyl, P.clay, [0, 0.85, 0], [0.4, 0.08, 0.4]);
+      part(glyph, G.cyl, P.ink, [0, 0.18, 0], [0.06, 0.2, 0.06]);
+      part(glyph, G.dome, C.fiber, [0, 0, 0], [0.34, 0.12, 0.34]);
       break;
     case 'loom':
       part(glyph, G.capsule, P.clay, [-0.32, 0.4, 0], [0.12, 0.5, 0.12]);
@@ -248,24 +253,21 @@ export function makePatchGlyph(kind: PatchKind, seed: number): THREE.Group {
     g.add(mesh);
     return mesh;
   };
-  const P = PALETTE;
   switch (kind) {
     case 'spring': {
-      add(G.cyl, 0x9cc5cf, [0, 0.02, 0], [0.6, 0.05, 0.6]);
-      const ring = add(G.torus, 0xd6ecef, [0, 0.06, 0], [0.32, 0.32, 0.32]);
+      add(G.cyl, 0xf3d98a, [0, 0.02, 0], [0.6, 0.05, 0.6]);
+      const ring = add(G.torus, 0xfff1c2, [0, 0.06, 0], [0.32, 0.32, 0.32]);
       ring.rotation.x = Math.PI / 2;
       ring.userData.ripple = true;
-      add(G.sphere, GOOD_COLORS.glow, [0.12, 0.1, -0.1], [0.08, 0.08, 0.08]);
+      const sun = add(G.sphere, GOOD_COLORS.glow, [0, 0.16, 0], [0.16, 0.16, 0.16]);
+      (sun.material as THREE.MeshLambertMaterial).emissive = new THREE.Color(GOOD_COLORS.glow).multiplyScalar(0.4);
       break;
     }
     case 'grove':
       for (let i = 0; i < 3; i++) {
         const a = seed + i * 2.1;
-        const x = Math.cos(a) * 0.32;
-        const z = Math.sin(a) * 0.32;
-        const h = 0.4 + ((seed * (i + 3)) % 1) * 0.25;
-        add(G.capsule, P.leafDark, [x, h * 0.4, z], [0.06, h * 0.6, 0.06]);
-        add(G.sphere, i === 1 ? P.leafDark : P.leaf, [x, h + 0.12, z], [0.24, 0.22, 0.24]);
+        const r = 0.2 + ((seed * (i + 3)) % 1) * 0.1;
+        add(G.dome, i === 1 ? 0xd9c48f : GOOD_COLORS.fiber, [Math.cos(a) * 0.28, 0, Math.sin(a) * 0.28], [r + 0.08, r, r + 0.08]);
       }
       break;
     case 'wellspring':
@@ -282,7 +284,7 @@ export function makePatchGlyph(kind: PatchKind, seed: number): THREE.Group {
       break;
     case 'shell':
       add(G.cone, GOOD_COLORS.pearl, [-0.15, 0.16, 0], [0.16, 0.32, 0.16]).rotation.z = 0.6;
-      add(G.cone, 0xeadfd2, [0.18, 0.12, 0.12], [0.12, 0.24, 0.12]).rotation.z = -0.8;
+      add(G.cone, 0xe8a77a, [0.18, 0.12, 0.12], [0.12, 0.24, 0.12]).rotation.z = -0.8;
       add(G.sphere, GOOD_COLORS.pearl, [0.05, 0.06, -0.2], [0.09, 0.06, 0.09]);
       break;
   }

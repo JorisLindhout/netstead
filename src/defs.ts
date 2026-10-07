@@ -22,24 +22,24 @@ export const GOODS: readonly Good[] = [
 ];
 
 export const GOOD_NAMES: Record<Good, string> = {
-  glow: 'Glow',
-  ember: 'Ember',
-  fiber: 'Fiber',
-  thread: 'Thread',
-  fittings: 'Fittings',
-  whisper: 'Whisper',
-  murmur: 'Murmur',
-  comfort: 'Comfort',
-  pearl: 'Pearlstrand',
+  glow: 'Charge',
+  ember: 'Battery',
+  fiber: 'Silica',
+  thread: 'Fiber',
+  fittings: 'Hardware',
+  whisper: 'Bits',
+  murmur: 'Content',
+  comfort: 'Streams',
+  pearl: 'Copper',
 };
 
 export type PatchKind = 'spring' | 'grove' | 'wellspring' | 'shell';
 
 export const PATCH_NAMES: Record<PatchKind, string> = {
-  spring: 'Spring',
-  grove: 'Grove',
-  wellspring: 'Wellspring',
-  shell: 'Shell bed',
+  spring: 'Sunspot',
+  grove: 'Sand dune',
+  wellspring: 'Idea pool',
+  shell: 'Copper reef',
 };
 
 export type BuildingKind =
@@ -78,8 +78,8 @@ export interface BuildingDef {
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   nest: {
-    name: 'Nest',
-    blurb: 'Your starting hub. Holds goods, a little Warmth, and Room for a few Neighbors.',
+    name: 'Hub',
+    blurb: 'Your home base. Caches goods, keeps a little Power, and has Capacity for a few Users.',
     cost: 0,
     warmth: 0,
     room: 4,
@@ -87,24 +87,24 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     placeable: false,
   },
   store: {
-    name: 'Store',
-    blurb: 'Keeps spare goods close by and buffers a little Warmth.',
+    name: 'Cache',
+    blurb: 'Keeps spare goods close by and banks a little spare Power.',
     cost: 3,
     warmth: 0,
     storeCap: 30,
     placeable: true,
   },
   lodging: {
-    name: 'Lodging',
-    blurb: 'A soft roost. Gives Room for 3 Neighbors.',
+    name: 'Hotspot',
+    blurb: 'Gives Capacity for 3 more Users.',
     cost: 2,
     warmth: 0,
     room: 3,
     placeable: true,
   },
   gatherer: {
-    name: 'Gatherer',
-    blurb: 'Scoops Glow from a nearby Spring.',
+    name: 'Solar Panel',
+    blurb: 'Soaks up Charge from a nearby Sunspot.',
     cost: 2,
     output: 'glow',
     time: 6,
@@ -113,8 +113,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     placeable: true,
   },
   kiln: {
-    name: 'Kiln',
-    blurb: 'Bakes Glow into Ember.',
+    name: 'Battery Works',
+    blurb: 'Packs Charge into Batteries.',
     cost: 2,
     input: 'glow',
     output: 'ember',
@@ -123,8 +123,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     placeable: true,
   },
   heart: {
-    name: 'Heart',
-    blurb: 'Burns Ember and warms everything on its network.',
+    name: 'Power Station',
+    blurb: 'Drains Batteries to power everything on its network.',
     cost: 3,
     input: 'ember',
     warmth: 0,
@@ -132,8 +132,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     placeable: true,
   },
   picker: {
-    name: 'Picker',
-    blurb: 'Picks Fiber from a nearby Grove.',
+    name: 'Sifter',
+    blurb: 'Sifts Silica from a nearby Sand dune.',
     cost: 2,
     output: 'fiber',
     time: 6,
@@ -142,8 +142,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     placeable: true,
   },
   loom: {
-    name: 'Loom',
-    blurb: 'Spins Fiber into Thread.',
+    name: 'Glassworks',
+    blurb: 'Draws Silica into glass Fiber.',
     cost: 2,
     input: 'fiber',
     output: 'thread',
@@ -152,8 +152,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     placeable: true,
   },
   bench: {
-    name: 'Bench',
-    blurb: 'Shapes Thread into Fittings for building and upgrading.',
+    name: 'Workshop',
+    blurb: 'Turns Fiber into Hardware for building and upgrading.',
     cost: 2,
     input: 'thread',
     output: 'fittings',
@@ -163,8 +163,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     placeable: true,
   },
   listener: {
-    name: 'Listener',
-    blurb: 'Hears Whispers from a nearby Wellspring.',
+    name: 'Recorder',
+    blurb: 'Captures Bits from a nearby Idea pool.',
     cost: 2,
     output: 'whisper',
     time: 5,
@@ -173,8 +173,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     placeable: true,
   },
   weaver: {
-    name: 'Weaver',
-    blurb: 'Weaves Whispers into Murmur.',
+    name: 'Editor',
+    blurb: 'Edits Bits into Content.',
     cost: 2,
     input: 'whisper',
     output: 'murmur',
@@ -183,8 +183,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     placeable: true,
   },
   hearth: {
-    name: 'Hearth',
-    blurb: 'Turns Murmur into Comfort for Neighbors.',
+    name: 'Streamer',
+    blurb: 'Turns Content into Streams for Users.',
     cost: 2,
     input: 'murmur',
     output: 'comfort',
@@ -194,7 +194,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   },
   diver: {
     name: 'Diver',
-    blurb: 'Brings up Pearlstrand from a nearby Shell bed.',
+    blurb: 'Brings up Copper from a nearby Copper reef.',
     cost: 2,
     output: 'pearl',
     time: 10,
@@ -203,15 +203,15 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     placeable: true,
   },
   spanworks: {
-    name: 'Spanworks',
-    blurb: 'Gathers Pearlstrand and Fittings to raise a Deep Span. Very Warmth-hungry while working.',
+    name: 'Cable Yard',
+    blurb: 'Gathers Copper and Hardware to lay a Sea Cable. Very Power-hungry while working.',
     cost: 5,
     warmth: 6,
     placeable: true,
   },
   neighbor: {
-    name: 'Neighbor',
-    blurb: 'Wants Comfort and a bit of Room.',
+    name: 'User',
+    blurb: 'Wants Streams and a bit of Capacity.',
     cost: 0,
     warmth: 0,
     placeable: false,

@@ -90,9 +90,9 @@ new Input(canvas, renderer, {
         return;
       }
       case 'path':
-        return hud.toast('Drag from a ring (or a building) to lay a path.');
+        return hud.toast('Drag from a Node (or a building) to lay a Link.');
       case 'span':
-        return hud.toast('Drag from a shore ring across the Deep to the far land.');
+        return hud.toast('Drag from a shore Node across the sea to the far island.');
       case 'junction':
         return report(world.placeJunction(h));
       case 'clear':
@@ -140,7 +140,7 @@ new Input(canvas, renderer, {
       if (h && !eq(h, spanFrom)) {
         const err = world.commissionSpan(spanFrom, h);
         report(err);
-        if (!err) hud.toast('Span commissioned. Feed the Spanworks Pearlstrand and Fittings.');
+        if (!err) hud.toast('Sea Cable planned. Feed the Cable Yard Copper and Hardware.');
       }
     }
     this.drawCancel();
@@ -212,31 +212,31 @@ function buildingStatus(b: Building): string {
   const connected = !!door && door.segs.length > 0;
   if (b.state === 'site' || b.state === 'upgrading') {
     const verb = b.state === 'site' ? 'Being built' : 'Upgrading';
-    if (b.got < b.need) return `${verb} — Fittings ${b.got}/${b.need}${connected ? '' : ' · draw a path to its ring'}`;
-    return `${verb} — settling in ${pct(b.buildProgress)}`;
+    if (b.got < b.need) return `${verb} — Hardware ${b.got}/${b.need}${connected ? '' : ' · link its Node to the network'}`;
+    return `${verb} — booting ${pct(b.buildProgress)}`;
   }
   if (b.kind === 'neighbor') {
     const { room, neighbors } = world.stats;
-    const mood = b.sat > 0.7 ? 'Snug' : b.sat > 0.35 ? 'Wanting Comfort' : 'Restless';
-    return `${mood} · ${pct(b.sat)} content · Comfort held ${b.inv.comfort}${neighbors > room ? ' · cramped (short on Room)' : ''}${connected ? '' : ' · not connected'}`;
+    const mood = b.sat > 0.7 ? 'Happy' : b.sat > 0.35 ? 'Wants Streams' : 'Grumpy';
+    return `${mood} · Joy ${pct(b.sat)} · Streams queued ${b.inv.comfort}${neighbors > room ? ' · crowded (short on Capacity)' : ''}${connected ? '' : ' · offline'}`;
   }
   if (b.kind === 'heart') {
     const out = b.tier === 2 ? TUNING.heartWarmthT2 : TUNING.heartWarmth;
-    return b.working ? `Glowing · +${out} Warmth · Ember ${b.inv.ember}` : 'Cold — needs Ember';
+    return b.working ? `Online · +${out} Power · Batteries ${b.inv.ember}` : 'Offline — needs Batteries';
   }
   if (def.storeCap) {
     const goods = GOODS.filter((g) => b.inv[g] > 0).map((g) => `${GOOD_NAMES[g]} ${b.inv[g]}`);
-    return `${goods.join(' · ') || 'Empty'} · Warmth saved ${Math.round(b.charge)}`;
+    return `${goods.join(' · ') || 'Empty'} · Power banked ${Math.round(b.charge)}`;
   }
-  if (b.kind === 'lodging') return `Room for ${def.room} Neighbors`;
+  if (b.kind === 'lodging') return `Capacity for ${def.room} Users`;
   if (b.kind === 'spanworks') {
     const p = world.project;
-    if (!p) return 'Ready. Use Span → Deep Span and drag from a shore ring.';
-    return `Raising the Span ${pct(p.progress)} · Pearlstrand ${p.pearl}/${TUNING.spanPearl} · Fittings ${p.fittings}/${TUNING.spanFittings}${b.working && b.warm < 1 ? ' · dim, short on Warmth' : ''}`;
+    if (!p) return 'Ready. Pick the Sea Cable tool and drag from a shore Node.';
+    return `Laying the Sea Cable ${pct(p.progress)} · Copper ${p.pearl}/${TUNING.spanPearl} · Hardware ${p.fittings}/${TUNING.spanFittings}${b.working && b.warm < 1 ? ' · slowed, short on Power' : ''}`;
   }
-  if (!connected) return 'Not connected — draw a path to its ring.';
-  if (b.wantWork && b.warm < 0.25) return 'Too cold to work — needs Warmth';
-  if (b.working) return `Working${b.warm < 1 ? ' (dim — short on Warmth)' : ''}`;
+  if (!connected) return 'Offline — link its Node to the network.';
+  if (b.wantWork && b.warm < 0.25) return 'No Power — can’t work';
+  if (b.working) return `Working${b.warm < 1 ? ' (slowed — short on Power)' : ''}`;
   if (b.out >= TUNING.outputCap) return `${GOOD_NAMES[def.output!]} piling up — nothing needs it`;
   if (def.input && b.inv[def.input] === 0) return `Waiting for ${GOOD_NAMES[def.input]}`;
   return 'Resting';
@@ -261,25 +261,25 @@ function inspectHtml(): string | null {
     const j = world.junctions.get(selection.id);
     if (!j) return null;
     const door = j.door != null ? world.buildings.get(j.door) : undefined;
-    title = door ? `${BUILDINGS[door.kind].name}’s ring` : 'Ring';
-    status = j.items.length ? `${j.items.length} goods waiting${j.items.length >= 6 ? ' — a bit of a pile-up' : ''}` : 'Clear';
-    blurb = 'Goods hand off here. Split long paths with more rings so more carriers can help.';
+    title = door ? `${BUILDINGS[door.kind].name}’s Node` : 'Node';
+    status = j.items.length ? `${j.items.length} goods queued${j.items.length >= 6 ? ' — getting congested' : ''}` : 'Clear';
+    blurb = 'Goods hop between carriers here. Split long Links with more Nodes so more carriers can help.';
     if (!door || (door.kind !== 'nest' && door.kind !== 'neighbor'))
       actions.push('<button data-action="clear" class="soft">Clear</button>');
   } else {
     const s = world.segments.get(selection.id);
     if (!s) return null;
     const c = s.carrier;
-    title = s.span ? 'Deep Span' : 'Path';
+    title = s.span ? 'Sea Cable' : 'Link';
     status =
       c.blocked > 0
-        ? 'Carrier waiting — the next ring is full'
+        ? 'Carrier waiting — the next Node is full'
         : c.state === 'idle'
           ? 'Carrier resting'
           : c.state === 'fetch'
             ? 'Carrier fetching'
             : `Carrying ${c.load.map((i) => GOOD_NAMES[i.good]).join(', ')}`;
-    blurb = s.span ? 'A proud soft tube across the Deep. Carries several goods at once.' : `${s.len} hexes, one carrier.`;
+    blurb = s.span ? 'A big cable under the sea. Carries several goods at once.' : `${s.len} hexes, one carrier.`;
     if (!s.span) actions.push('<button data-action="clear" class="soft">Clear</button>');
   }
   return `<div class="inspect-head"><strong>${title}</strong><button data-action="close" class="x" aria-label="Close">×</button></div>
@@ -307,23 +307,23 @@ function has(kind: BuildingKind, activeOnly = false): boolean {
 function currentHint(): string {
   const far = world.lands[1];
   const m = world.meters;
-  if (world.segments.size === 0) return 'Ways → Path, then drag from the Nest’s ring (just below-right of it).';
-  if (!has('heart')) return 'Warmth: Gatherer by a Spring → Kiln → Heart. Link each ring with paths.';
-  if (!has('bench')) return 'Softgoods: Picker by a Grove → Loom → Bench keeps Fittings coming.';
-  if (!has('hearth')) return 'Neighbors want Comfort: Listener by a Wellspring → Weaver → Hearth. Path to each Neighbor.';
-  if (m.warmth < 0.35) return 'Things are dimming. More Ember for your Hearts, another Heart, or an upgrade.';
-  if (m.flow < 0.4) return 'Goods are piling at a ring. Split long paths with Rings, or lay a second path around it.';
+  if (world.segments.size === 0) return 'Network → Link, then drag from the Hub’s Node (just below-right of it).';
+  if (!has('heart')) return 'Power: Solar Panel by a Sunspot → Battery Works → Power Station. Link their Nodes.';
+  if (!has('bench')) return 'Hardware: Sifter by a Sand dune → Glassworks → Workshop keeps Hardware coming.';
+  if (!has('hearth')) return 'Users want Streams: Recorder by an Idea pool → Editor → Streamer. Link each User.';
+  if (m.warmth < 0.35) return 'Running low on Power. More Batteries, another Power Station, or an upgrade.';
+  if (m.flow < 0.4) return 'Goods are congested at a Node. Split long Links with Nodes, or add a second route.';
   if (!far.reached) {
     const p = world.project;
-    if (p) return `The Span rises — Pearlstrand ${p.pearl}/${TUNING.spanPearl}, Fittings ${p.fittings}/${TUNING.spanFittings}, ${pct(p.progress)}.`;
-    if (has('spanworks', true)) return 'Span → Deep Span: drag from a shore ring across the Deep to the far land.';
-    if (m.balance >= 80) return 'Your hamlet is calm. Call it a day — or reach the far shore: Diver + Spanworks.';
-    return 'Keep the hamlet in Balance. When ready: Diver by a Shell bed, then a Spanworks.';
+    if (p) return `Laying the Sea Cable — Copper ${p.pearl}/${TUNING.spanPearl}, Hardware ${p.fittings}/${TUNING.spanFittings}, ${pct(p.progress)}.`;
+    if (has('spanworks', true)) return 'Pick the Sea Cable tool and drag from a shore Node across the sea to the far island.';
+    if (m.balance >= 80) return 'Your little network is stable. Log off happy — or reach the far island: Diver + Cable Yard.';
+    return 'Keep Uptime high. When ready: Diver by a Copper reef, then a Cable Yard.';
   }
-  if (world.stats.neighbors > world.stats.room) return 'New Neighbors need Room — build Lodgings.';
-  if (m.comfort < 0.6) return 'Carry Comfort across the Span to the new Neighbors — paths on the far land too.';
-  if (m.balance >= 80) return 'The wider nest is in Balance. Rest here, or keep growing.';
-  return 'Watch for piles at rings and dim glyphs — that’s where to help.';
+  if (world.stats.neighbors > world.stats.room) return 'New Users need Capacity — build Hotspots.';
+  if (m.comfort < 0.6) return 'Get Streams across the Sea Cable to the new Users — Link them up on the far island too.';
+  if (m.balance >= 80) return 'The wider network is stable. Rest here, or keep growing.';
+  return 'Watch for congested Nodes and slowed buildings — that’s where to help.';
 }
 
 // ------------------------------------------------------------------- loop

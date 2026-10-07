@@ -19,13 +19,13 @@ export const PALETTE = {
 export const GOOD_COLORS = {
   glow: 0xf6d26b,
   ember: 0xe2704a,
-  fiber: 0xa8c68f,
-  thread: 0x5e8a5a,
-  fittings: 0xb9805e,
+  fiber: 0xe6d3a3,
+  thread: 0x6cc3c8,
+  fittings: 0x8d96a6,
   whisper: 0xb8c4da,
   murmur: 0x8e86b5,
   comfort: 0xe99a9a,
-  pearl: 0xf4f1ea,
+  pearl: 0xd4844f,
 } as const;
 
 export function css(hex: number): string {

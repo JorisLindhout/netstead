@@ -12,10 +12,10 @@ interface ToolInfo {
 
 const WAY_TOOLS: Record<'look' | 'path' | 'junction' | 'clear' | 'span', ToolInfo> = {
   look: { label: 'Look', color: PALETTE.softInk },
-  path: { label: 'Path', color: PALETTE.clayLight },
-  junction: { label: 'Ring', color: PALETTE.ink },
+  path: { label: 'Link', color: PALETTE.clayLight },
+  junction: { label: 'Node', color: PALETTE.ink },
   clear: { label: 'Clear', color: PALETTE.clay },
-  span: { label: 'Deep Span', color: PALETTE.accent },
+  span: { label: 'Sea Cable', color: PALETTE.accent },
 };
 
 const BUILDING_COLORS: Partial<Record<BuildingKind, number>> = {
@@ -24,7 +24,7 @@ const BUILDING_COLORS: Partial<Record<BuildingKind, number>> = {
   gatherer: GOOD_COLORS.glow,
   kiln: GOOD_COLORS.ember,
   heart: PALETTE.accent,
-  picker: PALETTE.leaf,
+  picker: GOOD_COLORS.fiber,
   loom: GOOD_COLORS.thread,
   bench: GOOD_COLORS.fittings,
   listener: GOOD_COLORS.whisper,
@@ -41,18 +41,18 @@ export function toolInfo(id: ToolId): ToolInfo {
 }
 
 const GROUPS: { id: string; label: string; tools: ToolId[] }[] = [
-  { id: 'ways', label: 'Ways', tools: ['path', 'junction', 'store', 'clear'] },
-  { id: 'warmth', label: 'Warmth', tools: ['gatherer', 'kiln', 'heart'] },
-  { id: 'soft', label: 'Softgoods', tools: ['picker', 'loom', 'bench'] },
-  { id: 'neighbors', label: 'Neighbors', tools: ['listener', 'weaver', 'hearth', 'lodging'] },
-  { id: 'span', label: 'Span', tools: ['diver', 'spanworks', 'span'] },
+  { id: 'ways', label: 'Network', tools: ['path', 'junction', 'store', 'clear'] },
+  { id: 'warmth', label: 'Power', tools: ['gatherer', 'kiln', 'heart'] },
+  { id: 'soft', label: 'Hardware', tools: ['picker', 'loom', 'bench'] },
+  { id: 'neighbors', label: 'Users', tools: ['listener', 'weaver', 'hearth', 'lodging'] },
+  { id: 'span', label: 'Sea Cable', tools: ['diver', 'spanworks', 'span'] },
 ];
 
 const METERS: { key: keyof Omit<Meters, 'balance'>; label: string; color: number }[] = [
-  { key: 'comfort', label: 'Comfort', color: GOOD_COLORS.comfort },
-  { key: 'warmth', label: 'Warmth', color: PALETTE.accent },
+  { key: 'comfort', label: 'Joy', color: GOOD_COLORS.comfort },
+  { key: 'warmth', label: 'Power', color: PALETTE.accent },
   { key: 'flow', label: 'Flow', color: PALETTE.clay },
-  { key: 'room', label: 'Room', color: PALETTE.leaf },
+  { key: 'room', label: 'Capacity', color: PALETTE.leaf },
 ];
 
 export interface HudCallbacks {
@@ -100,14 +100,14 @@ export class Hud {
       this.meterBoxes.set(m.key, box);
     }
     const bal = el('div', 'balance');
-    bal.append(el('span', 'balance-label', 'Balance'));
+    bal.append(el('span', 'balance-label', 'Uptime'));
     this.balance = el('span', 'balance-value', '100');
     bal.append(this.balance);
     meters.append(bal);
 
     const side = el('div', 'top-side');
     this.fittings = el('span', 'chip', '◆ 0');
-    this.fittings.title = 'Fittings in your Nest and Stores';
+    this.fittings.title = 'Hardware in your Hub and Caches';
     this.speedBtn = el('button', 'chip chip-btn', '1×');
     this.speedBtn.addEventListener('click', () => this.cb.cycleSpeed());
     side.append(this.fittings, this.speedBtn);
@@ -177,7 +177,7 @@ export class Hud {
       this.meterFills.get(def.key)!.style.width = `${Math.round(v * 100)}%`;
       this.meterBoxes.get(def.key)!.classList.toggle('low', v < 0.4);
     }
-    this.balance.textContent = String(m.balance);
+    this.balance.textContent = `${m.balance}%`;
     this.fittings.textContent = `◆ ${fittings}`;
   }
 
