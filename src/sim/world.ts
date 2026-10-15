@@ -1,11 +1,17 @@
+import { copy } from '../copy';
 import {
   BUILDINGS,
   type BuildingKind,
   type Good,
   GOODS,
+  type PatchKind,
   PATCH_NAMES,
+  PATCH_WEALTH_FLOOR,
   START_STOCK,
   TUNING,
+  moodPace,
+  needsCrew,
+  patchYield,
 } from '../defs';
 import { type Hex, DOOR_DIR, add, adjacent, distance, eq, hkey, line, neighbors } from '../hex';
 import { generateMap, type Land, type Tile } from './mapgen';
@@ -38,6 +44,8 @@ export interface Carrier {
   load: Item[];
   blocked: number;
   moving: boolean;
+  sat: number;
+  phone: boolean;
 }
 
 export interface Segment {
@@ -58,7 +66,7 @@ export interface Building {
   land: number;
   door: number;
   tier: 1 | 2;
-  state: 'site' | 'active' | 'upgrading';
+  state: 'site' | 'empty' | 'active' | 'upgrading';
   need: number;
   got: number;
   buildProgress: number;
@@ -75,6 +83,19 @@ export interface Building {
   charge: number;
   sat: number;
   starved: number;
+}
+
+export interface Worker {
+  id: number;
+  home: number;
+  job: number | null;
+  sat: number;
+  state: 'home' | 'walk' | 'job';
+  phone: boolean;
+  /** Junction ids from current position toward the destination. */
+  path: number[];
+  pathI: number;
+  along: number;
 }
 
 export interface SpanProject {
@@ -94,7 +115,7 @@ export interface Meters {
   balance: number;
 }
 
-export type WorldEvent = { type: 'toast'; text: string } | { type: 'landReached'; land: number };
+export type WorldEvent = { type: 'toast'; text: string } | { type: 'landReached'; land: number } | { type: 'riot' };
 
 function emptyGoods(): Record<Good, number> {
   return Object.fromEntries(GOODS.map((g) => [g, 0])) as Record<Good, number>;
@@ -102,7 +123,29 @@ function emptyGoods(): Record<Good, number> {
 
 const HARVESTERS = new Set<BuildingKind>(['gatherer', 'picker', 'listener', 'diver']);
 
-export const NEED_SHORE_NODE = 'Start a Sea Cable from a Node on the shore.';
+function hireScore(kind: BuildingKind): number {
+  switch (kind) {
+    case 'heart':
+      return 0;
+    case 'gatherer':
+    case 'kiln':
+    case 'picker':
+    case 'loom':
+    case 'bench':
+    case 'diver':
+      return 1;
+    case 'hearth':
+    case 'weaver':
+    case 'listener':
+      return 2;
+    case 'spanworks':
+      return 3;
+    default:
+      return 4;
+  }
+}
+
+export const NEED_SHORE_NODE = copy.place.needShoreNode;
 
 export class World {
   readonly seed: number;
@@ -117,8 +160,12 @@ export class World {
   /** Bumped on every structural change so views can resync static meshes. */
   version = 0;
   meters: Meters = { comfort: 1, warmth: 1, flow: 1, room: 1, balance: 100 };
-  stats = { supply: 0, demand: 0, room: 0, neighbors: 0, charge: 0 };
+  workers = new Map<number, Worker>();
+  stats = { supply: 0, demand: 0, room: 0, neighbors: 0, jobs: 0, staffed: 0, charge: 0 };
   events: WorldEvent[] = [];
+  /** Seconds Joy has been under the riot line. */
+  riotAge = 0;
+  lost = false;
 
   private nextId = 1;
   private comp = new Map<number, number>();
@@ -141,8 +188,7 @@ export class World {
     nest.charge = TUNING.chargeCap;
     for (const [g, n] of Object.entries(START_STOCK)) nest.inv[g as Good] = n;
 
-    const home = this.lands[0];
-    for (const spot of home.neighborSpots) this.spawnNeighbor(home, spot);
+    this.fillBeds(nest);
   }
 
   // ---------------------------------------------------------------- queries
@@ -208,21 +254,21 @@ export class World {
   canPlace(kind: BuildingKind, h: Hex): string | null {
     const def = BUILDINGS[kind];
     const t = this.tile(h);
-    if (!def.placeable) return 'That can’t be placed.';
-    if (!t || t.land < 0) return 'Buildings need land.';
-    if (!this.lands[t.land].reached) return 'That island is offline — lay a Sea Cable to it first.';
-    if (t.patch) return `That hex is a ${PATCH_NAMES[t.patch]}.`;
-    if (t.occ) return 'That hex is taken.';
+    if (!def.placeable) return copy.place.cantPlace;
+    if (!t || t.land < 0) return copy.place.needLand;
+    if (!this.lands[t.land].reached) return copy.place.islandOffline;
+    if (t.patch) return copy.place.patchHex(PATCH_NAMES[t.patch]);
+    if (t.occ) return copy.place.hexTaken;
     const doorHex = add(h, DOOR_DIR);
     const door = this.tile(doorHex);
-    if (!door || door.land !== t.land || door.patch) return 'Needs open land on its lower-right for a door.';
-    if (door.occ?.kind === 'building') return 'Needs open land on its lower-right for a door.';
+    if (!door || door.land !== t.land || door.patch) return copy.place.needDoorLand;
+    if (door.occ?.kind === 'building') return copy.place.needDoorLand;
     if (door.occ?.kind === 'junction' && this.junctions.get(door.occ.id)?.door != null)
-      return 'That door Node already serves a building.';
-    if (door.occ?.kind === 'road' && this.segments.get(door.occ.id)?.span) return 'Can’t put a door on a Sea Cable.';
+      return copy.place.doorTaken;
+    if (door.occ?.kind === 'road' && this.segments.get(door.occ.id)?.span) return copy.place.doorOnSpan;
     if (def.patch) {
       const near = this.patchTiles.some((p) => p.patch === def.patch && distance(p, h) <= TUNING.harvestReach);
-      if (!near) return `Needs a ${PATCH_NAMES[def.patch]} within ${TUNING.harvestReach} hexes.`;
+      if (!near) return copy.place.needPatch(PATCH_NAMES[def.patch], TUNING.harvestReach);
     }
     return null;
   }
@@ -238,14 +284,14 @@ export class World {
 
   canJunction(h: Hex): string | null {
     const t = this.tile(h);
-    if (!t || t.land < 0 || !this.lands[t.land].reached) return 'Nodes go on land that’s online.';
-    if (t.occ?.kind === 'junction') return 'There’s already a Node here.';
+    if (!t || t.land < 0 || !this.lands[t.land].reached) return copy.place.nodesNeedLand;
+    if (t.occ?.kind === 'junction') return copy.place.nodeExists;
     if (t.occ?.kind === 'road') {
       const s = this.segments.get(t.occ.id);
-      if (s?.span) return 'Can’t split a Sea Cable.';
+      if (s?.span) return copy.place.cantSplitSpan;
       return null;
     }
-    if (t.occ || t.patch) return 'That hex is taken.';
+    if (t.occ || t.patch) return copy.place.hexTaken;
     return null;
   }
 
@@ -258,10 +304,10 @@ export class World {
 
   /** Validates a drawn path. Interior hexes must be open; ends may be junctions, paths, or open land. */
   checkPath(path: Hex[]): string | null {
-    if (path.length < 2) return 'Drag a little further.';
-    for (let i = 1; i < path.length; i++) if (!adjacent(path[i - 1], path[i])) return 'Links step hex by hex.';
+    if (path.length < 2) return copy.place.dragFurther;
+    for (let i = 1; i < path.length; i++) if (!adjacent(path[i - 1], path[i])) return copy.place.linksStep;
     const keys = new Set(path.map((h) => hkey(h.q, h.r)));
-    if (keys.size !== path.length) return 'Links can’t cross themselves.';
+    if (keys.size !== path.length) return copy.place.linksNoLoop;
     const endOk = (h: Hex) => {
       const t = this.tile(h);
       if (!t || t.land < 0 || !this.lands[t.land].reached) return false;
@@ -269,11 +315,11 @@ export class World {
       if (t.occ?.kind === 'road') return !this.segments.get(t.occ.id)?.span;
       return !t.occ && !t.patch;
     };
-    if (!endOk(path[0]) || !endOk(path[path.length - 1])) return 'Links must end on a Node or open land.';
-    for (let i = 1; i < path.length - 1; i++) if (!this.isFreeLand(path[i])) return 'Link is blocked.';
+    if (!endOk(path[0]) || !endOk(path[path.length - 1])) return copy.place.linksNeedEnds;
+    for (let i = 1; i < path.length - 1; i++) if (!this.isFreeLand(path[i])) return copy.place.linkBlocked;
     const a = this.junctionAt(path[0]);
     const b = this.junctionAt(path[path.length - 1]);
-    if (a && b && a.id === b.id) return 'Link loops back on itself.';
+    if (a && b && a.id === b.id) return copy.place.linkLoops;
     return null;
   }
 
@@ -290,17 +336,17 @@ export class World {
     const path = line(from, to);
     const sj = this.junctionAt(from);
     if (!sj) return { err: NEED_SHORE_NODE, path };
-    if (!this.isShore(from)) return { err: 'That Node isn’t on the shore.', path };
+    if (!this.isShore(from)) return { err: copy.place.notShore, path };
     const st = this.tile(from)!;
     const et = this.tile(to);
-    if (!et || et.land < 0) return { err: 'Land the Sea Cable on an island across the sea.', path };
-    if (et.land === st.land) return { err: 'Sea Cables cross the sea to another island.', path };
-    if (path.length - 1 > TUNING.spanworksMaxReach) return { err: 'Too far for one Sea Cable.', path };
+    if (!et || et.land < 0) return { err: copy.place.landOnIsland, path };
+    if (et.land === st.land) return { err: copy.place.mustCrossSea, path };
+    if (path.length - 1 > TUNING.spanworksMaxReach) return { err: copy.place.spanTooFar, path };
     for (let i = 1; i < path.length - 1; i++)
-      if ((this.tile(path[i])?.land ?? -1) >= 0) return { err: 'A Sea Cable runs only under open sea.', path };
-    if (et.patch || (et.occ && et.occ.kind !== 'junction')) return { err: 'The far end needs open land.', path };
-    if (this.project) return { err: 'A Sea Cable is already being laid.', path };
-    if (!this.spanworksFor(sj.id)) return { err: 'Build a Cable Yard on this network first.', path };
+      if ((this.tile(path[i])?.land ?? -1) >= 0) return { err: copy.place.spanOpenSea, path };
+    if (et.patch || (et.occ && et.occ.kind !== 'junction')) return { err: copy.place.farEndOpen, path };
+    if (this.project) return { err: copy.place.spanBusy, path };
+    if (!this.spanworksFor(sj.id)) return { err: copy.place.needSpanworks, path };
     return { err: null, path };
   }
 
@@ -315,7 +361,7 @@ export class World {
   spanworksFor(junctionId: number): Building | undefined {
     const root = this.compOf(junctionId);
     for (const b of this.buildings.values())
-      if (b.kind === 'spanworks' && b.state === 'active' && this.compOf(b.door) === root) return b;
+      if (b.kind === 'spanworks' && (b.state === 'active' || b.state === 'empty') && this.compOf(b.door) === root) return b;
     return undefined;
   }
 
@@ -324,7 +370,7 @@ export class World {
   }
 
   upgrade(b: Building): string | null {
-    if (!this.canUpgrade(b)) return 'Can’t upgrade that now.';
+    if (!this.canUpgrade(b)) return copy.place.cantUpgrade;
     b.state = 'upgrading';
     b.need = TUNING.upgradeCost;
     b.got = 0;
@@ -336,10 +382,10 @@ export class World {
 
   demolishAt(h: Hex): string | null {
     const t = this.tile(h);
-    if (!t?.occ) return 'Nothing to clear there.';
+    if (!t?.occ) return copy.place.nothingToClear;
     if (t.occ.kind === 'building') {
       const b = this.buildings.get(t.occ.id)!;
-      if (b.kind === 'nest' || b.kind === 'neighbor') return `The ${BUILDINGS[b.kind].name} stays.`;
+      if (b.kind === 'nest') return copy.place.hubStays(BUILDINGS[b.kind].name);
       this.removeBuilding(b);
       return null;
     }
@@ -350,7 +396,7 @@ export class World {
     const j = this.junctions.get(t.occ.id)!;
     if (j.door != null) {
       const b = this.buildings.get(j.door);
-      if (b && (b.kind === 'nest' || b.kind === 'neighbor')) return `That Node is the ${BUILDINGS[b.kind].name}’s door.`;
+      if (b && b.kind === 'nest') return copy.place.hubDoor(BUILDINGS[b.kind].name);
     }
     if (this.project?.from === j.id) this.project = null;
     this.removeJunction(j);
@@ -447,7 +493,7 @@ export class World {
       path: path.map((p) => ({ q: p.q, r: p.r })),
       len: path.length - 1,
       span,
-      carrier: { pos: 0.5, state: 'idle', end: 0, load: [], blocked: 0, moving: false },
+      carrier: { pos: 0.5, state: 'idle', end: 0, load: [], blocked: 0, moving: false, sat: 1, phone: true },
     };
     if (!span) for (let i = 1; i < path.length - 1; i++) this.tile(path[i])!.occ = { kind: 'road', id: s.id };
     a.segs.push(s.id);
@@ -503,6 +549,10 @@ export class World {
   }
 
   private removeBuilding(b: Building): void {
+    for (const w of this.workers.values()) {
+      if (w.job === b.id) this.sendHome(w);
+      if (w.home === b.id) this.rehome(w);
+    }
     const t = this.tile(b);
     if (t?.occ?.kind === 'building' && t.occ.id === b.id) t.occ = null;
     const door = this.junctions.get(b.door);
@@ -511,26 +561,78 @@ export class World {
     this.markDirty();
   }
 
-  private spawnNeighbor(land: Land, spot?: Hex): void {
-    let at = spot && this.canHostNeighbor(spot) ? spot : undefined;
-    if (!at) {
-      const options = [...this.tiles.values()].filter((t) => t.land === land.id && this.canHostNeighbor(t));
-      if (options.length === 0) return;
-      at = options[Math.floor(Math.random() * options.length)];
-    }
-    const b = this.makeBuilding('neighbor', at);
-    b.state = 'active';
-    b.sat = 1;
-    land.spawned++;
+  crewAt(b: Building): Worker | undefined {
+    for (const w of this.workers.values()) if (w.job === b.id && w.state === 'job') return w;
   }
 
-  private canHostNeighbor(h: Hex): boolean {
-    if (!this.isFreeLand(h, false)) return false;
-    const door = this.tile(add(h, DOOR_DIR));
-    if (!door || door.land !== this.tile(h)!.land || door.patch) return false;
-    if (door.occ && door.occ.kind !== 'junction') return false;
-    if (door.occ?.kind === 'junction' && this.junctions.get(door.occ.id)?.door != null) return false;
-    return true;
+  /** Skip construction wait. Autobuild uses this so the headless sim can still finish. */
+  rushBuild(b: Building): void {
+    b.got = b.need;
+    b.buildProgress = 1;
+    if (needsCrew(b.kind)) b.state = 'empty';
+    else {
+      b.state = 'active';
+      this.fillBeds(b);
+    }
+    this.version++;
+  }
+
+  private bedsOf(b: Building): number {
+    return b.state === 'active' ? (BUILDINGS[b.kind].room ?? 0) : 0;
+  }
+
+  private occupantsOf(homeId: number): number {
+    let n = 0;
+    for (const w of this.workers.values()) if (w.home === homeId) n++;
+    return n;
+  }
+
+  private fillBeds(home: Building): void {
+    const cap = this.bedsOf(home);
+    while (this.occupantsOf(home.id) < cap) this.spawnWorker(home);
+  }
+
+  private spawnWorker(home: Building): Worker {
+    const w: Worker = {
+      id: this.id(),
+      home: home.id,
+      job: null,
+      sat: 1,
+      state: 'home',
+      phone: false,
+      path: [],
+      pathI: 0,
+      along: 0,
+    };
+    this.workers.set(w.id, w);
+    return w;
+  }
+
+  private sendHome(w: Worker): void {
+    const jobDoor = w.job != null ? this.buildings.get(w.job)?.door : undefined;
+    w.job = null;
+    const home = this.buildings.get(w.home);
+    if (!home) {
+      this.rehome(w);
+      return;
+    }
+    if (jobDoor && w.state === 'job') {
+      w.state = 'walk';
+      w.path = [jobDoor];
+      w.pathI = 0;
+      w.along = 0;
+    }
+    this.startWalk(w, home.door);
+  }
+
+  private rehome(w: Worker): void {
+    for (const b of this.buildings.values()) {
+      if (!this.bedsOf(b) || this.occupantsOf(b.id) >= this.bedsOf(b)) continue;
+      w.home = b.id;
+      this.sendHome(w);
+      return;
+    }
+    this.workers.delete(w.id);
   }
 
   // ---------------------------------------------------------------- routing
@@ -660,15 +762,19 @@ export class World {
     if (b.state !== 'active') {
       return good === 'fittings' ? b.need - b.got - b.incoming.fittings : 0;
     }
-    if (b.kind === 'neighbor') {
-      return good === 'comfort' ? TUNING.neighborComfortCap - b.inv.comfort - b.incoming.comfort : 0;
-    }
     if (b.kind === 'spanworks') {
       const p = this.project;
-      if (!p || this.spanworksFor(p.from)?.id !== b.id) return 0;
-      if (good === 'pearl') return TUNING.spanPearl - p.pearl - b.incoming.pearl;
-      if (good === 'fittings') return TUNING.spanFittings - p.fittings - b.incoming.fittings;
-      return 0;
+      if (p && this.spanworksFor(p.from)?.id === b.id) {
+        if (good === 'pearl') return TUNING.spanPearl - p.pearl - b.incoming.pearl;
+        if (good === 'fittings') return TUNING.spanFittings - p.fittings - b.incoming.fittings;
+      }
+    }
+    if (needsCrew(b.kind) && good === 'comfort') {
+      const queued = b.inv.comfort + b.incoming.comfort;
+      if (queued >= TUNING.crewScrollCap) return 0;
+      const sat = this.crewAt(b)?.sat ?? 1;
+      if (sat > 0.75 && queued >= 1) return 0;
+      return TUNING.crewScrollCap - queued;
     }
     if (def.input === good) return TUNING.inputCap - b.inv[good] - b.incoming[good];
     return 0;
@@ -801,14 +907,29 @@ export class World {
     for (const s of [...this.segments.values()]) this.tickCarrier(s, dt);
     this.tickWarmth(dt);
     for (const b of this.buildings.values()) this.tickBuilding(b, dt);
+    this.tickCrew(dt);
     this.tickProject(dt);
-    this.tickLands(dt);
     this.tickMeters(dt);
+  }
+
+  private networkMood(junctionId: number): number {
+    const root = this.compOf(junctionId);
+    let sum = 0;
+    let n = 0;
+    for (const w of this.workers.values()) {
+      const home = this.buildings.get(w.home);
+      if (!home || this.compOf(home.door) !== root) continue;
+      sum += w.sat;
+      n++;
+    }
+    return n ? sum / n : this.meters.comfort;
   }
 
   private tickCarrier(s: Segment, dt: number): void {
     const c = s.carrier;
-    const speed = (TUNING.carrierSpeed * (s.span ? TUNING.spanSpeedMult : 1)) / Math.max(1, s.len);
+    c.sat += (this.networkMood(s.a) - c.sat) * Math.min(1, dt * 1.2);
+    if (c.load.some((i) => i.good === 'comfort')) c.sat = Math.min(1, c.sat + dt * 0.12);
+    const speed = (TUNING.carrierSpeed * moodPace(c.sat) * (s.span ? TUNING.spanSpeedMult : 1)) / Math.max(1, s.len);
     const cap = s.span ? TUNING.spanLoad : 1;
     const ends = [this.junctions.get(s.a)!, this.junctions.get(s.b)!];
     c.moving = false;
@@ -828,49 +949,53 @@ export class World {
     const waitingAt = (j: Junction) => j.items.filter((i) => i.nextSeg === s.id);
     const oldest = (j: Junction) => waitingAt(j).reduce((m, i) => Math.max(m, i.waited), -1);
 
-    if (c.state === 'idle') {
-      const wa = oldest(ends[0]);
-      const wb = oldest(ends[1]);
-      if (wa >= 0 || wb >= 0) {
-        c.state = 'fetch';
-        c.end = wa >= wb ? 0 : 1;
-      } else {
-        moveTo(0.5);
-        return;
+    try {
+      if (c.state === 'idle') {
+        const wa = oldest(ends[0]);
+        const wb = oldest(ends[1]);
+        if (wa >= 0 || wb >= 0) {
+          c.state = 'fetch';
+          c.end = wa >= wb ? 0 : 1;
+        } else {
+          moveTo(0.5);
+          return;
+        }
       }
-    }
 
-    if (c.state === 'fetch') {
-      if (!moveTo(c.end)) return;
-      const j = ends[c.end];
-      const take = waitingAt(j)
-        .sort((x, y) => y.waited - x.waited)
-        .slice(0, cap);
-      if (take.length === 0) {
-        c.state = 'idle';
+      if (c.state === 'fetch') {
+        if (!moveTo(c.end)) return;
+        const j = ends[c.end];
+        const take = waitingAt(j)
+          .sort((x, y) => y.waited - x.waited)
+          .slice(0, cap);
+        if (take.length === 0) {
+          c.state = 'idle';
+          return;
+        }
+        j.items = j.items.filter((i) => !take.includes(i));
+        c.load = take;
+        c.state = 'carry';
+        c.end = c.end === 0 ? 1 : 0;
         return;
       }
-      j.items = j.items.filter((i) => !take.includes(i));
-      c.load = take;
-      c.state = 'carry';
-      c.end = c.end === 0 ? 1 : 0;
-      return;
-    }
 
-    if (c.state === 'carry') {
-      if (!moveTo(c.end)) return;
-      const j = ends[c.end];
-      const entering = c.load.filter((i) => this.buildings.get(i.dest)?.door === j.id).length;
-      const room = TUNING.junctionCap - j.items.length;
-      if (c.load.length - entering > room && c.blocked < 3) {
-        c.blocked += dt;
-        return;
+      if (c.state === 'carry') {
+        if (!moveTo(c.end)) return;
+        const j = ends[c.end];
+        const entering = c.load.filter((i) => this.buildings.get(i.dest)?.door === j.id).length;
+        const room = TUNING.junctionCap - j.items.length;
+        if (c.load.length - entering > room && c.blocked < 3) {
+          c.blocked += dt;
+          return;
+        }
+        c.blocked = 0;
+        const load = c.load;
+        c.load = [];
+        for (const item of load) this.arrive(item, j);
+        c.state = waitingAt(j).length > 0 ? 'fetch' : 'idle';
       }
-      c.blocked = 0;
-      const load = c.load;
-      c.load = [];
-      for (const item of load) this.arrive(item, j);
-      c.state = waitingAt(j).length > 0 ? 'fetch' : 'idle';
+    } finally {
+      c.phone = c.state === 'idle' || c.blocked > 0 || c.sat < TUNING.crewPhoneBelow;
     }
   }
 
@@ -899,7 +1024,8 @@ export class World {
         b.working = b.burn > 0;
         b.wantWork = b.working;
         if (b.burn > 0) {
-          n.supply += b.tier === 2 ? TUNING.heartWarmthT2 : TUNING.heartWarmth;
+          const pace = 0.65 + 0.35 * (this.crewAt(b)?.sat ?? 0);
+          n.supply += (b.tier === 2 ? TUNING.heartWarmthT2 : TUNING.heartWarmth) * pace;
           b.burn -= dt;
         }
       }
@@ -950,8 +1076,18 @@ export class World {
         const time = b.state === 'site' ? TUNING.buildTime : TUNING.upgradeTime;
         b.buildProgress += dt / time;
         if (b.buildProgress >= 1) {
-          if (b.state === 'upgrading') b.tier = 2;
-          b.state = 'active';
+          if (b.state === 'upgrading') {
+            b.tier = 2;
+            b.state = 'active';
+          } else if (needsCrew(b.kind)) b.state = 'empty';
+          else {
+            b.state = 'active';
+            this.fillBeds(b);
+            if (b.kind === 'lodging') {
+              const n = this.occupantsOf(b.id);
+              if (n) this.events.push({ type: 'toast', text: copy.toast.crewMovedIn(n) });
+            }
+          }
           b.buildProgress = 0;
           b.pulse = 1;
           this.version++;
@@ -960,7 +1096,13 @@ export class World {
       return;
     }
 
-    const w = b.warm < 0.25 ? 0 : b.warm;
+    if (b.state === 'empty') {
+      b.wantWork = false;
+      b.working = false;
+      return;
+    }
+
+    const w = this.workPace(b);
     const speed = b.tier === 2 ? TUNING.tier2Speed : 1;
 
     switch (b.kind) {
@@ -970,7 +1112,7 @@ export class World {
       case 'heart':
         return;
       case 'neighbor':
-        return this.tickNeighbor(b, dt);
+        return;
       case 'spanworks': {
         const p = this.project;
         const mine = p && this.spanworksFor(p.from)?.id === b.id;
@@ -992,9 +1134,13 @@ export class World {
     } else {
       b.wantWork = b.out < TUNING.outputCap;
     }
+    const source = def.patch ? this.nearestPatch(b, def.patch) : null;
+    if (def.patch && !source) b.wantWork = false;
     b.working = b.wantWork && w > 0;
+    const yieldMul = source ? patchYield(source.wealth) : 1;
     if (b.working && def.time) {
-      b.progress += (dt * w * speed) / def.time;
+      b.progress += (dt * w * speed * yieldMul) / def.time;
+      if (source) source.wealth = Math.max(PATCH_WEALTH_FLOOR, source.wealth - dt * TUNING.patchDrain);
       if (b.progress >= 1) {
         b.progress = 0;
         b.out++;
@@ -1004,15 +1150,242 @@ export class World {
     }
   }
 
-  private tickNeighbor(b: Building, dt: number): void {
-    const { room, neighbors } = this.stats;
-    const crowd = neighbors > room ? 1 - room / neighbors : 0;
-    b.sat = Math.max(0, b.sat - dt * TUNING.neighborDecay * (1 + crowd * 1.5));
-    if (b.sat < 0.7 && b.inv.comfort > 0) {
-      b.inv.comfort--;
-      b.sat = Math.min(1, b.sat + TUNING.neighborComfortGain);
-      b.pulse = 1;
+  /** Closest matching patch in harvest range; ties go to the fatter one. */
+  private nearestPatch(h: Hex, kind: PatchKind): Tile | null {
+    let best: Tile | null = null;
+    let bestD = Infinity;
+    let bestW = -1;
+    for (const p of this.patchTiles) {
+      if (p.patch !== kind) continue;
+      const d = distance(p, h);
+      if (d > TUNING.harvestReach) continue;
+      if (d < bestD || (d === bestD && p.wealth > bestW)) {
+        best = p;
+        bestD = d;
+        bestW = p.wealth;
+      }
     }
+    return best;
+  }
+
+  private workPace(b: Building): number {
+    const w = b.warm < 0.12 ? 0 : b.warm;
+    const sat = this.crewAt(b)?.sat ?? 0;
+    return w * moodPace(sat);
+  }
+
+  private startWalk(w: Worker, destDoor: number): void {
+    const from =
+      w.state === 'walk' && w.path[w.pathI]
+        ? w.path[w.pathI]
+        : w.state === 'job' && w.job
+          ? (this.buildings.get(w.job)?.door ?? destDoor)
+          : (this.buildings.get(w.home)?.door ?? destDoor);
+    const path = this.junctionPath(from, destDoor);
+    if (!path) {
+      w.path = [];
+      w.pathI = 0;
+      w.along = 0;
+      if (w.job && destDoor !== this.buildings.get(w.home)?.door) {
+        w.job = null;
+      }
+      w.state = 'home';
+      return;
+    }
+    if (path.length === 1) {
+      w.path = path;
+      w.pathI = 0;
+      w.along = 0;
+      this.arriveCrew(w);
+      return;
+    }
+    w.path = path;
+    w.pathI = 0;
+    w.along = 0;
+    w.state = 'walk';
+  }
+
+  private junctionPath(from: number, to: number): number[] | null {
+    if (from === to) return [from];
+    const dist = this.distTo(to);
+    if (!dist.has(from)) return null;
+    const path = [from];
+    let cur = from;
+    while (cur !== to) {
+      const j = this.junctions.get(cur);
+      if (!j) return null;
+      let best: number | undefined;
+      let bestD = Infinity;
+      for (const sid of j.segs) {
+        const s = this.segments.get(sid)!;
+        const other = s.a === cur ? s.b : s.a;
+        const d = dist.get(other);
+        if (d !== undefined && d < bestD) {
+          bestD = d;
+          best = other;
+        }
+      }
+      if (best === undefined) return null;
+      path.push(best);
+      cur = best;
+      if (path.length > 80) return null;
+    }
+    return path;
+  }
+
+  private segmentBetween(a: number, b: number): Segment | undefined {
+    const j = this.junctions.get(a);
+    if (!j) return;
+    for (const sid of j.segs) {
+      const s = this.segments.get(sid)!;
+      if ((s.a === a && s.b === b) || (s.a === b && s.b === a)) return s;
+    }
+  }
+
+  private arriveCrew(w: Worker): void {
+    if (w.job) {
+      const job = this.buildings.get(w.job);
+      if (job?.state === 'empty') {
+        job.state = 'active';
+        job.pulse = 1;
+        w.state = 'job';
+        this.version++;
+        return;
+      }
+      w.job = null;
+    }
+    w.state = 'home';
+    w.path = [];
+  }
+
+  private tickCrew(dt: number): void {
+    const empty = [...this.buildings.values()].filter((b) => b.state === 'empty' && needsCrew(b.kind));
+    empty.sort((a, b) => hireScore(a.kind) - hireScore(b.kind));
+    for (const b of empty) {
+      let claimed = false;
+      for (const w of this.workers.values()) if (w.job === b.id) claimed = true;
+      if (claimed) continue;
+      const dest = this.junctions.get(b.door);
+      if (!dest || dest.segs.length === 0) continue;
+      const root = this.compOf(b.door);
+      let hire: Worker | undefined;
+      for (const w of this.workers.values()) {
+        if (w.state !== 'home' || w.job) continue;
+        const home = this.buildings.get(w.home);
+        if (!home || this.compOf(home.door) !== root) continue;
+        hire = w;
+        break;
+      }
+      if (!hire) {
+        for (const w of this.workers.values()) {
+          if (!this.canPullCrew(w, root, b.kind)) continue;
+          hire = w;
+          break;
+        }
+      }
+      if (!hire) continue;
+      this.assignJob(hire, b);
+    }
+
+    for (const w of this.workers.values()) {
+      if (w.state === 'walk') {
+        this.stepWalk(w, dt);
+        w.phone = w.sat < TUNING.crewPhoneBelow;
+      } else if (w.state === 'job') this.tickCrewJob(w, dt);
+      else this.tickCrewHome(w, dt);
+    }
+  }
+
+  /** Idle at a piled-up lower-priority job? Pull them to something more important. */
+  private canPullCrew(w: Worker, root: number, emptyKind: BuildingKind): boolean {
+    if (w.state !== 'job' || w.job == null) return false;
+    const job = this.buildings.get(w.job);
+    if (!job || job.wantWork || job.working) return false;
+    const def = BUILDINGS[job.kind];
+    if (!def.output || job.out < TUNING.outputCap) return false;
+    if (this.compOf(job.door) !== root) return false;
+    return hireScore(emptyKind) < hireScore(job.kind);
+  }
+
+  private assignJob(w: Worker, dest: Building): void {
+    const prev = w.job != null ? this.buildings.get(w.job) : undefined;
+    if (w.state === 'job' && prev) {
+      w.state = 'walk';
+      w.path = [prev.door];
+      w.pathI = 0;
+      w.along = 0;
+      if (prev !== dest && prev.state === 'active' && needsCrew(prev.kind)) {
+        prev.state = 'empty';
+        this.version++;
+      }
+    }
+    w.job = dest.id;
+    this.startWalk(w, dest.door);
+  }
+
+  private stepWalk(w: Worker, dt: number): void {
+    if (w.pathI >= w.path.length - 1) {
+      this.arriveCrew(w);
+      return;
+    }
+    const a = w.path[w.pathI];
+    const b = w.path[w.pathI + 1];
+    const seg = this.segmentBetween(a, b);
+    if (!seg) {
+      if (w.job) this.startWalk(w, this.buildings.get(w.job)?.door ?? a);
+      else this.sendHome(w);
+      return;
+    }
+    w.along += ((TUNING.workerSpeed * moodPace(w.sat)) / Math.max(1, seg.len)) * dt;
+    if (w.along >= 1) {
+      w.pathI++;
+      w.along = 0;
+      if (w.pathI >= w.path.length - 1) this.arriveCrew(w);
+    }
+  }
+
+  /** 0–1 along a segment while walking, for the renderer. */
+  crewSegPos(w: Worker): { seg: Segment; t: number } | null {
+    if (w.state !== 'walk' || w.pathI >= w.path.length - 1) return null;
+    const a = w.path[w.pathI];
+    const b = w.path[w.pathI + 1];
+    const seg = this.segmentBetween(a, b);
+    if (!seg) return null;
+    const t = seg.a === a ? w.along : 1 - w.along;
+    return { seg, t };
+  }
+
+  private tickCrewJob(w: Worker, dt: number): void {
+    const b = this.buildings.get(w.job!);
+    if (!b || b.state !== 'active') {
+      this.sendHome(w);
+      return;
+    }
+    const def = BUILDINGS[b.kind];
+    w.sat = Math.max(0, w.sat - dt * TUNING.crewDecay * (b.working ? 1.2 : 0.45));
+    const snack = !b.working || w.sat < 0.45;
+    if (snack && w.sat < 0.7 && b.inv.comfort > 0) {
+      b.inv.comfort--;
+      w.sat = Math.min(1, w.sat + TUNING.crewScrollGain);
+      b.pulse = Math.max(b.pulse, 0.45);
+    } else if (def.output === 'comfort' && b.working) {
+      w.sat = Math.min(1, w.sat + dt * 0.12);
+    }
+    w.phone = !b.working || w.sat < TUNING.crewPhoneBelow;
+    b.sat = w.sat;
+  }
+
+  /** Idle crew still need Streams, but they only snack on stock above the warehouse reserve. */
+  private tickCrewHome(w: Worker, dt: number): void {
+    w.sat = Math.max(0, w.sat - dt * TUNING.crewDecay * 0.45);
+    if (w.sat < 0.7) {
+      const home = this.buildings.get(w.home);
+      if (home && home.inv.comfort > TUNING.storeReserve) {
+        home.inv.comfort--;
+        w.sat = Math.min(1, w.sat + TUNING.crewScrollGain);
+      }
+    }
+    w.phone = true;
   }
 
   private tickProject(_dt: number): void {
@@ -1027,7 +1400,7 @@ export class World {
     const toTile = this.tile(p.to)!;
     if (toTile.occ && toTile.occ.kind !== 'junction') {
       this.project = null;
-      this.events.push({ type: 'toast', text: 'The Sea Cable’s landing spot got built over. Lay it again.' });
+      this.events.push({ type: 'toast', text: copy.toast.spanLandingLost });
       this.version++;
       return;
     }
@@ -1043,58 +1416,85 @@ export class World {
       land.reached = true;
       land.timer = TUNING.neighborSpawnEvery - 4;
       this.events.push({ type: 'landReached', land: land.id });
-      this.events.push({ type: 'toast', text: 'The Sea Cable is live. A new island comes online — Users are joining.' });
+      this.events.push({ type: 'toast', text: copy.toast.spanLive });
     }
     this.markDirty();
   }
 
-  private tickLands(dt: number): void {
-    for (const land of this.lands) {
-      if (!land.reached || land.spawned >= land.neighborSpots.length) continue;
-      land.timer += dt;
-      if (land.timer >= TUNING.neighborSpawnEvery) {
-        land.timer = 0;
-        this.spawnNeighbor(land, land.neighborSpots[land.spawned]);
-      }
-    }
-  }
-
   private tickMeters(dt: number): void {
-    let room = 0;
-    let neighborCount = 0;
+    let bunks = 0;
     let satSum = 0;
     let processors = 0;
     let starved = 0;
+    let jobs = 0;
+    let staffed = 0;
+    let workplaces = 0;
+    let warmSum = 0;
+    let idleHome = 0;
     for (const b of this.buildings.values()) {
-      if (b.state !== 'active') continue;
       const def = BUILDINGS[b.kind];
-      if (def.room) room += def.room;
-      if (b.kind === 'neighbor') {
-        neighborCount++;
-        satSum += b.sat;
+      if (def.room && (b.state === 'active' || b.kind === 'nest')) bunks += def.room;
+      if (needsCrew(b.kind) && (b.state === 'empty' || b.state === 'active')) {
+        jobs++;
+        if (b.state === 'active') staffed++;
       }
+      if ((b.state === 'empty' || b.state === 'active') && def.warmth > 0) {
+        if (b.kind !== 'spanworks' || b.wantWork) {
+          workplaces++;
+          warmSum += b.warm;
+        }
+      }
+      if (b.state !== 'active') continue;
       if (def.input && b.kind !== 'heart' && !HARVESTERS.has(b.kind)) {
         processors++;
         if (b.starved > 8) starved++;
       }
     }
-    this.stats.room = room;
-    this.stats.neighbors = neighborCount;
+    for (const w of this.workers.values()) {
+      satSum += w.sat;
+      if (w.state === 'home') idleHome++;
+    }
+    const crewN = this.workers.size;
+    this.stats.room = bunks;
+    this.stats.neighbors = crewN;
+    this.stats.jobs = jobs;
+    this.stats.staffed = staffed;
 
     let longWait = 0;
     for (const j of this.junctions.values()) for (const i of j.items) if (i.waited > 6) longWait++;
 
-    const { supply, demand, charge } = this.stats;
-    let warmthRaw = 1;
-    if (demand > 0) {
-      const h = supply / demand;
-      warmthRaw = Math.min(1, Math.max(0, (h - 0.6) / 0.7));
-      if (h < 1 && charge > 0) warmthRaw = Math.min(1, warmthRaw + 0.1);
+    let roadN = 0;
+    let idleRoads = 0;
+    let roadLen = 0;
+    for (const s of this.segments.values()) {
+      if (s.span) continue;
+      roadN++;
+      roadLen += s.len;
+      if (s.carrier.state === 'idle' && s.carrier.load.length === 0) idleRoads++;
     }
-    const comfortRaw = neighborCount ? Math.min(1, satSum / neighborCount / 0.75) : 1;
-    const roomRaw = neighborCount ? Math.min(1, room / neighborCount) : 1;
+    const busyNetwork = processors > 0 || staffed > 0 || this.allItems().length > 0;
+    const unusedRoads = busyNetwork && roadN > 0 ? idleRoads / roadN : 0;
+    const meanLen = roadN ? roadLen / roadN : 0;
+    const longRoads = Math.max(0, Math.min(1, (meanLen - 4) / 8));
+
+    const { supply, demand } = this.stats;
+    const powerNeed = Math.max(demand, workplaces * 0.6);
+    const served = workplaces ? warmSum / workplaces : 1;
+    const coverage = powerNeed > 0 ? Math.min(1, supply / powerNeed) : supply > TUNING.nestWarmth + 0.5 ? 0.7 : 1;
+    let warmthRaw = Math.max(0, Math.min(1, served * coverage));
+    if (powerNeed > 0 && supply / powerNeed > 2) {
+      warmthRaw *= 1 - 0.2 * Math.min(1, (supply / powerNeed - 2) / 3);
+    }
+
+    const comfortRaw = crewN ? Math.min(1, satSum / crewN / TUNING.joySatFull) : jobs ? 0.35 : 1;
+    const emptyJobs = jobs ? 1 - staffed / jobs : 0;
+    const idleCrew = crewN ? idleHome / crewN : 0;
+    const emptyBunks = bunks > 0 ? Math.max(0, (bunks - crewN) / bunks) : 0;
+    const roomRaw = Math.max(0, 1 - 0.45 * emptyJobs - 0.35 * idleCrew - 0.2 * emptyBunks);
+
     const congestion = Math.min(1, longWait / (3 + this.junctions.size * 0.5));
-    const flowRaw = Math.max(0, 1 - 0.6 * congestion - 0.4 * (processors ? starved / processors : 0));
+    const starve = processors ? starved / processors : 0;
+    const flowRaw = Math.max(0, 1 - 0.35 * congestion - 0.25 * starve - 0.25 * unusedRoads - 0.15 * longRoads);
 
     const k = Math.min(1, dt * 0.8);
     const m = this.meters;
@@ -1102,6 +1502,26 @@ export class World {
     m.warmth += (warmthRaw - m.warmth) * k;
     m.flow += (flowRaw - m.flow) * k;
     m.room += (roomRaw - m.room) * k;
-    m.balance = Math.round(((m.comfort + m.warmth + m.flow + m.room) / 4) * 100);
+    m.balance = Math.round(
+      (m.comfort * TUNING.uptimeJoy +
+        m.warmth * TUNING.uptimePower +
+        m.flow * TUNING.uptimeFlow +
+        m.room * TUNING.uptimeCapacity) *
+        100,
+    );
+
+    if (this.lost) return;
+    if (m.comfort * 100 < TUNING.riotJoy) {
+      if (this.riotAge === 0) {
+        this.events.push({ type: 'toast', text: copy.toast.riotWarning(TUNING.riotJoy) });
+      }
+      this.riotAge += dt;
+      if (this.riotAge >= TUNING.riotGrace) {
+        this.lost = true;
+        this.events.push({ type: 'riot' });
+      }
+    } else {
+      this.riotAge = Math.max(0, this.riotAge - dt * 1.5);
+    }
   }
 }

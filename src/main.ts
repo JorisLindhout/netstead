@@ -1,6 +1,18 @@
 import './style.css';
-import { BUILDINGS, GOODS, GOOD_NAMES, TUNING, type BuildingKind } from './defs';
-import { type Hex, adjacent, eq, line } from './hex';
+import { copy } from './copy';
+import {
+  BUILDINGS,
+  GOODS,
+  GOOD_NAMES,
+  PATCH_FLOW_NAMES,
+  PATCH_GRADE_NAMES,
+  PATCH_HARVESTER,
+  PATCH_NAMES,
+  TUNING,
+  type BuildingKind,
+  patchGrade,
+} from './defs';
+import { type Hex, adjacent, eq, line, neighbors, toWorld } from './hex';
 import { Input } from './input';
 import { Renderer } from './render/renderer';
 import { World, type Building } from './sim/world';
@@ -9,13 +21,17 @@ import { Hud, type ToolId } from './ui/hud';
 type Selection =
   | { kind: 'building'; id: number }
   | { kind: 'junction'; id: number }
-  | { kind: 'segment'; id: number };
+  | { kind: 'segment'; id: number }
+  | { kind: 'patch'; q: number; r: number };
 
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e9);
+document.title = copy.title;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const world = new World(seed);
+const { loadModels } = await import('./render/prefabs');
+await loadModels();
 const demo = params.get('demo');
 if (import.meta.env.DEV && (demo === 'home' || demo === 'span' || demo === 'wide')) {
   const { autobuild } = await import('./dev/autobuild');
@@ -68,6 +84,7 @@ function selectionHex(): Hex | null {
   if (!selection) return null;
   if (selection.kind === 'building') return world.buildings.get(selection.id) ?? null;
   if (selection.kind === 'junction') return world.junctions.get(selection.id) ?? null;
+  if (selection.kind === 'patch') return selection;
   const s = world.segments.get(selection.id);
   return s ? s.path[Math.floor(s.path.length / 2)] : null;
 }
@@ -83,16 +100,18 @@ new Input(canvas, renderer, {
         const b = world.buildingAt(h);
         const j = world.junctionAt(h);
         const s = world.segmentAt(h);
+        const patch = world.tile(h)?.patch;
         if (b) select({ kind: 'building', id: b.id });
         else if (j) select({ kind: 'junction', id: j.id });
         else if (s) select({ kind: 'segment', id: s.id });
+        else if (patch) select({ kind: 'patch', q: h.q, r: h.r });
         else select(null);
         return;
       }
       case 'path':
-        return hud.toast('Drag from a Node (or a building) to lay a Link.');
+        return hud.toast(copy.toast.dragLink);
       case 'span':
-        return hud.toast('Drag from a shore Node across the sea to the far island.');
+        return hud.toast(copy.toast.dragSpan);
       case 'junction':
         return report(world.placeJunction(h));
       case 'clear':
@@ -102,19 +121,18 @@ new Input(canvas, renderer, {
     }
   },
 
-  drawStart(x, y) {
-    const h = renderer.hexAt(x, y);
-    if (!h) return false;
+  drawStart(x, y, snap) {
     if (tool === 'path') {
-      const b = world.buildingAt(h);
-      const start = b ? world.junctions.get(b.door)! : world.pathStep(h) === 'end' ? h : null;
+      const start = snapOrigin(x, y, snap, pathOrigin);
       if (!start) return false;
       drawPath = [{ q: start.q, r: start.r }];
       renderer.setPreview(drawPath, false);
       return true;
     }
-    if (tool === 'span' && world.junctionAt(h) && world.isShore(h)) {
-      spanFrom = h;
+    if (tool === 'span') {
+      const start = snapOrigin(x, y, snap, spanOrigin);
+      if (!start) return false;
+      spanFrom = start;
       return true;
     }
     return false;
@@ -140,7 +158,7 @@ new Input(canvas, renderer, {
       if (h && !eq(h, spanFrom)) {
         const err = world.commissionSpan(spanFrom, h);
         report(err);
-        if (!err) hud.toast('Sea Cable planned. Feed the Cable Yard Copper and Hardware.');
+        if (!err) hud.toast(copy.toast.spanPlanned);
       }
     }
     this.drawCancel();
@@ -152,6 +170,38 @@ new Input(canvas, renderer, {
     renderer.setPreview([], true);
   },
 });
+
+function pathOrigin(h: Hex): Hex | null {
+  const b = world.buildingAt(h);
+  if (b) return world.junctions.get(b.door)!;
+  return world.pathStep(h) === 'end' ? h : null;
+}
+
+function spanOrigin(h: Hex): Hex | null {
+  return world.junctionAt(h) && world.isShore(h) ? h : null;
+}
+
+function snapOrigin(x: number, y: number, snap: boolean, origin: (h: Hex) => Hex | null): Hex | null {
+  const h = renderer.hexAt(x, y);
+  if (!h) return null;
+  const hit = origin(h);
+  if (hit || !snap) return hit;
+  const p = renderer.groundAt(x, y);
+  if (!p) return null;
+  let best: Hex | null = null;
+  let bestD = Infinity;
+  for (const n of neighbors(h)) {
+    const start = origin(n);
+    if (!start) continue;
+    const w = toWorld(n);
+    const d = (w.x - p.x) ** 2 + (w.z - p.z) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = start;
+    }
+  }
+  return best;
+}
 
 function extendPath(path: Hex[], h: Hex) {
   const last = path[path.length - 1];
@@ -174,8 +224,9 @@ function extendPath(path: Hex[], h: Hex) {
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    hud.setTool('look');
     tool = 'look';
+    hud.setTool('look');
+    hud.closeTray();
     select(null);
     highlightKey = '';
   }
@@ -210,36 +261,59 @@ function buildingStatus(b: Building): string {
   const def = BUILDINGS[b.kind];
   const door = world.junctions.get(b.door);
   const connected = !!door && door.segs.length > 0;
+  const t = copy.inspect;
   if (b.state === 'site' || b.state === 'upgrading') {
-    const verb = b.state === 'site' ? 'Being built' : 'Upgrading';
-    if (b.got < b.need) return `${verb} — Hardware ${b.got}/${b.need}${connected ? '' : ' · link its Node to the network'}`;
-    return `${verb} — booting ${pct(b.buildProgress)}`;
+    const verb = b.state === 'site' ? t.beingBuilt : t.upgrading;
+    if (b.got < b.need) return t.buildNeed(verb, GOOD_NAMES.fittings, b.got, b.need, connected ? '' : t.linkToNetwork);
+    const stage = b.buildProgress < 0.34 ? t.scaffolding : b.buildProgress < 0.67 ? t.raisingWalls : t.fittingOut;
+    return t.buildProgress(verb, stage, pct(b.buildProgress));
   }
-  if (b.kind === 'neighbor') {
-    const { room, neighbors } = world.stats;
-    const mood = b.sat > 0.7 ? 'Happy' : b.sat > 0.35 ? 'Wants Streams' : 'Grumpy';
-    return `${mood} · Joy ${pct(b.sat)} · Streams queued ${b.inv.comfort}${neighbors > room ? ' · crowded (short on Capacity)' : ''}${connected ? '' : ' · offline'}`;
+  if (b.state === 'empty') {
+    const coming = [...world.workers.values()].some((w) => w.job === b.id);
+    if (!connected) return t.finishedLink;
+    if (coming) return t.finishedComing;
+    if (world.stats.neighbors <= world.stats.staffed) return t.finishedNoCrew;
+    return t.finishedWaiting;
   }
+  const crew = world.crewAt(b);
+  const slack = crew && crew.sat < 0.55 ? t.crewWantsStreams : '';
   if (b.kind === 'heart') {
     const out = b.tier === 2 ? TUNING.heartWarmthT2 : TUNING.heartWarmth;
-    return b.working ? `Online · +${out} Power · Batteries ${b.inv.ember}` : 'Offline — needs Batteries';
+    return b.working ? t.heartOnline(out, b.inv.ember, slack) : t.heartOffline;
   }
   if (def.storeCap) {
     const goods = GOODS.filter((g) => b.inv[g] > 0).map((g) => `${GOOD_NAMES[g]} ${b.inv[g]}`);
-    return `${goods.join(' · ') || 'Empty'} · Power banked ${Math.round(b.charge)}`;
+    return t.storeStock(goods.join(' · ') || t.empty, Math.round(b.charge));
   }
-  if (b.kind === 'lodging') return `Capacity for ${def.room} Users`;
+  if (b.kind === 'lodging') {
+    const bunks = def.room ?? 0;
+    const here = [...world.workers.values()].filter((w) => w.home === b.id);
+    const atHome = here.filter((w) => w.state === 'home').length;
+    if (!here.length) return t.lodgingWaiting(bunks);
+    if (atHome) return t.lodgingHome(here.length, bunks, atHome);
+    return t.lodgingAtWork(here.length, bunks);
+  }
   if (b.kind === 'spanworks') {
     const p = world.project;
-    if (!p) return 'Ready. Pick the Sea Cable tool and drag from a shore Node.';
-    return `Laying the Sea Cable ${pct(p.progress)} · Copper ${p.pearl}/${TUNING.spanPearl} · Hardware ${p.fittings}/${TUNING.spanFittings}${b.working && b.warm < 1 ? ' · slowed, short on Power' : ''}`;
+    if (!p) return t.spanworksReady;
+    return t.spanworksLaying(
+      pct(p.progress),
+      p.pearl,
+      TUNING.spanPearl,
+      p.fittings,
+      TUNING.spanFittings,
+      b.working && b.warm < 1 ? t.slowedPower : '',
+    );
   }
-  if (!connected) return 'Offline — link its Node to the network.';
-  if (b.wantWork && b.warm < 0.25) return 'No Power — can’t work';
-  if (b.working) return `Working${b.warm < 1 ? ' (slowed — short on Power)' : ''}`;
-  if (b.out >= TUNING.outputCap) return `${GOOD_NAMES[def.output!]} piling up — nothing needs it`;
-  if (def.input && b.inv[def.input] === 0) return `Waiting for ${GOOD_NAMES[def.input]}`;
-  return 'Resting';
+  if (!connected) return t.offlineLink;
+  if (b.wantWork && b.warm < 0.12) return t.noPower;
+  if (b.working) {
+    const why = [b.warm < 1 ? t.shortOnPower : '', slack ? t.crewScrolling : ''].filter(Boolean);
+    return why.length ? t.workingSlowed(why.join(', ')) : t.working;
+  }
+  if (b.out >= TUNING.outputCap) return t.pilingUp(GOOD_NAMES[def.output!]);
+  if (def.input && b.inv[def.input] === 0) return t.waitingFor(GOOD_NAMES[def.input]);
+  return crew?.phone ? t.phoneBreak : t.resting;
 }
 
 function inspectHtml(): string | null {
@@ -252,37 +326,55 @@ function inspectHtml(): string | null {
     const b = world.buildings.get(selection.id);
     if (!b) return null;
     const def = BUILDINGS[b.kind];
-    title = def.name + (b.tier === 2 ? ' · Tier 2' : '');
+    title = def.name + (b.tier === 2 ? copy.inspect.tier2 : '');
     status = buildingStatus(b);
     blurb = def.blurb;
-    if (world.canUpgrade(b)) actions.push(`<button data-action="upgrade">Upgrade ◆${TUNING.upgradeCost}</button>`);
-    if (b.kind !== 'nest' && b.kind !== 'neighbor') actions.push('<button data-action="clear" class="soft">Clear</button>');
+    if (world.canUpgrade(b)) actions.push(`<button data-action="upgrade">${copy.hud.upgrade(TUNING.upgradeCost)}</button>`);
+    if (b.kind !== 'nest') actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
   } else if (selection.kind === 'junction') {
     const j = world.junctions.get(selection.id);
     if (!j) return null;
     const door = j.door != null ? world.buildings.get(j.door) : undefined;
-    title = door ? `${BUILDINGS[door.kind].name}’s Node` : 'Node';
-    status = j.items.length ? `${j.items.length} goods queued${j.items.length >= 6 ? ' — getting congested' : ''}` : 'Clear';
-    blurb = 'Goods hop between carriers here. Split long Links with more Nodes so more carriers can help.';
-    if (!door || (door.kind !== 'nest' && door.kind !== 'neighbor'))
-      actions.push('<button data-action="clear" class="soft">Clear</button>');
-  } else {
+    title = door ? copy.inspect.buildingNode(BUILDINGS[door.kind].name) : copy.inspect.node;
+    status = j.items.length
+      ? copy.inspect.goodsQueued(j.items.length) + (j.items.length >= 6 ? copy.inspect.congested : '')
+      : copy.inspect.nodeClear;
+    blurb = copy.inspect.nodeBlurb;
+    if (!door || door.kind !== 'nest') actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
+  } else if (selection.kind === 'segment') {
     const s = world.segments.get(selection.id);
     if (!s) return null;
     const c = s.carrier;
-    title = s.span ? 'Sea Cable' : 'Link';
+    const t = copy.inspect;
+    const load = c.load.map((i) => GOOD_NAMES[i.good]).join(', ') || t.goodsFallback;
+    title = s.span ? t.seaCable : t.link;
     status =
       c.blocked > 0
-        ? 'Carrier waiting — the next Node is full'
-        : c.state === 'idle'
-          ? 'Carrier resting'
-          : c.state === 'fetch'
-            ? 'Carrier fetching'
-            : `Carrying ${c.load.map((i) => GOOD_NAMES[i.good]).join(', ')}`;
-    blurb = s.span ? 'A big cable under the sea. Carries several goods at once.' : `${s.len} hexes, one carrier.`;
-    if (!s.span) actions.push('<button data-action="clear" class="soft">Clear</button>');
+        ? t.carrierWaiting
+        : c.phone && !c.moving
+          ? t.carrierPhone
+          : c.sat < 0.55
+            ? c.state === 'fetch'
+              ? t.carrierFetchSlow
+              : t.carryingSlow(load)
+            : c.state === 'idle'
+              ? t.carrierResting
+              : c.state === 'fetch'
+                ? t.carrierFetching
+                : t.carrying(load);
+    blurb = s.span ? t.spanBlurb : t.linkBlurb(s.len);
+    if (!s.span) actions.push(`<button data-action="clear" class="soft">${t.clear}</button>`);
+  } else {
+    const tile = world.tile(selection);
+    if (!tile?.patch) return null;
+    const harv = BUILDINGS[PATCH_HARVESTER[tile.patch]];
+    const grade = patchGrade(tile.wealth);
+    const good = harv.output ? GOOD_NAMES[harv.output] : copy.inspect.goodsFallback;
+    title = PATCH_NAMES[tile.patch];
+    status = copy.inspect.patchStatus(PATCH_GRADE_NAMES[grade], PATCH_FLOW_NAMES[grade], good);
+    blurb = copy.inspect.patchBlurb(harv.name, TUNING.harvestReach);
   }
-  return `<div class="inspect-head"><strong>${title}</strong><button data-action="close" class="x" aria-label="Close">×</button></div>
+  return `<div class="inspect-head"><strong>${title}</strong><button data-action="close" class="x" aria-label="${copy.hud.close}">×</button></div>
     <div class="inspect-status">${status}</div>
     <div class="inspect-blurb">${blurb}</div>
     ${actions.length ? `<div class="inspect-actions">${actions.join('')}</div>` : ''}`;
@@ -307,23 +399,28 @@ function has(kind: BuildingKind, activeOnly = false): boolean {
 function currentHint(): string {
   const far = world.lands[1];
   const m = world.meters;
-  if (world.segments.size === 0) return 'Network → Link, then drag from the Hub’s Node (just below-right of it).';
-  if (!has('heart')) return 'Power: Solar Panel by a Sunspot → Battery Works → Power Station. Link their Nodes.';
-  if (!has('bench')) return 'Hardware: Sifter by a Sand dune → Glassworks → Workshop keeps Hardware coming.';
-  if (!has('hearth')) return 'Users want Streams: Recorder by an Idea pool → Editor → Streamer. Link each User.';
-  if (m.warmth < 0.35) return 'Running low on Power. More Batteries, another Power Station, or an upgrade.';
-  if (m.flow < 0.4) return 'Goods are congested at a Node. Split long Links with Nodes, or add a second route.';
+  const h = copy.hint;
+  if (world.segments.size === 0) return h.firstLink;
+  if (!has('heart')) return h.power;
+  if (!has('bench')) return h.hardware;
+  if (!has('hearth')) return h.streams;
+  if (world.lost) return h.riot;
+  if (world.riotAge > 0) return h.riotWarn;
+  if (world.stats.jobs > world.stats.neighbors) return h.emptyJobs;
+  if (m.comfort < 0.5) return h.phones;
+  if (m.warmth < 0.35) return h.lowPower;
+  if (m.flow < 0.4) return h.congestion;
   if (!far.reached) {
     const p = world.project;
-    if (p) return `Laying the Sea Cable — Copper ${p.pearl}/${TUNING.spanPearl}, Hardware ${p.fittings}/${TUNING.spanFittings}, ${pct(p.progress)}.`;
-    if (has('spanworks', true)) return 'Pick the Sea Cable tool and drag from a shore Node across the sea to the far island.';
-    if (m.balance >= 80) return 'Your little network is stable. Log off happy — or reach the far island: Diver + Cable Yard.';
-    return 'Keep Uptime high. When ready: Diver by a Copper reef, then a Cable Yard.';
+    if (p) return h.layingSpan(p.pearl, TUNING.spanPearl, p.fittings, TUNING.spanFittings, pct(p.progress));
+    if (has('spanworks', true)) return h.dragSpan;
+    if (m.balance >= 80) return h.humming;
+    return h.readySpan;
   }
-  if (world.stats.neighbors > world.stats.room) return 'New Users need Capacity — build Hotspots.';
-  if (m.comfort < 0.6) return 'Get Streams across the Sea Cable to the new Users — Link them up on the far island too.';
-  if (m.balance >= 80) return 'The wider network is stable. Rest here, or keep growing.';
-  return 'Watch for congested Nodes and slowed buildings — that’s where to help.';
+  if (world.stats.jobs > world.stats.staffed) return h.farEmpty;
+  if (m.comfort < 0.6) return h.farStreams;
+  if (m.balance >= 80) return h.stable;
+  return h.watch;
 }
 
 // ------------------------------------------------------------------- loop
@@ -333,19 +430,29 @@ let acc = 0;
 let last = performance.now();
 let uiTimer = 0;
 
+function retryIsland() {
+  location.href = `${location.pathname}?seed=${Math.floor(Math.random() * 1e9)}`;
+}
+
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  acc += dt * speed;
-  let steps = 0;
-  while (acc >= STEP && steps < 16) {
-    world.tick(STEP);
-    acc -= STEP;
-    steps++;
+  if (!world.lost) {
+    acc += dt * speed;
+    let steps = 0;
+    while (acc >= STEP && steps < 16) {
+      world.tick(STEP);
+      acc -= STEP;
+      steps++;
+    }
+    if (steps === 16) acc = 0;
   }
-  if (steps === 16) acc = 0;
 
-  for (const e of world.events.splice(0)) if (e.type === 'toast') hud.toast(e.text);
+  for (const e of world.events.splice(0)) {
+    if (e.type === 'toast') hud.toast(e.text);
+    if (e.type === 'riot') hud.showRiot(retryIsland);
+  }
+  if (world.lost) hud.showRiot(retryIsland);
 
   refreshHighlight();
   renderer.render(dt);

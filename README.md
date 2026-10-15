@@ -40,6 +40,36 @@ The chains:
 
 Code ids still use the original design names; the glossary in `DESIGN.md` maps them.
 
+## Uptime and riots
+
+The HUD shows four meters plus **Uptime**, a single score. Joy owns that number. Power, Flow, and Capacity are waste checks: cutting generation, laying unused Links, or leaving crew idle at home should show up even when Streams are fine.
+
+Weights live in `TUNING` (`src/defs.ts`):
+
+```
+Uptime = 50% Joy + 20% Power + 15% Flow + 15% Capacity
+```
+
+### Joy
+
+Average sat of **every** crew member — at a job, walking, or sitting at home. The bar reads 100% when that average is `joySatFull` (0.6). Home crew still need Streams, but they only snack on Hub / Hotspot stock above the warehouse reserve so they do not empty the chain. Idle people with full bars no longer pad the meter.
+
+### Power
+
+Demand is live draw plus a floor for every workplace you placed, so cutting generation still shows when shops are idle. The Hub is a **trickle** (`nestWarmth = 2`), enough to boot the first Solar Panel, not to run a settlement — you need a Power Station. Spare Batteries soften a shortfall a little. A plant that is generating far more than anyone uses sags the bar (idle generation).
+
+### Flow
+
+Congestion at Nodes and starved processors still hurt. So do unused Links (idle carriers while the network has work) and long average path length. Extra roads that nobody walks are not free Uptime.
+
+### Capacity
+
+Not just “jobs filled.” Empty workplaces, crew idle at home, and unused bunks each pull the bar down. A packed Hotspot with half the crew sitting on their phones is not 100% Capacity.
+
+### Riot
+
+The crew riot when **Joy** stays under 50% for 24 seconds (`riotJoy`, `riotGrace`). Uptime can still look okay if Power / Flow / Capacity are high — that is on purpose. The Uptime pill turns clay while Joy is under the line. A toast warns at the start of the countdown; after the grace period the overlay ends the island.
+
 ## Code map
 
 - `src/sim/` — simulation: map generation, the logistics graph, carriers, Power networks, meters. No rendering.

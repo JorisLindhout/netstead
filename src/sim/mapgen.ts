@@ -8,6 +8,8 @@ export interface Tile {
   /** Land id, or -1 for Deep. */
   land: number;
   patch: PatchKind | null;
+  /** 0 when empty. Fat patches sit near 1, thin ones near the trickle floor. */
+  wealth: number;
   occ: Occ | null;
 }
 
@@ -75,7 +77,7 @@ export function generateMap(seed: number): GeneratedMap {
         const d = Math.hypot(dx, dz);
         if (d < shapeRadius(s, Math.atan2(dz, dx))) land = i;
       });
-      tiles.set(hkey(q, r), { q, r, land, patch: null, occ: null });
+      tiles.set(hkey(q, r), { q, r, land, patch: null, wealth: 0, occ: null });
     }
   }
 
@@ -112,13 +114,17 @@ export function generateMap(seed: number): GeneratedMap {
       ),
     );
 
-  const placePatches = (land: number, kind: PatchKind, count: number, shore: boolean) => {
+  /** `facing` picks the shore hexes closest to that point, so the reef is visible across the water. */
+  const placePatches = (land: number, kind: PatchKind, shore: boolean, wealths: number[], facing?: Hex) => {
     let placed = 0;
-    for (const t of candidates(land, land === 0 ? 3 : 1)) {
-      if (placed >= count) break;
+    const list = candidates(land, land === 0 ? 3 : 1);
+    if (facing) list.sort((a, b) => distance(a, facing) - distance(b, facing));
+    for (const t of list) {
+      if (placed >= wealths.length) break;
       if (shore !== isShore(t)) continue;
       if (reserved.has(hkey(t.q, t.r))) continue;
       t.patch = kind;
+      t.wealth = wealths[placed];
       reserve(t, 1);
       placed++;
     }
@@ -136,19 +142,20 @@ export function generateMap(seed: number): GeneratedMap {
     }
   };
 
-  // Home: enough to stabilize, one Shell bed on the shore.
+  // Home: okay vs thin so you learn to read the land. Far island holds the fat patches.
   placeNeighborSpots(0, 3);
-  placePatches(0, 'shell', 1, true);
-  placePatches(0, 'spring', 2, false);
-  placePatches(0, 'grove', 2, false);
-  placePatches(0, 'wellspring', 2, false);
+  placePatches(0, 'shell', true, [0.46], farCenter);
+  placePatches(0, 'spring', false, [0.6, 0.34]);
+  placePatches(0, 'grove', false, [0.62, 0.32]);
+  placePatches(0, 'wellspring', false, [0.58, 0.36]);
 
-  // Far land: richer, and a crowd of new Neighbors once reached.
+  // Far land: streams, plus a fat reef on the near shore as a tease. A crowd of new Neighbors once reached.
   placeNeighborSpots(1, 6);
-  placePatches(1, 'shell', 2, true);
-  placePatches(1, 'spring', 2, false);
-  placePatches(1, 'grove', 3, false);
-  placePatches(1, 'wellspring', 3, false);
+  placePatches(1, 'shell', true, [0.96], homeCenter);
+  placePatches(1, 'shell', true, [0.84]);
+  placePatches(1, 'spring', false, [0.92, 0.76]);
+  placePatches(1, 'grove', false, [0.95, 0.88, 0.7]);
+  placePatches(1, 'wellspring', false, [0.98, 0.86, 0.72]);
 
   return { tiles, lands, nest: homeCenter };
 }

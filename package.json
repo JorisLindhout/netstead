@@ -4,11 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "sim": "node --import tsx scripts/sim-check.ts"
+    "sim": "node --import tsx scripts/sim-check.ts",
+    "export-models": "node --import tsx scripts/export-models.ts"
   },
   "dependencies": {
     "three": "^0.186.1"

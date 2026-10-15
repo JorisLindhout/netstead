@@ -3,7 +3,7 @@ import type { Renderer } from './render/renderer';
 export interface GestureHandlers {
   tap(x: number, y: number): void;
   /** Return true to treat this one-finger drag as drawing instead of panning. */
-  drawStart(x: number, y: number): boolean;
+  drawStart(x: number, y: number, snap: boolean): boolean;
   drawMove(x: number, y: number): void;
   drawEnd(x: number, y: number): void;
   drawCancel(): void;
@@ -25,26 +25,32 @@ export class Input {
     private renderer: Renderer,
     private h: GestureHandlers,
   ) {
-    el.addEventListener('pointerdown', this.down);
-    el.addEventListener('pointermove', this.move);
-    el.addEventListener('pointerup', this.up);
-    el.addEventListener('pointercancel', this.cancel);
+    el.addEventListener('pointerdown', this.down, { passive: false });
+    // Window listeners keep the drag alive if the finger slides onto HUD buttons.
+    // Touch skips setPointerCapture — Safari fires pointercancel if we capture.
+    window.addEventListener('pointermove', this.move, { passive: false, capture: true });
+    window.addEventListener('pointerup', this.up, { capture: true });
+    window.addEventListener('pointercancel', this.cancel, { capture: true });
+    el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     el.addEventListener('wheel', this.wheel, { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   private down = (e: PointerEvent) => {
-    try {
-      this.el.setPointerCapture(e.pointerId);
-    } catch {
-      // Synthetic or already-released pointers can't be captured; gestures still work.
+    if (e.cancelable) e.preventDefault();
+    if (e.pointerType === 'mouse') {
+      try {
+        this.el.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic or already-released pointers can't be captured; window listeners still track the drag.
+      }
     }
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.pointers.size === 1) {
       this.start = { x: e.clientX, y: e.clientY };
       this.last = { ...this.start };
       if (e.pointerType === 'mouse' && e.button !== 0) this.mode = 'pan';
-      else this.mode = this.h.drawStart(e.clientX, e.clientY) ? 'draw' : 'pending';
+      else this.mode = this.h.drawStart(e.clientX, e.clientY, e.pointerType !== 'mouse') ? 'draw' : 'pending';
     } else if (this.pointers.size === 2) {
       if (this.mode === 'draw') this.h.drawCancel();
       this.mode = 'pinch';
@@ -55,6 +61,7 @@ export class Input {
   private move = (e: PointerEvent) => {
     const p = this.pointers.get(e.pointerId);
     if (!p) return;
+    if (e.cancelable) e.preventDefault();
     p.x = e.clientX;
     p.y = e.clientY;
     switch (this.mode) {
@@ -91,6 +98,7 @@ export class Input {
   };
 
   private cancel = (e: PointerEvent) => {
+    if (!this.pointers.has(e.pointerId)) return;
     if (this.mode === 'draw') this.h.drawCancel();
     this.release(e.pointerId);
   };

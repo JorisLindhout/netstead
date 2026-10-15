@@ -216,8 +216,10 @@ Visible soft marks:
 | Room | Is there capacity for current Neighbors? |
 
 ```
-Balance = average(Comfort, Warmth, Flow, Room)
+Uptime = 0.50×Joy + 0.20×Power + 0.15×Flow + 0.15×Capacity
 ```
+
+Joy is sat across **all** crew. Power, Flow, and Capacity score waste (idle generation / Hub trickle, unused Links, idle bunks and home crew). The crew riot if Joy stays under 50% for a short grace period — not if the Uptime average dips. Details: [`README.md`](README.md) (Uptime and riots).
 
 ### Warmth (power)
 
@@ -420,12 +422,12 @@ Visuals stay glyph-based and soft throughout. No save/load yet.
 - **Comfort is a carried good**: Hearth → Comfort → delivered to each Neighbor's door.
 - **Deep Span**: drag with the Span tool from a shore Junction across Deep to another land. A Spanworks on the same network gathers Pearlstrand + Fittings and draws heavy Warmth while building. The finished Span is one fast segment that carries several goods per trip.
 - **Upgrades**: Heart and Bench can go Tier 1 → 2.
-- Deep-only water, equal Balance weights, invented cozy pacing.
+- Deep-only water, Joy-weighted Uptime, invented cozy pacing.
 
 ## Open choices (minor; builder may pick defaults)
 
 1. Deep-only water in first build (shoals in Phase 5).  
-2. Exact Balance formula weights (default equal average).  
+2. Uptime weights (Joy-weighted; see README).  
 3. Exact production rates, carrier speeds, Span costs (invent sensible cozy pacing; tune later).  
 4. Path drawing gesture: tap-to-waypoints vs drag-to-draw (pick one; prefer whichever feels best on touch).  
 5. Rename later if Netstead stops fitting after a playable slice.  

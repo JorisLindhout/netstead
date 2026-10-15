@@ -66,6 +66,7 @@ export function autobuild(w: World, stage: DemoStage, log: (s: string) => void =
         w.demolishAt(t);
         continue;
       }
+      w.rushBuild(b);
       return;
     }
     log(`could not place ${kind}`);
@@ -78,10 +79,10 @@ export function autobuild(w: World, stage: DemoStage, log: (s: string) => void =
   const patch = (kind: string, land = 0) =>
     w.patchTiles
       .filter((t) => t.patch === kind && t.land === land)
-      .sort((a, b) => distance(a, nest) - distance(b, nest))[0];
+      .sort((a, b) => b.wealth - a.wealth || distance(a, nest) - distance(b, nest))[0];
 
-  for (const n of w.buildings.values()) if (n.kind === 'neighbor') connect(w.junctions.get(n.door)!, nestDoor());
-
+  place('lodging', nest);
+  place('lodging', nest);
   place('gatherer', patch('spring'));
   place('kiln', nest);
   place('heart', nest);
@@ -93,9 +94,12 @@ export function autobuild(w: World, stage: DemoStage, log: (s: string) => void =
   place('listener', patch('wellspring'));
   place('weaver', nest);
   place('hearth', nest);
+  place('lodging', nest);
+  place('hearth', nest);
   run(90);
   if (stage === 'home') return;
 
+  place('lodging', nest);
   place('diver', patch('shell'));
   place('spanworks', nest);
   place('heart', nest);
@@ -140,9 +144,7 @@ export function autobuild(w: World, stage: DemoStage, log: (s: string) => void =
   const spanSeg = [...w.segments.values()].find((s) => s.span);
   if (!spanSeg) return;
   const farEnd = () => w.junctions.get(spanSeg.b)!;
-  for (const n of [...w.buildings.values()]) if (n.kind === 'neighbor' && n.land === 1) connect(w.junctions.get(n.door)!, farEnd());
-  place('lodging', nest);
-  place('lodging', nest);
+  place('lodging', farEnd(), 1, farEnd);
   place('listener', patch('wellspring'));
   place('weaver', nest);
   place('hearth', farEnd(), 1, farEnd);

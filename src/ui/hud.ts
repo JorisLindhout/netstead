@@ -1,5 +1,6 @@
-import { BUILDINGS, type BuildingKind } from '../defs';
-import { GOOD_COLORS, PALETTE, css } from '../palette';
+import { copy } from '../copy';
+import { BUILDINGS, type BuildingKind, type Family, TUNING } from '../defs';
+import { FAMILY_COLORS, GOOD_COLORS, PALETTE, css } from '../palette';
 import type { Meters } from '../sim/world';
 
 export type ToolId = 'look' | 'path' | 'junction' | 'clear' | 'span' | BuildingKind;
@@ -11,11 +12,11 @@ interface ToolInfo {
 }
 
 const WAY_TOOLS: Record<'look' | 'path' | 'junction' | 'clear' | 'span', ToolInfo> = {
-  look: { label: 'Look', color: PALETTE.softInk },
-  path: { label: 'Link', color: PALETTE.clayLight },
-  junction: { label: 'Node', color: PALETTE.ink },
-  clear: { label: 'Clear', color: PALETTE.clay },
-  span: { label: 'Sea Cable', color: PALETTE.accent },
+  look: { label: copy.tools.look, color: PALETTE.softInk },
+  path: { label: copy.tools.path, color: PALETTE.clayLight },
+  junction: { label: copy.tools.junction, color: PALETTE.ink },
+  clear: { label: copy.tools.clear, color: PALETTE.clay },
+  span: { label: copy.tools.span, color: PALETTE.accent },
 };
 
 const BUILDING_COLORS: Partial<Record<BuildingKind, number>> = {
@@ -40,19 +41,19 @@ export function toolInfo(id: ToolId): ToolInfo {
   return { label: def.name, color: BUILDING_COLORS[id as BuildingKind] ?? PALETTE.softInk, cost: def.cost };
 }
 
-const GROUPS: { id: string; label: string; tools: ToolId[] }[] = [
-  { id: 'ways', label: 'Network', tools: ['path', 'junction', 'store', 'clear'] },
-  { id: 'warmth', label: 'Power', tools: ['gatherer', 'kiln', 'heart'] },
-  { id: 'soft', label: 'Hardware', tools: ['picker', 'loom', 'bench'] },
-  { id: 'neighbors', label: 'Users', tools: ['listener', 'weaver', 'hearth', 'lodging'] },
-  { id: 'span', label: 'Sea Cable', tools: ['diver', 'spanworks', 'span'] },
+const GROUPS: { id: keyof typeof copy.groups; label: string; family: Family; tools: ToolId[] }[] = [
+  { id: 'ways', label: copy.groups.ways, family: 'network', tools: ['path', 'junction', 'store', 'clear'] },
+  { id: 'warmth', label: copy.groups.warmth, family: 'power', tools: ['gatherer', 'kiln', 'heart'] },
+  { id: 'soft', label: copy.groups.soft, family: 'hardware', tools: ['picker', 'loom', 'bench'] },
+  { id: 'neighbors', label: copy.groups.neighbors, family: 'users', tools: ['listener', 'weaver', 'hearth', 'lodging'] },
+  { id: 'span', label: copy.groups.span, family: 'cable', tools: ['diver', 'spanworks', 'span'] },
 ];
 
 const METERS: { key: keyof Omit<Meters, 'balance'>; label: string; color: number }[] = [
-  { key: 'comfort', label: 'Joy', color: GOOD_COLORS.comfort },
-  { key: 'warmth', label: 'Power', color: PALETTE.accent },
-  { key: 'flow', label: 'Flow', color: PALETTE.clay },
-  { key: 'room', label: 'Capacity', color: PALETTE.leaf },
+  { key: 'comfort', label: copy.meters.comfort, color: GOOD_COLORS.comfort },
+  { key: 'warmth', label: copy.meters.warmth, color: PALETTE.accent },
+  { key: 'flow', label: copy.meters.flow, color: PALETTE.clay },
+  { key: 'room', label: copy.meters.room, color: PALETTE.leaf },
 ];
 
 export interface HudCallbacks {
@@ -71,21 +72,44 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 export class Hud {
   private meterFills = new Map<string, HTMLElement>();
   private meterBoxes = new Map<string, HTMLElement>();
+  private meterDots = new Map<string, HTMLElement>();
   private balance: HTMLElement;
-  private fittings: HTMLElement;
+  private fittingsLabel: HTMLElement;
   private speedBtn: HTMLButtonElement;
+  private uptime: HTMLElement;
+  private uptimePill: HTMLButtonElement;
   private hint: HTMLElement;
+  private endEl: HTMLElement;
+  private endShown = false;
   private toastEl: HTMLElement;
   private toastTimer = 0;
   private inspect: HTMLElement;
   private groupRow: HTMLElement;
   private toolRow: HTMLElement;
-  private group = 'ways';
+  private openGroup: string | null = null;
   private tool: ToolId = 'look';
   private lastInspect = '';
 
   constructor(root: HTMLElement, private cb: HudCallbacks) {
     const top = el('div', 'hud-top');
+
+    this.uptime = el('div', 'uptime');
+    const pill = el('button', 'uptime-pill');
+    this.uptimePill = pill;
+    pill.setAttribute('aria-label', copy.hud.uptime);
+    pill.addEventListener('click', () => this.uptime.classList.toggle('open'));
+    this.balance = el('span', 'uptime-value', '100%');
+    const dots = el('span', 'uptime-dots');
+    for (const m of METERS) {
+      const d = el('i', 'uptime-dot');
+      d.style.setProperty('--c', css(m.color));
+      d.title = m.label;
+      dots.append(d);
+      this.meterDots.set(m.key, d);
+    }
+    pill.append(this.balance, dots);
+
+    const panel = el('div', 'uptime-panel');
     const meters = el('div', 'meters');
     for (const m of METERS) {
       const box = el('div', 'meter');
@@ -99,20 +123,17 @@ export class Hud {
       this.meterFills.set(m.key, fill);
       this.meterBoxes.set(m.key, box);
     }
-    const bal = el('div', 'balance');
-    bal.append(el('span', 'balance-label', 'Uptime'));
-    this.balance = el('span', 'balance-value', '100');
-    bal.append(this.balance);
-    meters.append(bal);
-
-    const side = el('div', 'top-side');
-    this.fittings = el('span', 'chip', '◆ 0');
-    this.fittings.title = 'Hardware in your Hub and Caches';
-    this.speedBtn = el('button', 'chip chip-btn', '1×');
+    this.speedBtn = el('button', 'chip chip-btn speed-chip', '1×');
     this.speedBtn.addEventListener('click', () => this.cb.cycleSpeed());
-    side.append(this.fittings, this.speedBtn);
+    panel.append(meters, this.speedBtn);
+    this.uptime.append(pill, panel);
 
-    top.append(meters, side);
+    this.fittingsLabel = el('span', 'hw-label', copy.hud.hardwareCount(0));
+    const fittings = el('span', 'chip hardware');
+    fittings.title = copy.hud.hardwareTitle;
+    fittings.append(el('span', 'hw-cube'), this.fittingsLabel);
+
+    top.append(this.uptime, fittings);
     this.hint = el('div', 'hint');
     this.toastEl = el('div', 'toast');
 
@@ -124,33 +145,53 @@ export class Hud {
 
     const bottom = el('div', 'hud-bottom');
     this.groupRow = el('div', 'group-row');
-    this.toolRow = el('div', 'tool-row');
+    this.toolRow = el('div', 'tool-row hidden');
     bottom.append(this.inspect, this.toolRow, this.groupRow);
 
-    root.append(top, this.hint, this.toastEl, bottom);
+    this.endEl = el('div', 'end hidden');
+    this.endEl.setAttribute('role', 'dialog');
+    this.endEl.setAttribute('aria-label', copy.end.title);
+
+    root.append(top, this.hint, this.toastEl, bottom, this.endEl);
     this.renderGroups();
     this.renderTools();
   }
 
   private renderGroups() {
     this.groupRow.replaceChildren();
-    const look = el('button', `group look ${this.tool === 'look' ? 'on' : ''}`, 'Look');
-    look.addEventListener('click', () => this.cb.selectTool('look'));
-    this.groupRow.append(look);
     for (const g of GROUPS) {
-      const b = el('button', `group ${g.id === this.group ? 'on' : ''}`, g.label);
-      b.addEventListener('click', () => {
-        this.group = g.id;
-        this.renderGroups();
-        this.renderTools();
-      });
+      const b = el('button', `group ${this.openGroup === g.id ? 'on' : ''}`);
+      const dot = el('span', 'group-dot');
+      dot.style.background = css(FAMILY_COLORS[g.family]);
+      b.append(dot, document.createTextNode(g.label));
+      b.addEventListener('click', () => this.toggleGroup(g.id));
       this.groupRow.append(b);
     }
   }
 
+  private toggleGroup(id: string) {
+    if (this.openGroup === id) {
+      this.openGroup = null;
+      this.cb.selectTool('look');
+      this.renderGroups();
+      this.renderTools();
+      return;
+    }
+    this.openGroup = id;
+    const g = GROUPS.find((x) => x.id === id)!;
+    if (!g.tools.includes(this.tool)) this.cb.selectTool('look');
+    this.renderGroups();
+    this.renderTools();
+  }
+
   private renderTools() {
     this.toolRow.replaceChildren();
-    const g = GROUPS.find((x) => x.id === this.group)!;
+    const g = GROUPS.find((x) => x.id === this.openGroup);
+    if (!g) {
+      this.toolRow.classList.add('hidden');
+      return;
+    }
+    this.toolRow.classList.remove('hidden');
     for (const id of g.tools) {
       const info = toolInfo(id);
       const b = el('button', `tool ${this.tool === id ? 'on' : ''}`);
@@ -161,12 +202,28 @@ export class Hud {
       b.addEventListener('click', () => this.cb.selectTool(this.tool === id ? 'look' : id));
       this.toolRow.append(b);
     }
+    const done = el('button', 'tool done', copy.hud.done);
+    done.addEventListener('click', () => {
+      this.openGroup = null;
+      this.cb.selectTool('look');
+      this.renderGroups();
+      this.renderTools();
+    });
+    this.toolRow.append(done);
   }
 
   setTool(id: ToolId) {
     this.tool = id;
-    const g = GROUPS.find((x) => x.tools.includes(id));
-    if (g) this.group = g.id;
+    if (id !== 'look') {
+      const g = GROUPS.find((x) => x.tools.includes(id));
+      if (g) this.openGroup = g.id;
+    }
+    this.renderGroups();
+    this.renderTools();
+  }
+
+  closeTray() {
+    this.openGroup = null;
     this.renderGroups();
     this.renderTools();
   }
@@ -176,9 +233,29 @@ export class Hud {
       const v = m[def.key];
       this.meterFills.get(def.key)!.style.width = `${Math.round(v * 100)}%`;
       this.meterBoxes.get(def.key)!.classList.toggle('low', v < 0.4);
+      const dot = this.meterDots.get(def.key)!;
+      dot.style.opacity = `${0.28 + v * 0.72}`;
+      dot.classList.toggle('low', v < 0.4);
     }
     this.balance.textContent = `${m.balance}%`;
-    this.fittings.textContent = `◆ ${fittings}`;
+    this.uptimePill.classList.toggle('riot', m.comfort * 100 < TUNING.riotJoy);
+    this.fittingsLabel.textContent = copy.hud.hardwareCount(fittings);
+  }
+
+  showRiot(onRetry: () => void) {
+    if (this.endShown) return;
+    this.endShown = true;
+    this.endEl.classList.remove('hidden');
+    const card = el('div', 'end-card');
+    card.append(
+      el('p', 'end-kicker', copy.end.kicker),
+      el('h2', 'end-title', copy.end.title),
+      el('p', 'end-blurb', copy.end.blurb),
+    );
+    const retry = el('button', 'end-retry', copy.end.retry);
+    retry.addEventListener('click', onRetry);
+    card.append(retry);
+    this.endEl.replaceChildren(card);
   }
 
   setSpeed(n: number) {

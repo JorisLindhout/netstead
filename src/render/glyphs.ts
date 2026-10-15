@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { BuildingKind, Good, PatchKind } from '../defs';
-import { GOOD_COLORS, PALETTE } from '../palette';
+import { BUILDING_FAMILY, type BuildingKind, type Family, type Good, PATCH_FAMILY, type PatchKind } from '../defs';
+import { FAMILY_COLORS, GOOD_COLORS, PALETTE } from '../palette';
 
 const G = {
   sphere: new THREE.SphereGeometry(1, 24, 16),
@@ -17,6 +17,7 @@ const G = {
 };
 
 export interface Glyph {
+  family: Family;
   root: THREE.Group;
   body: THREE.Group;
   mats: { m: THREE.MeshLambertMaterial; base: THREE.Color }[];
@@ -47,11 +48,11 @@ const shadowMat = new THREE.MeshBasicMaterial({
   depthWrite: false,
 });
 
-export function makeShadow(size: number): THREE.Mesh {
+export function makeShadow(size: number, y = 0.01): THREE.Mesh {
   if (!shadowMat.map) shadowMat.map = shadowTexture();
   const m = new THREE.Mesh(shadowGeo, shadowMat);
   m.rotation.x = -Math.PI / 2;
-  m.position.y = 0.01;
+  m.position.y = y;
   m.scale.set(size, size, 1);
   m.renderOrder = 1;
   return m;
@@ -112,21 +113,43 @@ export function makeGood(good: Good): THREE.Mesh {
       s = [0.1, 0.1, 0.1];
       break;
   }
+  const big = s.map((v) => v * 1.45) as [number, number, number];
   const mesh = new THREE.Mesh(geo, goodMat(good));
-  mesh.scale.set(...s);
-  mesh.userData.baseScale = s;
+  mesh.scale.set(...big);
+  mesh.userData.baseScale = big;
   return mesh;
 }
 
+const plateGeo = new THREE.CylinderGeometry(1, 1.04, 0.07, 40);
+const plateMats = new Map<Family, THREE.MeshLambertMaterial>();
+/** A soft colored disc under a glyph: shared by a chain's source patch and buildings so they read as a family. */
+export function makePlate(family: Family, radius: number): THREE.Mesh {
+  let m = plateMats.get(family);
+  if (!m) plateMats.set(family, (m = new THREE.MeshLambertMaterial({ color: FAMILY_COLORS[family] })));
+  const plate = new THREE.Mesh(plateGeo, m);
+  plate.scale.set(radius, 1, radius);
+  plate.position.y = 0.035;
+  return plate;
+}
+
 export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good, output?: Good): Glyph {
+  const family = BUILDING_FAMILY[kind];
   const glyph: Glyph = {
+    family,
     root: new THREE.Group(),
     body: new THREE.Group(),
     mats: [],
     inSlots: [],
     outSlots: [],
   };
-  glyph.root.add(makeShadow(kind === 'nest' ? 1.9 : 1.4));
+  if (kind !== 'neighbor') {
+    const plate = makePlate(family, kind === 'nest' ? 0.95 : 0.7);
+    plate.name = 'plate';
+    glyph.root.add(plate);
+  }
+  glyph.root.add(makeShadow(kind === 'nest' ? 1.7 : 1.2, 0.075));
+  glyph.body.name = 'body';
+  glyph.body.position.y = kind === 'neighbor' ? 0 : 0.07;
   glyph.root.add(glyph.body);
   const P = PALETTE;
   const C = GOOD_COLORS;
@@ -164,9 +187,11 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
       part(glyph, G.box, P.softInk, [0, 0.06, 0], [0.8, 0.12, 0.45]);
       break;
     case 'heart': {
-      part(glyph, G.cyl, P.ink, [0, 0.08, 0], [0.3, 0.16, 0.3]);
-      const core = part(glyph, G.sphere, P.accent, [0, 0.55, 0], [0.42, 0.42, 0.42]);
+      part(glyph, G.cone, P.ink, [0, 0.25, 0], [0.32, 0.5, 0.32]);
+      const core = part(glyph, G.sphere, P.accent, [0, 0.72, 0], [0.34, 0.34, 0.34]);
+      core.name = 'heart';
       glyph.heartMat = core.material as THREE.MeshLambertMaterial;
+      part(glyph, G.thinRing, C.glow, [0, 0.72, 0], [0.52, 0.52, 0.52], [Math.PI / 2 - 0.4, 0, 0.3]);
       break;
     }
     case 'picker':
@@ -196,9 +221,10 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
       part(glyph, G.knot, C.murmur, [0, 0.6, 0], [1.1, 1.1, 1.1]);
       break;
     case 'hearth':
-      part(glyph, G.dome, C.comfort, [0, 0, 0], [0.55, 0.62, 0.55]);
-      part(glyph, G.sphere, P.accent, [0, 0.22, 0.42], [0.16, 0.16, 0.12]);
-      part(glyph, G.sphere, P.cream, [0, 0.66, 0], [0.12, 0.12, 0.12]);
+      part(glyph, G.cyl, P.softInk, [0, 0.22, 0], [0.07, 0.44, 0.07]);
+      part(glyph, G.bowl, P.cream, [0, 0.62, 0.05], [0.42, 0.22, 0.42], [-0.7, 0, 0]);
+      part(glyph, G.capsule, P.softInk, [0, 0.72, 0.2], [0.04, 0.22, 0.04], [-0.7, 0, 0]);
+      part(glyph, G.sphere, C.comfort, [0, 0.84, 0.32], [0.1, 0.1, 0.1]);
       break;
     case 'diver':
       part(glyph, G.capsule, C.pearl, [0, 0.5, 0], [0.24, 0.5, 0.24], [0, 0, 0.35]);
@@ -226,7 +252,7 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
   if (input) {
     for (let i = 0; i < 3; i++) {
       const g = makeGood(input);
-      g.position.set(-0.62, 0.1 + i * 0.17, 0.12);
+      g.position.set(-0.68, 0.16 + i * 0.22, 0.22);
       g.visible = false;
       glyph.root.add(g);
       glyph.inSlots.push(g);
@@ -235,7 +261,7 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
   if (output) {
     for (let i = 0; i < 3; i++) {
       const g = makeGood(output);
-      g.position.set(0.62, 0.1 + i * 0.17, 0.12);
+      g.position.set(0.68, 0.16 + i * 0.22, 0.22);
       g.visible = false;
       glyph.root.add(g);
       glyph.outSlots.push(g);
@@ -246,84 +272,183 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
 
 export function makePatchGlyph(kind: PatchKind, seed: number): THREE.Group {
   const g = new THREE.Group();
+  const body = new THREE.Group();
+  const add = (
+    geo: THREE.BufferGeometry,
+    color: number,
+    pos: [number, number, number],
+    scale: [number, number, number],
+    minWealth = 0,
+  ) => {
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+    mesh.position.set(...pos);
+    mesh.scale.set(...scale);
+    mesh.userData.minWealth = minWealth;
+    body.add(mesh);
+    return mesh;
+  };
+  const glowing = (mesh: THREE.Mesh, color: number, k: number) => {
+    (mesh.material as THREE.MeshLambertMaterial).emissive = new THREE.Color(color).multiplyScalar(k);
+    return mesh;
+  };
+  const plate = makePlate(PATCH_FAMILY[kind], 0.8);
+  plate.name = 'plate';
+  plate.material = (plate.material as THREE.MeshLambertMaterial).clone();
+  body.name = 'body';
+  g.add(plate);
+  g.add(body);
+  g.userData.plate = plate;
+  g.userData.body = body;
+  switch (kind) {
+    case 'spring': {
+      add(G.cyl, 0xf8e3a0, [0, 0.09, 0], [0.55, 0.04, 0.55]);
+      const ring = add(G.torus, 0xfff4cc, [0, 0.12, 0], [0.32, 0.32, 0.32]);
+      ring.rotation.x = Math.PI / 2;
+      ring.userData.ripple = true;
+      const sun = glowing(add(G.sphere, GOOD_COLORS.glow, [0, 0.36, 0], [0.22, 0.22, 0.22]), GOOD_COLORS.glow, 0.5);
+      sun.name = 'sun';
+      sun.userData.bobble = 0;
+      sun.userData.baseY = sun.position.y;
+      g.userData.sun = sun;
+      const rayMins = [0, 0, 0.35, 0.48, 0.62, 0.74, 0.84, 0.92];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const ray = add(
+          G.capsule,
+          GOOD_COLORS.glow,
+          [Math.cos(a) * 0.38, 0.36, Math.sin(a) * 0.38],
+          [0.05, 0.1, 0.05],
+          rayMins[i],
+        );
+        ray.rotation.set(0, -a, Math.PI / 2);
+      }
+      break;
+    }
+    case 'grove': {
+      const mins = [0, 0.32, 0.48, 0.68, 0.85];
+      for (let i = 0; i < 5; i++) {
+        const a = seed * 0.7 + i * 2.3;
+        const spread = 0.1 + i * 0.07;
+        const r = 0.2 + ((seed * 17 + i * 13) % 10) * 0.012;
+        add(
+          G.dome,
+          i % 2 ? 0xc99a55 : 0xe2b86e,
+          [Math.cos(a) * spread, 0.07, Math.sin(a) * spread],
+          [r + 0.12, r * 1.2, r + 0.12],
+          mins[i],
+        );
+      }
+      const spark = add(G.sphere, 0xfff8e0, [0, 0.42, 0], [0.05, 0.05, 0.05], 0.5);
+      spark.userData.twinkle = 0;
+      break;
+    }
+    case 'wellspring': {
+      add(G.cyl, 0xa99bd8, [0, 0.09, 0], [0.5, 0.04, 0.5]);
+      const mins = [0, 0.34, 0.5, 0.68, 0.86];
+      for (let i = 0; i < 5; i++) {
+        const a = seed * 0.6 + i * 1.55;
+        const d = add(
+          G.sphere,
+          i % 2 ? GOOD_COLORS.murmur : GOOD_COLORS.whisper,
+          [Math.cos(a) * (0.16 + i * 0.03), 0.28 + i * 0.06, Math.sin(a) * (0.16 + i * 0.03)],
+          [0.1 + i * 0.008, 0.1 + i * 0.008, 0.1 + i * 0.008],
+          mins[i],
+        );
+        d.userData.bobble = i;
+        d.userData.baseY = d.position.y;
+      }
+      break;
+    }
+    case 'shell': {
+      const cones: { pos: [number, number, number]; scale: [number, number, number]; rot: number; color: number; min: number }[] = [
+        { pos: [0, 0.28, 0], scale: [0.2, 0.52, 0.2], rot: 0.15, color: GOOD_COLORS.pearl, min: 0 },
+        { pos: [-0.22, 0.24, 0.08], scale: [0.16, 0.4, 0.16], rot: 0.4, color: 0xe8a77a, min: 0.36 },
+        { pos: [0.22, 0.22, 0.1], scale: [0.14, 0.36, 0.14], rot: -0.45, color: GOOD_COLORS.pearl, min: 0.52 },
+        { pos: [0.06, 0.2, -0.24], scale: [0.12, 0.3, 0.12], rot: -0.15, color: 0xe8a77a, min: 0.7 },
+        { pos: [-0.08, 0.18, 0.26], scale: [0.11, 0.26, 0.11], rot: 0.55, color: GOOD_COLORS.pearl, min: 0.86 },
+      ];
+      for (const c of cones) {
+        const m = add(G.cone, c.color, c.pos, c.scale, c.min);
+        m.rotation.z = c.rot;
+        m.userData.glint = Math.random() * 6;
+      }
+      break;
+    }
+  }
+  g.add(makeShadow(1.2, 0.075));
+  return g;
+}
+
+/** Fat patches sit bigger and show more lumps; thin ones shrink toward a trickle. */
+export function updatePatchGlyph(g: THREE.Group, wealth: number): void {
+  const plate = g.userData.plate as THREE.Mesh | undefined;
+  const body = g.userData.body as THREE.Group | undefined;
+  if (!plate || !body) return;
+  const r = 0.52 + wealth * 0.38;
+  plate.scale.set(r, 1, r);
+  body.scale.set(0.86 + wealth * 0.2, 0.6 + wealth * 0.42, 0.86 + wealth * 0.2);
+  body.traverse((o) => {
+    if (o.userData.minWealth !== undefined) o.visible = wealth >= (o.userData.minWealth as number);
+  });
+  const sun = g.userData.sun as THREE.Mesh | undefined;
+  if (sun) {
+    (sun.material as THREE.MeshLambertMaterial).emissive.setHex(GOOD_COLORS.glow).multiplyScalar(0.18 + wealth * 0.42);
+  }
+}
+
+export function makeCrew(): THREE.Group {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.name = 'body';
   const add = (geo: THREE.BufferGeometry, color: number, pos: [number, number, number], scale: [number, number, number]) => {
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
     mesh.position.set(...pos);
     mesh.scale.set(...scale);
-    g.add(mesh);
+    body.add(mesh);
     return mesh;
   };
-  switch (kind) {
-    case 'spring': {
-      add(G.cyl, 0xf3d98a, [0, 0.02, 0], [0.6, 0.05, 0.6]);
-      const ring = add(G.torus, 0xfff1c2, [0, 0.06, 0], [0.32, 0.32, 0.32]);
-      ring.rotation.x = Math.PI / 2;
-      ring.userData.ripple = true;
-      const sun = add(G.sphere, GOOD_COLORS.glow, [0, 0.16, 0], [0.16, 0.16, 0.16]);
-      (sun.material as THREE.MeshLambertMaterial).emissive = new THREE.Color(GOOD_COLORS.glow).multiplyScalar(0.4);
-      break;
-    }
-    case 'grove':
-      for (let i = 0; i < 3; i++) {
-        const a = seed + i * 2.1;
-        const r = 0.2 + ((seed * (i + 3)) % 1) * 0.1;
-        add(G.dome, i === 1 ? 0xd9c48f : GOOD_COLORS.fiber, [Math.cos(a) * 0.28, 0, Math.sin(a) * 0.28], [r + 0.08, r, r + 0.08]);
-      }
-      break;
-    case 'wellspring':
-      for (let i = 0; i < 3; i++) {
-        const a = seed + i * 2.1;
-        const d = add(
-          G.sphere,
-          i % 2 ? GOOD_COLORS.murmur : GOOD_COLORS.whisper,
-          [Math.cos(a) * 0.28, 0.22 + i * 0.05, Math.sin(a) * 0.28],
-          [0.13, 0.2, 0.13],
-        );
-        d.userData.bobble = i;
-      }
-      break;
-    case 'shell':
-      add(G.cone, GOOD_COLORS.pearl, [-0.15, 0.16, 0], [0.16, 0.32, 0.16]).rotation.z = 0.6;
-      add(G.cone, 0xe8a77a, [0.18, 0.12, 0.12], [0.12, 0.24, 0.12]).rotation.z = -0.8;
-      add(G.sphere, GOOD_COLORS.pearl, [0.05, 0.06, -0.2], [0.09, 0.06, 0.09]);
-      break;
-  }
-  g.add(makeShadow(1.1));
-  return g;
-}
-
-export function makeCarrier(): THREE.Group {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(G.capsule, new THREE.MeshLambertMaterial({ color: PALETTE.ink }));
-  body.scale.set(0.24, 0.2, 0.24);
-  body.position.y = 0.2;
+  add(G.sphere, GOOD_COLORS.comfort, [0, 0.28, 0], [0.22, 0.2, 0.22]);
+  add(G.sphere, PALETTE.cream, [0, 0.54, 0], [0.13, 0.13, 0.13]);
+  add(G.sphere, PALETTE.ink, [0.05, 0.57, 0.11], [0.02, 0.028, 0.016]);
+  add(G.sphere, PALETTE.ink, [-0.05, 0.57, 0.11], [0.02, 0.028, 0.016]);
+  const phone = new THREE.Mesh(G.box, new THREE.MeshLambertMaterial({ color: PALETTE.ink }));
+  phone.name = 'phone';
+  phone.scale.set(0.07, 0.12, 0.018);
+  phone.position.set(0.14, 0.5, 0.16);
+  phone.rotation.z = -0.4;
+  phone.visible = false;
+  body.add(phone);
+  const glow = new THREE.Mesh(G.box, new THREE.MeshBasicMaterial({ color: GOOD_COLORS.comfort }));
+  glow.scale.set(0.05, 0.08, 0.01);
+  glow.position.set(0, 0.01, 0.012);
+  phone.add(glow);
   g.add(body);
-  const band = new THREE.Mesh(G.torus, new THREE.MeshLambertMaterial({ color: PALETTE.cream }));
-  band.scale.set(0.12, 0.12, 0.12);
-  band.rotation.x = Math.PI / 2;
-  band.position.y = 0.26;
-  g.add(band);
-  const shadow = makeShadow(0.5);
-  g.add(shadow);
+  g.add(makeShadow(0.55));
   g.userData.body = body;
-  g.userData.band = band;
+  g.userData.phone = phone;
   return g;
 }
 
-const junctionMat = new THREE.MeshLambertMaterial({ color: PALETTE.ink });
-const junctionPostMat = new THREE.MeshLambertMaterial({ color: PALETTE.cream });
+/** Haulers use the same glyph as job-site crew. */
+export function makeCarrier(): THREE.Group {
+  return makeCrew();
+}
+
+const junctionMat = new THREE.MeshLambertMaterial({ color: PALETTE.softInk });
+const junctionCoreMat = new THREE.MeshLambertMaterial({ color: PALETTE.cream });
 export function makeJunction(): THREE.Group {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(G.torus, junctionMat);
-  ring.scale.set(0.26, 0.26, 0.26);
+  ring.scale.set(0.18, 0.18, 0.18);
   ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.05;
+  ring.position.y = 0.06;
   g.add(ring);
-  const post = new THREE.Mesh(G.cyl, junctionPostMat);
-  post.scale.set(0.05, 0.3, 0.05);
-  post.position.set(0, 0.15, -0.26);
-  g.add(post);
+  const core = new THREE.Mesh(G.sphere, junctionCoreMat);
+  core.scale.set(0.08, 0.05, 0.08);
+  core.position.y = 0.06;
+  g.add(core);
   return g;
 }
 
 export const SHARED = G;
+
