@@ -1,8 +1,9 @@
+import { walkout } from './walkout';
 import { FRAME_AT } from './construction';
 import { animate } from './motion';
 import { CREW_SCALE, occupation, pose } from './props';
 import * as THREE from 'three';
-import { BUILDINGS, TUNING, moodPace, needsCrew, type Good, type BuildingKind } from '../defs';
+import { BUILDINGS, TUNING, moodPace, type Good, type BuildingKind } from '../defs';
 import { type Hex, SQRT3, add, DOOR_DIR, fromWorld, hkey, toWorld } from '../hex';
 import { PALETTE } from '../palette';
 import type { Building, Segment, Worker, World } from '../sim/world';
@@ -624,13 +625,30 @@ export class Renderer {
     return a.lerp(b, t - i);
   }
 
+  riotElapsed = 0;
+
   render(dt: number): void {
     const w = this.world;
     if (w.version !== this.syncedVersion) {
       this.syncStatics();
       this.syncedVersion = w.version;
     }
-    const t = w.time;
+    if (w.lost && !document.hidden) {
+      if (!this.riotElapsed) {
+        const hub = [...w.buildings.values()].find((b) => b.kind === 'hub')!;
+        this.target.copy(worldVec(hub));
+        const framing = w.buildings.size > 1 ? 12 : 7;
+        this.viewH = Math.max(framing, (framing * innerHeight) / innerWidth);
+        this.updateCamera();
+        this.followItem = null;
+        this.cargoRing.visible = this.selection.visible = this.preview.visible = false;
+        this.highlight.count = 0;
+        this.overlay = 'none';
+        for (const m of this.items.values()) m.visible = false;
+      }
+      this.riotElapsed += dt;
+    }
+    const t = w.time + this.riotElapsed;
     this.selection.rotation.z += dt * 0.6;
     const angle = (t * Math.PI) / 150;
     const dusk = Math.max(0, -Math.cos(angle));
@@ -647,6 +665,14 @@ export class Renderer {
 
     for (const [id, v] of this.buildings) this.animateBuilding(w.buildings.get(id)!, v, t);
 
+    if (w.lost) {
+      if (!this.crew.size) this.syncCrew(t);
+      for (const [id, g] of this.crew) walkout(w, g, id, this.riotElapsed, dt);
+      for (const [id, g] of this.carriers) {
+        if (!w.segments.get(id)?.span) walkout(w, g, id, this.riotElapsed, dt);
+      }
+      return;
+    }
     this.syncCrew(t);
 
     this.animateSpan(t);
@@ -794,7 +820,7 @@ export class Renderer {
     const output = project?.hardware ?? b.out;
     const offline = b.state === 'empty' || (b.wantWork && b.warm < 0.12);
     const queue = this.world.junctions.get(b.door)?.items.length ?? 0;
-    const rioting = this.world.riotAge > 0 || this.world.lost;
+    const rioting = this.world.lost && this.riotElapsed > (b.kind === 'hub' ? 1 : 1.25 + (b.id % 11) * 0.16);
     const state =
       b.state === 'site'
         ? b.buildProgress < FRAME_AT
@@ -802,7 +828,7 @@ export class Renderer {
           : 'Frame'
         : b.state === 'upgrading'
           ? 'Upgrade'
-          : rioting && needsCrew(b.kind)
+          : rioting
             ? 'Riot'
             : offline
               ? 'Offline'

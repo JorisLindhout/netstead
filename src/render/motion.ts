@@ -41,19 +41,22 @@ export function animate(g: Glyph) {
     box(hopper, brass, 0, 0.052, 0.145 * sign, 0.282, 0.113, 0.034);
   }
   const fire = new T.Group();
+  fire.position.y = g.body.getObjectByName('wifi0') ? 0.49 : 0.28;
+  fire.name = 'riotFire';
   g.root.add(fire);
   const ember = new T.MeshLambertMaterial({ color: 0xff5a2a, emissive: new T.Color(0xff3a12), emissiveIntensity: 1.4 });
   const tip = new T.MeshLambertMaterial({ color: 0xffc14a, emissive: new T.Color(0xff9a1a), emissiveIntensity: 1.1 });
+  const smoke: T.Mesh[] = [];
   const flames: T.Mesh[] = [];
   for (const [x, z, h] of [
-    [-0.22, 0.18, 0.28],
-    [0.16, -0.12, 0.34],
-    [0.05, 0.28, 0.22],
+    [-0.33, 0.22, 0.81],
+    [0.19, -0.18, 1.08],
+    [0.08, 0.39, 0.69],
   ] as const) {
-    const base = new T.Mesh(new T.ConeGeometry(0.08, h, 5), ember);
-    base.position.set(x, 0.72, z);
-    const glow = new T.Mesh(new T.ConeGeometry(0.045, h * 0.7, 5), tip);
-    glow.position.set(x, 0.82, z);
+    const base = new T.Mesh(new T.ConeGeometry(0.19, h, 7), ember);
+    base.position.set(x, 0.54 + h / 2, z);
+    const glow = new T.Mesh(new T.ConeGeometry(0.115, h * 0.73, 7), tip);
+    glow.position.set(x, 0.5 + h / 2, z + 0.115);
     fire.add(base, glow);
     flames.push(base, glow);
   }
@@ -92,10 +95,24 @@ export function animate(g: Glyph) {
     hopper.visible = state === 'Starved';
     fire.visible = riot;
     if (riot) {
+      if (!smoke.length) {
+        const geo = new T.IcosahedronGeometry(1, 0);
+        const mat = new T.MeshBasicMaterial({ color: 0x493d43, transparent: true, opacity: 0.46, depthWrite: false });
+        for (let i = 0; i < 4; i++) {
+          const puff = new T.Mesh(geo, mat);
+          fire.add(puff);
+          smoke.push(puff);
+        }
+      }
+      smoke.forEach((puff, i) => {
+        const rise = (time * 0.65 + i * 0.25 + g.root.position.x + 100) % 1;
+        puff.position.set(0.62 * rise + 0.08 * Math.sin(time * 3 + i), 1.23 + rise * 1.32, -0.15);
+        puff.scale.setScalar(0.27 * Math.sin(rise * Math.PI));
+      });
       flames.forEach((f, i) => {
         const flicker = 0.85 + 0.25 * Math.sin(time * (11 + i * 3) + i);
-        f.scale.set(flicker, 0.7 + 0.55 * flicker, flicker);
-        f.position.y = (i % 2 === 0 ? 0.72 : 0.82) + Math.sin(time * 9 + i) * 0.04;
+        f.scale.set(flicker, 0.6 + 0.55 * flicker, flicker);
+        f.rotation.z = 0.18 * Math.sin(time * 6 + i);
       });
     }
 

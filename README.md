@@ -45,7 +45,7 @@ The first crossing unlocks the Data Center, Cooling Tower, Research Lab, Recycli
 
 Uptime combines Joy (50%), Power (20%), Flow (15%) and Capacity (15%). Open Uptime for details. Monitor power shortages and waste, idle routes, congestion, empty jobs and unused beds.
 
-Cozy has no riots. Standard gives 90 seconds below 50% Joy. Challenge consumes satisfaction faster and allows 24 seconds. Production slows halfway through the warning. Restoring Joy drains accumulated unrest. Emergency relief restores supplies and morale, with a cooldown of 60, 300 or 600 seconds respectively.
+Cozy has no riots. Standard gives 90 seconds below 50% Joy. Challenge consumes satisfaction faster and allows 24 seconds. Production slows halfway through the warning. Restoring Joy drains accumulated unrest. At defeat the crew walk out and fires spread before the retry card appears. In development, preview the ending on an isolated Hub with `?demo=riot` or [watch a populated settlement riot](http://127.0.0.1:5287/?seed=7&demo=riot&town=1). Emergency relief restores supplies and morale, with a cooldown of 60, 300 or 600 seconds respectively.
 
 ## Engineering
 

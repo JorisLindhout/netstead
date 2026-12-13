@@ -38,10 +38,18 @@ const orders = new History(world);
 const { loadModels } = await import('./render/prefabs');
 await loadModels();
 const demo = params.get('demo');
-if (import.meta.env.DEV && (demo === 'home' || demo === 'span' || demo === 'wide' || demo === 'archipelago')) {
+const stage = demo === 'riot' && params.get('town') === '1' ? 'home' : demo;
+if (import.meta.env.DEV && (stage === 'home' || stage === 'span' || stage === 'wide' || stage === 'archipelago')) {
   const { autobuild } = await import('./dev/autobuild');
-  autobuild(world, demo, (s) => console.info('[demo]', s));
+  autobuild(world, stage, (s) => console.info('[demo]', s));
   world.events.length = 0;
+}
+if (island.demo && demo === 'riot') {
+  world.mode = 'standard';
+  world.meters.joy = 0;
+  world.riotAge = world.riotGrace - 4;
+  for (const b of world.buildings.values()) b.inv.streams = 0;
+  for (const worker of world.workers.values()) worker.sat = 0;
 }
 const renderer = new Renderer(canvas, world);
 
@@ -136,6 +144,7 @@ function clearAt(h: Hex) {
   if (confirm('Clear this structure and its connections?')) order({ type: 'clear', at: h });
 }
 function order(c: Command) {
+  if (world.lost) return;
   const err = orders.execute(c);
   desk.audio.cue(err ? 'error' : c.type);
   report(err);
@@ -312,7 +321,7 @@ function extendPath(path: Hex[], h: Hex) {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (document.querySelector('dialog[open]')) return;
+  if (world.lost || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
     renderer.setBlueprint(null, null, false);
     tool = 'look';
@@ -576,10 +585,13 @@ function frame(now: number) {
     }
     if (e.type === 'toast') hud.toast(e.text);
   }
-  if (world.lost) hud.showRiot(retryIsland);
+  if (world.lost) {
+    document.body.classList.add('riot');
+    if (renderer.riotElapsed >= 5) hud.showRiot(retryIsland);
+  }
 
   const renderStart = performance.now();
-  refreshHighlight();
+  if (!world.lost) refreshHighlight();
   renderer.render(dt);
   renderer.draw();
   desk.measure(renderStart - simStart, performance.now() - renderStart);

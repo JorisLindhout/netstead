@@ -1306,11 +1306,6 @@ export class World {
   }
 
   private tickCrew(dt: number): void {
-    if (this.riotAge > 0) {
-      this.tickRiotCrew(dt);
-      return;
-    }
-
     const empty = [...this.buildings.values()].filter((b) => b.state === 'empty' && needsCrew(b.kind));
     empty.sort((a, b) => Number(b.priority) - Number(a.priority) || hireScore(a.kind) - hireScore(b.kind));
     for (const b of empty) {
@@ -1346,51 +1341,6 @@ export class World {
       } else if (w.state === 'job') this.tickCrewJob(w, dt);
       else this.tickCrewHome(w, dt);
     }
-  }
-
-  /** Walk crew off the job toward a shore Node while Joy is collapsing. */
-  private tickRiotCrew(dt: number): void {
-    for (const w of this.workers.values()) {
-      if (w.job != null && (w.state === 'job' || w.state === 'walk')) {
-        const job = this.buildings.get(w.job);
-        if (job && needsCrew(job.kind) && job.state === 'active') {
-          job.state = 'empty';
-          this.version++;
-        }
-        const from =
-          w.state === 'walk' && w.path[w.pathI] ? w.path[w.pathI] : (job?.door ?? this.buildings.get(w.home)?.door);
-        w.job = null;
-        w.phone = true;
-        if (from != null) {
-          const shore = this.nearestShoreJunction(from);
-          if (shore != null) this.startWalk(w, shore);
-          else this.sendHome(w);
-        }
-      } else if (w.state === 'walk') {
-        this.stepWalk(w, dt);
-        w.phone = true;
-      } else {
-        w.sat = Math.max(0, w.sat - dt * this.crewDecay * 0.45);
-        w.phone = true;
-      }
-    }
-  }
-
-  private nearestShoreJunction(fromId: number): number | null {
-    const root = this.compOf(fromId);
-    let best: number | null = null;
-    let bestD = Infinity;
-    const from = this.junctions.get(fromId);
-    if (!from) return null;
-    for (const j of this.junctions.values()) {
-      if (this.compOf(j.id) !== root || !this.isShore(j)) continue;
-      const d = distance(from, j);
-      if (d < bestD) {
-        bestD = d;
-        best = j.id;
-      }
-    }
-    return best;
   }
 
   /** Idle at a piled-up lower-priority job? Pull them to something more important. */

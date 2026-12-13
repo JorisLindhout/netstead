@@ -794,3 +794,14 @@ body {
     align-self: center;
   }
 }
+
+body.riot #hud > :not(.end), body.riot .dock, body.riot .land-banner {
+  display: none;
+}
+body.riot canvas {
+  pointer-events: none;
+}
+body.riot .end {
+  align-items: flex-end;
+  background: linear-gradient(transparent 35%, #30190d80);
+}

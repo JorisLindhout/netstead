@@ -99,6 +99,7 @@ for (const mode of ['standard', 'cozy', 'challenge'] as const) {
   for (const w of world.workers.values()) w.sat = 0;
   advance(world, 110);
   assert.equal(world.lost, mode !== 'cozy');
+  assert.equal(world.events.filter((e) => e.type === 'riot').length, mode === 'cozy' ? 0 : 1);
   const time = world.time;
   world.tick(1 / 30);
   if (world.lost) assert.equal(world.time, time);
@@ -130,6 +131,16 @@ for (const seed of seeds.length ? seeds : [7, 42, 1234, 99]) {
   assert(w.lands[1].reached, 'missing Sea Cable on ' + seed);
   assert(!w.lost, 'expansion failed on ' + seed);
   assertConnectedSupply(w);
+  if (seed === 7) {
+    // A warning must leave staffed workplaces available to restore Joy.
+    const warning = new World(seed);
+    restore(warning, encode(w));
+    warning.meters.joy = 0;
+    warning.riotAge = 1;
+    warning.tick(1 / 30);
+    assert([...warning.workers.values()].some((worker) => worker.state === 'job'));
+    assert(!warning.lost);
+  }
   const loaded = new World(seed);
   restore(loaded, encode(w));
   advance(w, 10);

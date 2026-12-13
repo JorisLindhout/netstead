@@ -157,7 +157,7 @@ export const copy = {
   end: {
     kicker: 'Joy collapsed',
     title: 'The crew riot',
-    blurb: 'Joy stayed under 50%. They put the tablets down, walked off the job, and that was the network.',
+    blurb: 'Joy stayed under 50%. The crew walked out and set the settlement ablaze.',
     retry: 'Retry this island',
   },
 
