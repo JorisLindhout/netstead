@@ -63,7 +63,7 @@ assert.equal(a.demolishAt(site), null);
 assert.equal(a.workers.size, 4);
 assertConnectedSupply(a);
 
-// The upgraded route survives splitting, and a Cache refills via physical deliveries.
+// The upgraded route survives splitting, and a Warehouse refills via physical deliveries.
 const link = a.segmentAt(middle)!;
 const hub = [...a.buildings.values()][0];
 const stock = hub.inv.hardware;

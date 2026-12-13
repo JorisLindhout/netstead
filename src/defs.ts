@@ -251,7 +251,7 @@ export function moodPace(sat: number): number {
   return TUNING.crewSpeedFloor + (1 - TUNING.crewSpeedFloor) * s;
 }
 
-/** Workplaces that sit dark until a crew member walks in. Hub, Cache, and Hotspot do not. */
+/** Workplaces that sit dark until a crew member walks in. Hub, Warehouse, and Crew House do not. */
 export function needsCrew(kind: BuildingKind): boolean {
   return kind !== 'hub' && kind !== 'cache' && kind !== 'hotspot' && kind !== 'neighbor';
 }

@@ -405,7 +405,7 @@ export class Hud {
       }[lowest.key];
     }
     if (this.tool === 'look' && next && w.stats.jobs > w.stats.neighbors && !progress) {
-      tip = text === copy.hint.emptyJobs ? text : 'Need more crew? Link another Hotspot.';
+      tip = text === copy.hint.emptyJobs ? text : 'Need more crew? Link another Crew House.';
     }
     // Quiet the checklist once home is humming — the journey is the point.
     if (this.tool === 'look' && !progress && !urgent && this.journeyHeadline(next)) {

@@ -35,7 +35,7 @@ Do **not** implement Phase 4+ in the first build pass — leave those as todos i
 ## Design pillars
 
 1. **Watch the machine** — goods move physically; bottlenecks are visible.
-2. **Friendly internet language** — Joy, Power, Flow, Capacity, Uptime, Nodes, Links, Sea Cable. Recognizably internet, but no heavy protocol jargon (see the glossary).
+2. **Friendly internet language** — Joy, Power, Flow, Staffing, Uptime, Nodes, Links, Sea Cable. Recognizably internet, but no heavy protocol jargon (see the glossary).
 3. **Local perfection is valid** — a tiny calm network can be “done.”
 4. **Growth is a choice that creates demand** — Spans unlock new lands and new Neighbors.
 5. **Spread pays off under stress** — soft outages punish single points of failure.
@@ -135,23 +135,23 @@ Battery → Power Station → Power  → feeds buildings
 #### 2) Hardware (construction parts)
 
 ```
-Sand dune → Sifter     → Silica
+Sand Dune → Sand Sifter     → Silica
 Silica    → Glassworks → Fiber
-Fiber     → Workshop   → Hardware  → builds & upgrades
+Fiber     → Hardware Factory   → Hardware  → builds & upgrades
 ```
 
 #### 3) Content (what Users want)
 
 ```
-Idea pool → Recorder → Bits
-Bits      → Editor   → Content
-Content   → Streamer → Streams → Users (Joy)
+Idea Pool → Recording Studio → Bits
+Bits      → Editing Suite   → Content
+Content   → Broadcast Studio → Streams → Users (Joy)
 ```
 
 #### 4) Sea Cable (inter-island triumph)
 
 ```
-Copper reef → Diver → Copper
+Copper Reef → Copper Mine → Copper
 Copper + Hardware + large Power cost
          → Cable Yard → Sea Cable (link between two islands)
 ```
@@ -216,10 +216,10 @@ Visible soft marks:
 | Room | Is there capacity for current Neighbors? |
 
 ```
-Uptime = 0.50×Joy + 0.20×Power + 0.15×Flow + 0.15×Capacity
+Uptime = 0.50×Joy + 0.20×Power + 0.15×Flow + 0.15×Staffing
 ```
 
-Joy is sat across **all** crew. Power, Flow, and Capacity score waste (idle generation / Hub trickle, unused Links, idle bunks and home crew). The crew riot if Joy stays under 50% for a short grace period — not if the Uptime average dips. Details: [`README.md`](README.md) (Uptime and riots).
+Joy is sat across **all** crew. Power, Flow, and Staffing score waste (idle generation / Hub trickle, unused Links, idle bunks and home crew). The crew riot if Joy stays under 50% for a short grace period — not if the Uptime average dips. Details: [`README.md`](README.md) (Uptime and riots).
 
 ### Warmth (power)
 
@@ -301,21 +301,21 @@ Playtesting showed the original soft names (Ring, Heart, Kiln, Spring…) were c
 |---|---|---|---|
 | Hub | Your starting base | Nest | `nest` |
 | User | Demand sink | Neighbor | `neighbor` |
-| Hotspot | Gives Capacity | Lodging | `lodging` |
-| Cache | Buffer store | Store | `store` |
+| Crew House | Provides 3 beds | Lodging | `lodging` |
+| Warehouse | Buffer store | Store | `store` |
 | Node | Flag / handoff point | Ring / Junction | junction |
 | Link | Path segment | Path | segment |
 | Power | Power supply | Warmth | `warmth` |
 | Joy | Users getting enough Streams | Comfort | `comfort` meter |
-| Capacity | Room for Users | Room | `room` |
+| Staffing | Balance of crew, jobs and beds | Room | `room` |
 | Uptime | Averaged health | Balance | `balance` |
 | Sunspot / Solar Panel / Charge | Power source / harvester / raw good | Spring / Gatherer / Glow | `spring` / `gatherer` / `glow` |
 | Battery Works / Battery / Power Station | Power processing | Kiln / Ember / Heart | `kiln` / `ember` / `heart` |
-| Sand dune / Sifter / Silica | Hardware source | Grove / Picker / Fiber | `grove` / `picker` / `fiber` |
-| Glassworks / Fiber / Workshop / Hardware | Hardware processing | Loom / Thread / Bench / Fittings | `loom` / `thread` / `bench` / `fittings` |
-| Idea pool / Recorder / Bits | Content source | Wellspring / Listener / Whisper | `wellspring` / `listener` / `whisper` |
-| Editor / Content / Streamer / Streams | Content processing | Weaver / Murmur / Hearth / Comfort | `weaver` / `murmur` / `hearth` / `comfort` |
-| Copper reef / Diver / Copper | Cable materials | Shell / Diver / Pearlstrand | `shell` / `diver` / `pearl` |
+| Sand Dune / Sand Sifter / Silica | Hardware source | Grove / Picker / Fiber | `grove` / `picker` / `fiber` |
+| Glassworks / Fiber / Hardware Factory / Hardware | Hardware processing | Loom / Thread / Bench / Fittings | `loom` / `thread` / `bench` / `fittings` |
+| Idea Pool / Recording Studio / Bits | Content source | Wellspring / Listener / Whisper | `wellspring` / `listener` / `whisper` |
+| Editing Suite / Content / Broadcast Studio / Streams | Content processing | Weaver / Murmur / Hearth / Comfort | `weaver` / `murmur` / `hearth` / `comfort` |
+| Copper Reef / Copper Mine / Copper | Cable materials | Shell / Diver / Pearlstrand | `shell` / `diver` / `pearl` |
 | Cable Yard / Sea Cable | Inter-island link | Spanworks / Deep Span | `spanworks` / span segment |
 | Dim spell | Soft outage weather (Phase 4) | Dim spell | — |
 

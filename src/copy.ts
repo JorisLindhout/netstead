@@ -18,9 +18,9 @@ export const copy = {
 
   patches: {
     spring: 'Sunspot',
-    grove: 'Sand dune',
-    wellspring: 'Idea pool',
-    shell: 'Copper reef',
+    grove: 'Sand Dune',
+    wellspring: 'Idea Pool',
+    shell: 'Copper Reef',
   } satisfies Record<PatchKind, string>,
 
   patchGrades: {
@@ -38,15 +38,15 @@ export const copy = {
   buildings: {
     hub: {
       name: 'Hub',
-      blurb: 'Your home base. Caches goods, keeps a little Power, and has bunks for a few Crew.',
+      blurb: 'Your home base. Stores goods, keeps a little Power, and has bunks for a few Crew.',
     },
     cache: {
-      name: 'Cache',
+      name: 'Warehouse',
       blurb: 'Keeps spare goods close by and banks a little spare Power.',
     },
     hotspot: {
-      name: 'Hotspot',
-      blurb: 'Bunks for 3 more Crew. Buildings wait empty until someone walks over.',
+      name: 'Crew House',
+      blurb: 'Houses 3 more crew. Link it to workplaces so they can walk to their jobs.',
     },
     solarPanel: {
       name: 'Solar Panel',
@@ -61,36 +61,36 @@ export const copy = {
       blurb: 'Drains Batteries to power everything on its network.',
     },
     sifter: {
-      name: 'Sifter',
-      blurb: 'Sifts Silica from a nearby Sand dune.',
+      name: 'Sand Sifter',
+      blurb: 'Sifts Silica from a nearby Sand Dune.',
     },
     glassworks: {
       name: 'Glassworks',
       blurb: 'Draws Silica into glass Fiber.',
     },
     workshop: {
-      name: 'Workshop',
+      name: 'Hardware Factory',
       blurb: 'Turns Fiber into Hardware for building and upgrading.',
     },
     recorder: {
-      name: 'Recorder',
-      blurb: 'Captures Bits from a nearby Idea pool.',
+      name: 'Recording Studio',
+      blurb: 'Captures Bits from a nearby Idea Pool.',
     },
     editor: {
-      name: 'Editor',
+      name: 'Editing Suite',
       blurb: 'Edits Bits into Content.',
     },
     streamer: {
-      name: 'Streamer',
-      blurb: 'Turns Content into Streams. Crew doomscroll these on break — no feed, they slack.',
+      name: 'Broadcast Studio',
+      blurb: 'Broadcasts Content as Streams for crew on break.',
     },
     diver: {
-      name: 'Diver',
-      blurb: 'Brings up Copper from a nearby Copper reef.',
+      name: 'Copper Mine',
+      blurb: 'Drills into a nearby Copper Reef. Send the Copper to a Cable Yard or Fiber Factory.',
     },
     cableYard: {
       name: 'Cable Yard',
-      blurb: 'Gathers Copper and Hardware to lay a Sea Cable. Very Power-hungry while working.',
+      blurb: 'Uses Copper, Hardware and 6 Power to lay a Sea Cable between islands.',
     },
     datacenter: {
       name: 'Data Center',
@@ -142,12 +142,12 @@ export const copy = {
     joy: 'Joy',
     power: 'Power',
     flow: 'Flow',
-    capacity: 'Capacity',
+    capacity: 'Staffing',
   },
 
   hud: {
     uptime: 'Uptime',
-    hardwareTitle: 'Hardware in your Hub and Caches',
+    hardwareTitle: 'Hardware in your Hub and Warehouses',
     hardwareCount: (n: number) => String(n),
     done: 'Done',
     close: 'Close',
@@ -167,7 +167,7 @@ export const copy = {
     spanPlanned: 'Sea Cable planned. Feed the Cable Yard Copper and Hardware.',
     crewMovedIn: (n: number) => `${n} crew moved in.`,
     spanLandingLost: 'The Sea Cable’s landing spot got built over. Lay it again.',
-    spanLive: 'The Sea Cable is live. Build Hotspots so crew can work the new island.',
+    spanLive: 'The Sea Cable is live. Build Crew Houses so crew can work the new island.',
     riotWarning: (line: number) => `Joy is below ${line}%. The crew will riot if this lasts.`,
   },
 
@@ -218,7 +218,7 @@ export const copy = {
     buildProgress: (verb: string, stage: string, pct: string) => `${verb} — ${stage} ${pct}`,
     finishedLink: 'Finished — link its Node so crew can walk here.',
     finishedComing: 'Finished — crew is on the way.',
-    finishedNoCrew: 'Finished — no spare crew. Build a Hotspot.',
+    finishedNoCrew: 'Finished — no spare crew. Build a Crew House.',
     finishedWaiting: 'Finished — waiting for crew.',
     crewWantsStreams: ' · crew wants Streams',
     heartOnline: (power: number, batteries: number, slack: string) =>
@@ -270,11 +270,11 @@ export const copy = {
   hint: {
     firstLink: 'Network → Link, then drag from the Hub’s Node (just below-right of it).',
     power: 'Power: Solar Panel by a Sunspot → Battery Works → Power Station. Link their Nodes.',
-    hardware: 'Hardware: Sifter by a Sand dune → Glassworks → Workshop keeps Hardware coming.',
-    streams: 'Crew need Streams on break: Recorder by an Idea pool → Editor → Streamer.',
+    hardware: 'Place a Sand Sifter near a Sand Dune. Link it to Glassworks and a Hardware Factory.',
+    streams: 'Link a Recording Studio near an Idea Pool to an Editing Suite and a Broadcast Studio.',
     riot: 'The crew riot. Joy stayed under 50%.',
     riotWarn: 'Joy is under 50%. Get Streams to the whole crew or they will riot.',
-    emptyJobs: 'Buildings are sitting empty. A Hotspot brings more Crew.',
+    emptyJobs: 'Buildings are sitting empty. A Crew House adds room for 3 crew.',
     phones: 'Crew are glued to empty tablets. Get Streams moving.',
     lowPower: 'Running low on Power. More Batteries, another Power Station, or an upgrade.',
     congestion: 'Goods are congested at a Node. Split long Links with Nodes, or add a second route.',
@@ -282,8 +282,8 @@ export const copy = {
       `Laying the Sea Cable — Copper ${copper}/${copperNeed}, Hardware ${hw}/${hwNeed}, ${pct}.`,
     dragSpan: 'Pick the Sea Cable tool and drag from a shore Node across the sea to the far island.',
     humming: 'Home is humming. Lay a Sea Cable when you want a bigger crew and more work.',
-    readySpan: 'Keep Uptime high. When ready: Diver by a Copper reef, then a Cable Yard.',
-    farEmpty: 'The new island has empty buildings. Hotspots (and a Link) let crew walk over.',
+    readySpan: 'Build a Copper Mine near a Copper Reef, then link it to a Cable Yard.',
+    farEmpty: 'The new island has empty buildings. Link a Crew House to the empty workplaces.',
     farStreams: 'Get Streams across the Sea Cable so far-side crew can scroll on break.',
     stable: 'The wider network is stable. Rest here, or keep growing.',
     watch: 'Watch for congested Nodes and slowed buildings — that’s where to help.',

@@ -207,7 +207,7 @@ export class World {
       .filter((b) => b.state === 'active' && BUILDINGS[b.kind].storeCap && dist.has(b.door))
       .sort((a, b) => dist.get(a.door)! - dist.get(b.door)!);
     if (stores.reduce((total, b) => total + b.inv.hardware, 0) < 2)
-      return 'Bank 2 Hardware in a connected Hub or Cache.';
+      return 'Bank 2 Hardware in a connected Hub or Warehouse.';
     let cost = 2;
     for (const b of stores) {
       const take = Math.min(cost, b.inv.hardware);
@@ -564,7 +564,7 @@ export class World {
   upgrade(b: Building): string | null {
     if (!this.canUpgrade(b)) return copy.place.cantUpgrade;
     const cost = TUNING.tiers[b.tier].upgradeCost;
-    // A Workshop cannot produce its own missing materials while shut down.
+    // A Hardware Factory cannot produce its own missing materials while shut down.
     // Reserve them now, dispatching real cargo from connected stores.
     const local = b.kind === 'workshop' ? Math.min(cost, b.out) : 0;
     const stores: Building[] = [];
@@ -584,7 +584,7 @@ export class World {
       }
       stores.sort((a, b) => dist.get(a.door)! - dist.get(b.door)!);
       if (local + stores.reduce((n, s) => n + available(s), 0) < cost)
-        return 'Keep the Workshop running until it and connected stores have ' + cost + ' Hardware available.';
+        return 'Keep the Hardware Factory running until it and connected stores have ' + cost + ' Hardware available.';
     }
     b.state = 'upgrading';
     b.need = cost;
@@ -993,8 +993,8 @@ export class World {
     let bestCost = Infinity;
     for (const b of this.buildings.values()) {
       if (b === target || b.state !== 'active') continue;
-      // Refill selected Caches from producers and Hub surpluses only.
-      // Two Caches requesting the same cargo must never trade in a loop.
+      // Refill selected Warehouses from producers and Hub surpluses only.
+      // Two Warehouses requesting the same cargo must never trade in a loop.
       if (target.kind === 'cache' && (b.kind === 'cache' || (b.kind === 'hub' && b.inv[good] <= TUNING.storeReserve)))
         continue;
       const def = BUILDINGS[b.kind];

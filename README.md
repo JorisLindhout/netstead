@@ -17,7 +17,7 @@ These development scenarios accelerate construction and never autosave. Normal s
 
 Open [the gallery](http://localhost:5287/?gallery) to see the 49 previews without starting a settlement. Pick up to three model names and choose Compare. Drag to rotate, use the zoom buttons or Ctrl + scroll, and toggle Game size for the default camera scale. The activity selector previews construction, power shortages, empty inputs, full output and congestion on buildings. Idle shows crew checking their tablets. Choose Pit or Frame to inspect construction and use the Resources tab to switch between Rich, Okay and Thin deposits. Sites show a pit until 40% of the build time has elapsed, then a timber frame until completion. Upgrades add scaffolding to the current building.
 
-The Workshop and Power Station have three silhouettes each. Tier 2 costs four Hardware and tier 3 costs six. The Workshop reserves available Hardware before shutting down. Tier 3 runs at 2.6× speed with 3× power draw for the Workshop, or 20 base Power per station with a 14-second battery cycle.
+The Hardware Factory and Power Station have three silhouettes each. Tier 2 costs four Hardware and tier 3 costs six. The Hardware Factory reserves available Hardware before shutting down. Tier 3 runs at 2.6× speed with 3× power draw for the Hardware Factory, or 20 base Power per station with a 14-second battery cycle.
 
 Building geometry lives in src/render/architecture.ts, crew and cargo in props.ts, and shared parts in kit.ts. Run `npm run export-models` after editing geometry. The game and gallery load the same GLBs. Motion runs in TypeScript using named pivots, so external editors show static meshes. Keep pivot names intact when editing an asset.
 
@@ -25,25 +25,25 @@ Building geometry lives in src/render/architecture.ts, crew and cargo in props.t
 
 1. Pick Link in Network and drag from the Hub to clear ground. Tap the objective card to review your next steps.
 2. Place a Solar Panel by a Sunspot, then connect its lower-right door to your network. Carriers deliver Hardware. Build Battery Works and a Power Station to finish the chain.
-3. Add Hotspots for more crew. Place a Sifter by a Sand dune, then Glassworks and a Workshop to replenish Hardware.
-4. Connect a Recorder near an Idea pool, an Editor and a Streamer to feed the crew Streams.
-5. Place a Diver by a Copper reef and connect a Cable Yard. Drag a Sea Cable from a connected shore Node over open sea to a vacant landing. The yard consumes 6 Copper and 8 Hardware.
+3. Add Crew Houses for more crew. Place a Sand Sifter by a Sand Dune, then Glassworks and a Hardware Factory to replenish Hardware.
+4. Connect a Recording Studio near an Idea Pool, an Editing Suite and a Broadcast Studio to feed the crew Streams.
+5. Place a Copper Mine by a Copper Reef and connect a Cable Yard. Drag a Sea Cable from a connected shore Node over open sea to a vacant landing. Longer crossings cost more Copper and Hardware.
 6. Connect all five islands and reach 90% Uptime. Sunreach boosts Solar Panels, Mosaic boosts Content production and Cinder boosts Power Stations. Harbor has rich deposits.
 
-The first crossing unlocks the Data Center, Cooling Tower, Research Lab, Recycling Center, Satellite Station and Fiber Factory. Check their descriptions in the tool tray. A powered Satellite Station doubles the normal ten-hex crossing limit.
+The first crossing unlocks the Data Center, Cooling Tower, Research Lab, Recycling Center, Satellite Station and Fiber Factory. Check their descriptions in the tool tray. A powered Satellite Station reduces delays on long crossings.
 
 ## Controls
 
 - Drag open ground to pan, pinch or scroll to zoom. Right or middle drag also pans. Escape cancels a tool. Keys 1–5 toggle the construction groups.
 - Space pauses. The speed chip cycles 1×, 2× and 4×. A riot warning returns the simulation to 1×.
-- Inspect a Node to select even a one-hex Link. Express costs two Hardware and doubles speed with one extra cargo slot. Cycle the priority button to favor a good. Set a Cache reserve to keep a chosen good nearby.
+- Inspect a Node to select even a one-hex Link. Express costs two Hardware and doubles speed with one extra cargo slot. Cycle the priority button to favor a good. Set a Warehouse reserve to keep a chosen good nearby.
 - Tap a shipment in an inspector to follow it. Pan to stop. Inspect a supplier to center it.
 - Use the side controls for network layers, the map, production and construction reports, saves, graphics, difficulty and sound. Audio starts on the first interaction. The speaker button remembers your mute preference. The map and reports pause the simulation.
 - Ctrl or Command Z rewinds to before an order, including elapsed simulation time. Add Shift to redo. The latest 12 orders are available during this session.
 
 ## Uptime and recovery
 
-Uptime combines Joy (50%), Power (20%), Flow (15%) and Capacity (15%). Open Uptime for details. Monitor power shortages and waste, idle routes, congestion, empty jobs and unused beds.
+Uptime combines Joy (50%), Power (20%), Flow (15%) and Staffing (15%). Open Uptime for details. Monitor power shortages and waste, idle routes, congestion, empty jobs and unused beds.
 
 Cozy has no riots. Standard gives 90 seconds below 50% Joy. Challenge consumes satisfaction faster and allows 24 seconds. Production slows halfway through the warning. Restoring Joy drains accumulated unrest. At defeat the crew walk out and fires spread before the retry card appears. In development, preview the ending on an isolated Hub with `?demo=riot` or [watch a populated settlement riot](http://127.0.0.1:5287/?seed=7&demo=riot&town=1). Emergency relief restores supplies and morale, with a cooldown of 60, 300 or 600 seconds respectively.
 

@@ -46,7 +46,7 @@ export function objectives(w: World): Objective[] {
     const placed = same.length >= needed;
     const online = same.filter((b) => w.compOf(b.door) === home).length >= needed;
     result.push({
-      label: kind === 'hotspot' ? `Hotspot ${homes}` : def.name,
+      label: kind === 'hotspot' ? `${def.name} ${homes}` : def.name,
       tool: placed && !online ? 'path' : kind,
       tip: placed ? 'Drag from its door to your Hub network.' : def.blurb,
       done: online,
@@ -64,7 +64,7 @@ export function objectives(w: World): Objective[] {
     {
       label: `Connect every island · ${reached}/${w.lands.length}`,
       tip: satellite
-        ? 'A powered Satellite steadies long Sea Cables against fouls.'
+        ? 'A powered Satellite Station steadies long Sea Cables against fouls.'
         : 'Long crossings foul more. A Satellite Station steadies them.',
       tool: 'span',
       done: reached === w.lands.length,
