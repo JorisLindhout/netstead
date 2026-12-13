@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { BUILDINGS, TUNING } from '../defs';
 import { toWorld, type Hex } from '../hex';
-import { GOOD_COLORS } from '../palette';
 import type { World } from '../sim/world';
 
 export type Overlay = 'none' | 'power' | 'traffic' | 'joy' | 'supply' | 'coverage';
@@ -10,7 +9,20 @@ const good = 0x25bb87;
 const warn = 0xff664a;
 const highlight = 0xffcb43;
 const idle = 0x4789ce;
-const white = new THREE.Color(0xffffff);
+// One tapered, colored strip per active fiber. Local +X points downstream.
+export function signalGeometry() {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([-0.32, 0, 0, 0, 0, -0.049, 0, 0, 0.049, 0.082, 0, 0], 3),
+  );
+  geo.setAttribute(
+    'color',
+    new THREE.Float32BufferAttribute([0.015, 0.2, 0.27, 0.11, 1, 0.83, 0.11, 1, 0.83, 0.74, 1, 0.96], 3),
+  );
+  geo.setIndex([0, 2, 1, 1, 2, 3]);
+  return geo;
+}
 
 function status(level: number): number {
   return level < 0.5 ? warn : level < 0.85 ? highlight : good;
@@ -78,8 +90,8 @@ export class Network {
       capacity * 3,
     );
     this.pulses = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(1, 8, 5),
-      new THREE.MeshBasicMaterial(),
+      signalGeometry(),
+      new THREE.MeshBasicMaterial({ vertexColors: true }),
       capacity * 3,
     );
     for (const mesh of [this.layer, this.pulses]) {
@@ -110,14 +122,21 @@ export class Network {
       const i = Math.min(s.len - 1, Math.floor(d));
       const a = toWorld(s.path[i]),
         b = toWorld(s.path[i + 1]);
-      this.pose.position.set(a.x + (b.x - a.x) * (d - i), 0.146, a.z + (b.z - a.z) * (d - i));
-      this.pose.scale.setScalar(0.105);
+      const angle = Math.atan2(b.z - a.z, b.x - a.x);
+      const offset = s.express ? 0.213 : 0.153;
+      const u = d - i;
+      this.pose.position.set(
+        a.x + (b.x - a.x) * u - Math.sin(angle) * offset,
+        0.153,
+        a.z + (b.z - a.z) * u + Math.cos(angle) * offset,
+      );
+      this.pose.rotation.y = -angle + (c.end ? 0 : Math.PI);
+      this.pose.scale.setScalar(Math.min(1, u * 5, (1 - u) * 5));
       this.pose.updateMatrix();
-      this.pulses.setMatrixAt(this.pulses.count, this.pose.matrix);
-      this.pulses.setColorAt(this.pulses.count++, this.color.setHex(GOOD_COLORS[c.load[0].good]).lerp(white, 0.55));
+      this.pulses.setMatrixAt(this.pulses.count++, this.pose.matrix);
     }
+    this.pose.rotation.y = 0;
     this.pulses.instanceMatrix.needsUpdate = true;
-    if (this.pulses.instanceColor) this.pulses.instanceColor.needsUpdate = true;
 
     if (cargo !== null) {
       view = 'supply';

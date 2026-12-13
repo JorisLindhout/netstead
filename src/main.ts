@@ -1,3 +1,4 @@
+import { FRAME_AT } from './render/construction';
 import './style.css';
 import { copy } from './copy';
 import {
@@ -355,7 +356,7 @@ function buildingStatus(b: Building): string {
   if (b.state === 'site' || b.state === 'upgrading') {
     const verb = b.state === 'site' ? t.beingBuilt : t.upgrading;
     if (b.got < b.need) return t.buildNeed(verb, GOOD_NAMES.hardware, b.got, b.need, connected ? '' : t.linkToNetwork);
-    const stage = b.buildProgress < 0.34 ? t.scaffolding : b.buildProgress < 0.67 ? t.raisingWalls : t.fittingOut;
+    const stage = b.state === 'upgrading' ? t.fittingOut : b.buildProgress < FRAME_AT ? t.scaffolding : t.raisingWalls;
     return t.buildProgress(verb, stage, pct(b.buildProgress));
   }
   if (b.state === 'empty') {
@@ -564,6 +565,7 @@ function frame(now: number) {
   }
 
   for (const e of world.events.splice(0)) {
+    if (e.type === 'built') desk.audio.cue('built');
     if (e.type === 'landReached') {
       desk.audio.cue('land');
       const banner = document.createElement('div');
@@ -595,4 +597,4 @@ function frame(now: number) {
 
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) Object.assign(window, { netstead: { world, renderer } });
+if (import.meta.env.DEV) Object.assign(window, { netstead: { world, renderer, audio: desk.audio } });

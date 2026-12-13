@@ -110,6 +110,8 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
     return;
   }
 
+  // Secure a reef-side plot before the larger settlement crowds the coast.
+  if (stage !== 'home') place('diver', patch('shell'));
   place('hotspot', hub);
   place('hotspot', hub);
   place('solarPanel', patch('spring'));
@@ -129,7 +131,6 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
   if (stage === 'home') return;
 
   place('hotspot', hub);
-  place('diver', patch('shell'));
   place('cableYard', hub);
   place('powerStation', hub);
   place('solarPanel', patch('spring'));
@@ -174,8 +175,8 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
   if (!spanSeg) return;
   const farEnd = () => w.junctions.get(spanSeg.b)!;
   place('hotspot', farEnd(), 1, farEnd);
-  place('recorder', patch('wellspring'));
-  place('editor', hub);
+  place('recorder', patch('wellspring', 1), 1, farEnd);
+  place('editor', farEnd(), 1, farEnd);
   place('streamer', farEnd(), 1, farEnd);
   run(200);
 

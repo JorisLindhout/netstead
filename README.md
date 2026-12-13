@@ -13,6 +13,14 @@ Use Node 22.12+ and run `npm ci`, then `npm run dev`. Open [Netstead](http://loc
 
 These development scenarios accelerate construction and never autosave. Normal sessions save in this browser every 20 seconds and on leaving. Open the menu to switch saves, restart the current seed or generate a new one. The bare URL resumes the most recently saved island. Use `?seed=123` for a specific map. Storage is local to the browser and origin. Clearing site data erases progress.
 
+## Model gallery
+
+Open [the gallery](http://localhost:5287/?gallery) to see the 49 previews without starting a settlement. Pick up to three model names and choose Compare. Drag to rotate, use the zoom buttons or Ctrl + scroll, and toggle Game size for the default camera scale. The activity selector previews construction, power shortages, empty inputs, full output and congestion on buildings. Idle shows crew checking their tablets. Choose Pit or Frame to inspect construction and Starved to preview depleted resources. Sites show a pit until 40% of the build time has elapsed, then a timber frame until completion. Upgrades add scaffolding to the current building.
+
+The Workshop and Power Station have three silhouettes each. Tier 2 costs four Hardware and tier 3 costs six. The Workshop reserves available Hardware before shutting down. Tier 3 runs at 2.6× speed with 3× power draw for the Workshop, or 20 base Power per station with a 14-second battery cycle.
+
+Building geometry lives in src/render/architecture.ts, crew and cargo in props.ts, and shared parts in kit.ts. Run `npm run export-models` after editing geometry. The game and gallery load the same GLBs. Motion runs in TypeScript using named pivots, so external editors show static meshes. Keep pivot names intact when editing an asset.
+
 ## First steps
 
 1. Pick Link in Network and drag from the Hub to clear ground. Tap the objective card to review your next steps.
@@ -30,7 +38,7 @@ The first crossing unlocks the Data Center, Cooling Tower, Research Lab, Recycli
 - Space pauses. The speed chip cycles 1×, 2× and 4×. A riot warning returns the simulation to 1×.
 - Inspect a Node to select even a one-hex Link. Express costs two Hardware and doubles speed with one extra cargo slot. Cycle the priority button to favor a good. Set a Cache reserve to keep a chosen good nearby.
 - Tap a shipment in an inspector to follow it. Pan to stop. Inspect a supplier to center it.
-- Use the side controls for network layers, the map, production and construction reports, saves, graphics, difficulty and sound. Audio starts off. The map and reports pause the simulation.
+- Use the side controls for network layers, the map, production and construction reports, saves, graphics, difficulty and sound. Audio starts on the first interaction. The speaker button remembers your mute preference. The map and reports pause the simulation.
 - Ctrl or Command Z rewinds to before an order, including elapsed simulation time. Add Shift to redo. The latest 12 orders are available during this session.
 
 ## Uptime and recovery

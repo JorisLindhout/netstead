@@ -18,9 +18,17 @@ const icons = {
   layers: 'M2 8l10-5 10 5-10 5z M3 12l9 5 9-5 M3 16l9 5 9-5',
   map: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15',
   report: 'M4 20V9 M12 20V4 M20 20v-7',
+  sound: 'M3 9h4l5-5v16l-5-5H3z M16 9q3 3 0 6 M19 6q6 6 0 12',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
 };
-const labels = ['Pause (Space)', 'Network layers', 'Island map', 'Trends & construction', 'Game settings'];
+const labels = [
+  'Pause (Space)',
+  'Network layers',
+  'Island map',
+  'Trends & construction',
+  'Mute sound',
+  'Game settings',
+];
 const button = (id: string, title: string, active = false, row = false) =>
   `<button data-id="${id}" class="${active ? 'active' : ''} ${row ? 'row' : ''}">${title}</button>`;
 
@@ -50,6 +58,16 @@ export function controls(
         `<button data-id="${id}" title="${labels[i]}" aria-label="${labels[i]}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`,
     )
     .join('');
+  function syncSound() {
+    const b = dock.querySelector<HTMLButtonElement>('[data-id=sound]')!;
+    b.title = audio.enabled ? 'Mute sound' : 'Enable sound';
+    b.ariaLabel = b.title;
+    b.querySelector('path')!.setAttribute(
+      'd',
+      audio.enabled ? icons.sound : 'M3 9h4l5-5v16l-5-5H3z M16 10l5 5 M21 10l-5 5',
+    );
+  }
+  syncSound();
   let paused = false,
     low = false;
   const pause = dock.querySelector('button')!;
@@ -187,8 +205,10 @@ export function controls(
       r.overlay = id as keyof typeof layers;
       dock.querySelector('[data-id=layers]')!.classList.toggle('active', id !== 'none');
     }
-    if (id === 'audio') {
+    if (id === 'audio' || id === 'sound') {
       audio.toggle();
+      syncSound();
+      if (id === 'sound') return;
       return menu();
     }
     if (id === 'quality') {

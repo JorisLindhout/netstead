@@ -1,3 +1,4 @@
+import { mulberry32 } from '../rng';
 import { components, distances, route, junctionPath } from './routing';
 import { tickBuilding } from './production';
 import { tickPower } from './power';
@@ -135,7 +136,8 @@ export interface Meters {
   uptime: number;
 }
 
-export type WorldEvent = { type: 'toast'; text: string } | { type: 'landReached'; land: number } | { type: 'riot' };
+export type WorldEvent =
+  { type: 'built' } | { type: 'toast'; text: string } | { type: 'landReached'; land: number } | { type: 'riot' };
 
 function emptyGoods(): Record<Good, number> {
   return Object.fromEntries(GOODS.map((g) => [g, 0])) as Record<Good, number>;
@@ -1161,7 +1163,9 @@ export class World {
       const extra = Math.max(0, s.len - TUNING.spanBaseLen);
       if (extra > 0 && (c.state === 'fetch' || c.state === 'carry')) {
         const steady = this.support('satellite', s.a) ? 0.5 : 1;
-        if (Math.random() < TUNING.spanFoulRate * extra * steady * dt) {
+        // Derive each roll from saved state so reloading preserves the crossing.
+        const roll = mulberry32(this.seed ^ Math.imul(s.id, 0x9e3779b1) ^ Math.round(this.time * 1000))();
+        if (roll < TUNING.spanFoulRate * extra * steady * dt) {
           s.foul = TUNING.spanFoulTime;
           c.phone = true;
           return;
@@ -1354,9 +1358,7 @@ export class World {
           this.version++;
         }
         const from =
-          w.state === 'walk' && w.path[w.pathI]
-            ? w.path[w.pathI]
-            : (job?.door ?? this.buildings.get(w.home)?.door);
+          w.state === 'walk' && w.path[w.pathI] ? w.path[w.pathI] : (job?.door ?? this.buildings.get(w.home)?.door);
         w.job = null;
         w.phone = true;
         if (from != null) {

@@ -1,7 +1,8 @@
+import { batchTemplate } from './batch';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BUILDING_FAMILY, BUILDINGS, GOODS, type BuildingKind, type Good, type PatchKind } from '../defs';
-import { PALETTE } from '../palette';
+import { bindCrew, launch, roles, type Role } from './props';
 import {
   type Glyph,
   makeBuildingGlyph as procBuilding,
@@ -17,8 +18,8 @@ export { SHARED, updatePatchGlyph } from './glyphs';
 
 const templates = new Map<string, THREE.Group>();
 
-function urlBuilding(kind: BuildingKind) {
-  return `/models/buildings/${kind}.glb`;
+function urlBuilding(kind: BuildingKind, tier = 1) {
+  return `/models/buildings/${kind}${tier > 1 ? '-' + tier : ''}.glb`;
 }
 function urlPatch(kind: PatchKind) {
   return `/models/patches/${kind}.glb`;
@@ -38,6 +39,7 @@ function toLambert(root: THREE.Object3D): void {
       transparent: m.transparent,
       opacity: m.opacity,
     });
+    if (lambert.transparent) lambert.depthWrite = false;
     o.material = lambert;
     if (o.userData.hidden) o.visible = false;
   });
@@ -60,17 +62,22 @@ export async function loadModels(): Promise<void> {
   const urls = [
     ...Object.keys(BUILDINGS)
       .filter((k) => k !== 'neighbor')
-      .map((k) => urlBuilding(k as BuildingKind)),
+      .flatMap((k) => {
+        const kind = k as BuildingKind;
+        return (BUILDINGS[kind].upgradable ? [1, 2, 3] : [1]).map((t) => urlBuilding(kind, t));
+      }),
     ...(['spring', 'grove', 'wellspring', 'shell'] as PatchKind[]).map(urlPatch),
     ...GOODS.map((g) => urlGood(g)),
-    '/models/crew.glb',
+    ...roles.map(crewUrl),
     '/models/junction.glb',
+    '/models/launch.glb',
   ];
   await Promise.all(
     urls.map(async (url) => {
       try {
         const gltf = await loader.loadAsync(url);
         toLambert(gltf.scene);
+        batchTemplate(gltf.scene);
         templates.set(url, gltf.scene);
       } catch {
         console.warn('[models] missing', url);
@@ -89,37 +96,24 @@ function collectMats(root: THREE.Object3D): Glyph['mats'] {
   return mats;
 }
 
-export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good, output?: Good): Glyph {
-  const scene = cloneTemplate(urlBuilding(kind));
-  if (!scene) return procBuilding(kind, tier, input, output);
+export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2 | 3, input?: Good, output?: Good): Glyph {
+  const loaded = cloneTemplate(urlBuilding(kind, tier));
+  const scene = loaded ?? procBuilding(kind, tier).root;
 
   const body = (scene.getObjectByName('body') as THREE.Group | undefined) ?? scene;
-  const powerStation = scene.getObjectByName('powerStation') as THREE.Mesh | undefined;
   const glyph: Glyph = {
     family: BUILDING_FAMILY[kind],
     root: scene,
     body,
     mats: collectMats(scene),
-    heartMat: powerStation?.material instanceof THREE.MeshLambertMaterial ? powerStation.material : undefined,
+
     inSlots: [],
     outSlots: [],
   };
-  glyph.root.add(makeShadow(kind === 'hub' ? 1.7 : 1.2, 0.075));
-  if (tier === 2) {
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1, 0.22, 10, 32),
-      new THREE.MeshLambertMaterial({ color: PALETTE.accent }),
-    );
-    ring.scale.set(0.5, 0.5, 0.25);
-    ring.rotation.set(Math.PI / 2, 0, 0);
-    ring.position.set(0, 0.04, 0);
-    body.add(ring);
-    const m = ring.material as THREE.MeshLambertMaterial;
-    glyph.mats.push({ m, base: m.color.clone() });
-  }
+  if (loaded) glyph.root.add(makeShadow(kind === 'hub' ? 1.7 : 1.2, 0.075));
   const def = BUILDINGS[kind];
-  const inGood = input ?? def.input;
-  const outGood = output ?? def.output;
+  const inGood = input ?? def.input ?? (kind === 'cableYard' ? 'copper' : undefined);
+  const outGood = output ?? def.output ?? (kind === 'cableYard' ? 'hardware' : undefined);
   if (inGood) {
     for (let i = 0; i < 3; i++) {
       const g = makeGood(inGood);
@@ -144,42 +138,33 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
 export function makePatchGlyph(kind: PatchKind, seed: number): THREE.Group {
   const scene = cloneTemplate(urlPatch(kind));
   if (!scene) return procPatch(kind, seed);
-  scene.userData.plate = scene.getObjectByName('plate');
-  scene.userData.body = scene.getObjectByName('body');
-  scene.userData.sun = scene.getObjectByName('sun');
+  const body = scene.getObjectByName('body');
+  if (body) body.rotation.y = (seed - 3) * 0.04;
   scene.add(makeShadow(1.2, 0.075));
   return scene;
 }
 
-export function makeCrew(): THREE.Group {
-  const scene = cloneTemplate('/models/crew.glb');
-  if (!scene) return procCrew();
-  const body = scene.getObjectByName('body') ?? scene;
-  const phone = scene.getObjectByName('phone') as THREE.Mesh | undefined;
-  if (phone) phone.visible = false;
-  scene.userData.body = body;
-  scene.userData.phone = phone;
-  scene.userData.arm = scene.getObjectByName('arm');
-  scene.add(makeShadow(0.55));
+function crewUrl(role: Role) {
+  return role === 'resident' ? '/models/crew.glb' : '/models/crew/' + role + '.glb';
+}
+export function makeCrew(role: Role = 'resident', id = 0) {
+  const scene = cloneTemplate(crewUrl(role)) ?? procCrew(role);
+  scene.userData.role = role;
+  scene.add(makeShadow(0.56));
+  return bindCrew(scene, id);
+}
+export function makeCarrier(id = 0) {
+  return makeCrew('carrier', id);
+}
+export function makeGood(good: Good) {
+  const scene = cloneTemplate(urlGood(good)) ?? procGood(good);
+  scene.userData.baseScale = [1, 1, 1];
   return scene;
 }
 
-export function makeCarrier(): THREE.Group {
-  return makeCrew();
+export function makeLaunch() {
+  return cloneTemplate('/models/launch.glb') ?? launch();
 }
-
-export function makeGood(good: Good): THREE.Mesh {
-  const scene = cloneTemplate(urlGood(good));
-  const mesh = scene?.getObjectByName(good) ?? scene?.children[0];
-  if (mesh instanceof THREE.Mesh) {
-    if (!mesh.userData.baseScale) {
-      mesh.userData.baseScale = [mesh.scale.x, mesh.scale.y, mesh.scale.z];
-    }
-    return mesh;
-  }
-  return procGood(good);
-}
-
 export function makeJunction(): THREE.Group {
   return cloneTemplate('/models/junction.glb') ?? procJunction();
 }

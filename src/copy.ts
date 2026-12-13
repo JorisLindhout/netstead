@@ -157,7 +157,7 @@ export const copy = {
   end: {
     kicker: 'Joy collapsed',
     title: 'The crew riot',
-    blurb: 'Joy stayed under 50%. They put the phones down, walked off the job, and that was the network.',
+    blurb: 'Joy stayed under 50%. They put the tablets down, walked off the job, and that was the network.',
     retry: 'Retry this island',
   },
 
@@ -212,8 +212,8 @@ export const copy = {
     linkToNetwork: ' · link its Node to the network',
     buildNeed: (verb: string, good: string, got: number, need: number, note: string) =>
       `${verb} — ${good} ${got}/${need}${note}`,
-    scaffolding: 'scaffolding',
-    raisingWalls: 'raising walls',
+    scaffolding: 'digging foundations',
+    raisingWalls: 'framing and roofing',
     fittingOut: 'fitting out',
     buildProgress: (verb: string, stage: string, pct: string) => `${verb} — ${stage} ${pct}`,
     finishedLink: 'Finished — link its Node so crew can walk here.',
@@ -241,7 +241,7 @@ export const copy = {
     crewScrolling: 'crew scrolling',
     pilingUp: (good: string) => `${good} piling up — nothing needs it`,
     waitingFor: (good: string) => `Waiting for ${good}`,
-    phoneBreak: 'Crew on a phone break',
+    phoneBreak: 'Crew on a tablet break',
     resting: 'Resting',
     node: 'Node',
     buildingNode: (name: string) => `${name}’s Node`,
@@ -254,7 +254,7 @@ export const copy = {
     link: 'Link',
     carrierWaiting: 'Carrier waiting — the next Node is full',
     cableFouled: 'Cable fouled — waiting it out',
-    carrierPhone: 'Carrier on a phone break',
+    carrierPhone: 'Carrier on a tablet break',
     carrierFetchSlow: 'Carrier fetching · slowed, wants Streams',
     carryingSlow: (goods: string) => `Carrying ${goods} · slowed, wants Streams`,
     goodsFallback: 'goods',
@@ -275,7 +275,7 @@ export const copy = {
     riot: 'The crew riot. Joy stayed under 50%.',
     riotWarn: 'Joy is under 50%. Get Streams to the whole crew or they will riot.',
     emptyJobs: 'Buildings are sitting empty. A Hotspot brings more Crew.',
-    phones: 'Crew are glued to empty phones. Get Streams moving.',
+    phones: 'Crew are glued to empty tablets. Get Streams moving.',
     lowPower: 'Running low on Power. More Batteries, another Power Station, or an upgrade.',
     congestion: 'Goods are congested at a Node. Split long Links with Nodes, or add a second route.',
     layingSpan: (copper: number, copperNeed: number, hw: number, hwNeed: number, pct: string) =>

@@ -1,0 +1,146 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f7f5ea;
+  color: #173f40;
+  font:
+    15px/1.4 system-ui,
+    sans-serif;
+  padding: 0 4vw 5vh;
+}
+canvas {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+header,
+.brand,
+section,
+nav,
+aside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+header,
+section {
+  justify-content: space-between;
+}
+header {
+  padding: 22px 0;
+}
+img {
+  width: 34px;
+  margin-right: 8px;
+}
+.brand {
+  font-size: 22px;
+  font-weight: 850;
+  letter-spacing: -0.8px;
+}
+.brand span {
+  font-weight: 500;
+  margin-left: 8px;
+  color: #56736b;
+}
+a {
+  color: inherit;
+  font-weight: 650;
+}
+section {
+  padding: 12px 0;
+  border-block: 1px solid #cad5cd;
+  background: #f7f5ea;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+button,
+select {
+  font: 600 13px system-ui;
+  cursor: pointer;
+  color: inherit;
+  background: #e0e9df;
+  border: 0;
+  border-radius: 14px;
+  padding: 9px 12px;
+}
+button:disabled {
+  opacity: 0.48;
+}
+button:hover:enabled,
+.active,
+.selected button {
+  background: #165b57;
+  color: white;
+}
+aside button,
+select {
+  background: white;
+}
+main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 14px;
+}
+article {
+  background: radial-gradient(ellipse at center, #f5faf1, #c8e3da);
+  border-radius: 22px;
+  text-align: center;
+  overflow: hidden;
+}
+article div {
+  height: clamp(175px, 16vw, 290px);
+  touch-action: pan-y;
+  cursor: grab;
+}
+article div:active {
+  cursor: grabbing;
+}
+article button {
+  width: 100%;
+  background: #ffffffb8;
+  border-radius: 0;
+  padding: 12px;
+}
+.large article div {
+  height: min(54vh, 42vw);
+}
+.selected {
+  outline: 3px solid #165b57;
+}
+p {
+  font-size: 13px;
+  color: #526964;
+}
+@media (max-width: 640px) {
+  main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .large {
+    grid-template-columns: 1fr;
+  }
+  .large article div {
+    height: 75vw;
+  }
+  section {
+    position: relative;
+  }
+  button,
+  select {
+    padding: 8px;
+    font-size: 12px;
+  }
+  article div {
+    height: 145px;
+  }
+}
+
+.large article div {
+  touch-action: none;
+}

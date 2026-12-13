@@ -1,7 +1,10 @@
+import { FRAME_AT } from './construction';
+import { animate } from './motion';
+import { CREW_SCALE, occupation, pose } from './props';
 import * as THREE from 'three';
-import { BUILDINGS, moodPace, type Good, type BuildingKind } from '../defs';
+import { BUILDINGS, TUNING, moodPace, needsCrew, type Good, type BuildingKind } from '../defs';
 import { type Hex, SQRT3, add, DOOR_DIR, fromWorld, hkey, toWorld } from '../hex';
-import { GOOD_COLORS, PALETTE } from '../palette';
+import { PALETTE } from '../palette';
 import type { Building, Segment, Worker, World } from '../sim/world';
 import {
   type Glyph,
@@ -11,6 +14,7 @@ import {
   makeCrew,
   makeGood,
   makeJunction,
+  makeLaunch,
   makePatchGlyph,
   updatePatchGlyph,
 } from './prefabs';
@@ -19,15 +23,11 @@ import { Coast } from './coast';
 import { Network, type Overlay } from './network';
 
 const CAM_DIR = new THREE.Vector3(0, 1, 0.78).normalize();
-const DIM = new THREE.Color(PALETTE.dim);
 
 interface BuildingView {
   glyph: Glyph;
-  tier: 1 | 2;
-  site: THREE.Mesh | null;
-  complete: number;
-  beacon?: THREE.Mesh;
-  wheel?: THREE.Object3D;
+  tier: 1 | 2 | 3;
+  motion: ReturnType<typeof animate>;
 }
 
 interface SpanView {
@@ -74,7 +74,7 @@ function spanMaterial(ghost: boolean): THREE.Material {
   });
 }
 
-function addSpanEnds(group: THREE.Group, curve: THREE.CatmullRomCurve3): void {
+export function addSpanEnds(group: THREE.Group, curve: THREE.CatmullRomCurve3): void {
   const mat = new THREE.MeshLambertMaterial({
     color: PALETTE.accent,
     emissive: new THREE.Color(PALETTE.accent).multiplyScalar(0.25),
@@ -85,6 +85,11 @@ function addSpanEnds(group: THREE.Group, curve: THREE.CatmullRomCurve3): void {
     const base = new THREE.Mesh(SHARED.cyl, ink);
     base.scale.set(0.32, 0.22, 0.32);
     base.position.set(p.x, 0.12, p.z);
+    const collar = new THREE.Mesh(SHARED.torus, new THREE.MeshLambertMaterial({ color: 0xffb735 }));
+    collar.rotation.x = Math.PI / 2;
+    collar.scale.set(0.335, 0.335, 0.21);
+    collar.position.set(p.x, 0.228, p.z);
+    group.add(collar);
     const cap = new THREE.Mesh(SHARED.dome, mat);
     cap.scale.set(0.38, 0.28, 0.38);
     cap.position.set(p.x, 0.24, p.z);
@@ -131,7 +136,7 @@ export class Renderer {
   private beach!: THREE.InstancedMesh;
   private shallows!: THREE.InstancedMesh;
   private groundIndex = new Map<number, number>();
-  private groundColors: number[] = [];
+
   private patches: THREE.Group[] = [];
   private roads: THREE.InstancedMesh;
   private corners: THREE.InstancedMesh;
@@ -148,7 +153,7 @@ export class Renderer {
   private junctions = new Map<number, THREE.Group>();
   private carriers = new Map<number, THREE.Group>();
   private crew = new Map<number, THREE.Group>();
-  private items = new Map<number, THREE.Mesh>();
+  private items = new Map<number, THREE.Group>();
   private highlight: THREE.InstancedMesh;
   private preview = new THREE.Group();
   private selection: THREE.Mesh;
@@ -181,7 +186,9 @@ export class Renderer {
 
     this.buildGround();
     const routeMaterial = new THREE.MeshLambertMaterial();
-    this.roads = new THREE.InstancedMesh(SHARED.box, routeMaterial, world.tiles.size * 3);
+    // Six possible directions, seven stamps per edge and three per building.
+    const landCount = [...world.tiles.values()].filter((t) => t.land >= 0).length;
+    this.roads = new THREE.InstancedMesh(SHARED.box, routeMaterial, landCount * 24);
     this.corners = new THREE.InstancedMesh(SHARED.cyl, routeMaterial, world.tiles.size);
     this.roads.frustumCulled = this.corners.frustumCulled = false;
     this.scene.add(this.roads, this.corners);
@@ -352,29 +359,43 @@ export class Renderer {
     const tiles = [...this.world.tiles.values()].filter((t) => t.land >= 0);
     const shore = tiles.filter((t) => this.world.isShore(t));
     const white = { color: 0xffffff };
-    this.ground = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(1.09, 1.17, 0.2, 32),
-      new THREE.MeshLambertMaterial(white),
-      tiles.length,
-    );
+    // Sample the meadow in world space so neighboring tiles share one pattern.
+    const meadow = new THREE.MeshLambertMaterial(white);
+    meadow.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec2 meadowPos;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n meadowPos = (instanceMatrix * vec4(position, 1.)).xz;',
+        );
+      shader.fragmentShader =
+        'varying vec2 meadowPos;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+        vec2 p = meadowPos + .28 * sin(meadowPos.yx * 2.3);
+        float light = sin(p.x*.86 + p.y*.35) * cos(p.y*1.23) + .32*sin(dot(p,vec2(3.6,-2.3)));
+        diffuseColor.rgb *= 1. + vec3(.094,.052,.085) * light;`,
+        );
+    };
+    this.ground = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.035, 1.061, 0.2, 32), meadow, tiles.length);
     this.beach = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(1.51, 1.61, 0.14, 32),
+      new THREE.CylinderGeometry(1.23, 1.28, 0.14, 32),
       new THREE.MeshLambertMaterial(white),
       shore.length,
     );
     this.shallows = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(1.95, 2.05, 0.05, 28),
+      new THREE.CylinderGeometry(1.45, 1.55, 0.05, 28),
       new THREE.MeshLambertMaterial({ color: PALETTE.shallows, transparent: true, opacity: 0.54 }),
       shore.length,
     );
     const m = new THREE.Matrix4();
     tiles.forEach((t, i) => {
       const p = worldVec(t);
-      const lift = (((t.q * 73856093) ^ (t.r * 19349663)) & 7) / 7;
-      m.makeTranslation(p.x, -0.1 + lift * 0.003, p.z);
+      m.makeTranslation(p.x, -0.1, p.z);
       this.ground.setMatrixAt(i, m);
       this.groundIndex.set(hkey(t.q, t.r), i);
-      this.groundColors[i] = lift;
+
       if (t.patch) {
         const g = makePatchGlyph(t.patch, (t.q * 7 + t.r * 13) % 10);
         g.position.copy(p);
@@ -404,7 +425,7 @@ export class Renderer {
       const t = this.world.tiles.get(key)!;
       const land = this.world.lands[t.land];
       const base = land.reached ? (biome[t.land] ?? PALETTE.landFar) : PALETTE.landHaze;
-      c.set(base).offsetHSL(0, 0, (this.groundColors[i] - 0.5) * 0.011);
+      c.set(base);
       this.ground.setColorAt(i, c);
     }
     if (this.ground.instanceColor) this.ground.instanceColor.needsUpdate = true;
@@ -452,7 +473,46 @@ export class Renderer {
         stamp.scale.set(SQRT3, 0.05, width);
         stamp.rotation.y = -Math.atan2(p.z - a.z, p.x - a.x);
         place(this.roads);
+        // Parallel fiber and sleeves along the shoulder of each footpath.
+        const center = stamp.position.clone();
+        const along = p.clone().sub(a).normalize();
+        const shoulder = new THREE.Vector3(-along.z, 0, along.x);
+        for (const side of s.express ? [-1, 1] : [1]) {
+          color.setHex(s.express ? 0x95ffed : 0x23788d);
+          stamp.position.copy(center).addScaledVector(shoulder, side * (width / 2 - 0.027));
+          stamp.position.y = 0.089;
+          stamp.scale.set(SQRT3, 0.072, s.express ? 0.097 : 0.072);
+          place(this.roads);
+          for (const sign of [-1, 1]) {
+            color.setHex(0x203b48);
+            stamp.position.addScaledVector(along, sign * 0.615);
+            stamp.scale.set(0.14, 0.117, 0.13);
+            place(this.roads);
+            stamp.position.addScaledVector(along, -sign * 0.615);
+          }
+        }
+        color.setHex(s.express ? PALETTE.accent : PALETTE.clayLight);
       }
+    }
+    // Each lower-right entrance plugs into its own door Node.
+    for (const b of w.buildings.values()) {
+      const door = w.junctions.get(b.door);
+      if (!door) continue;
+      const a = worldVec(b, 0.085),
+        d = worldVec(door, 0.085);
+      stamp.rotation.y = -Math.atan2(d.z - a.z, d.x - a.x);
+      stamp.position.copy(a).lerp(d, 0.57);
+      stamp.scale.set(0.985, 0.065, 0.148);
+      color.setHex(0x244458);
+      place(this.roads);
+      stamp.position.y = 0.123;
+      stamp.scale.set(0.965, 0.025, 0.052);
+      color.setHex(0x65eed4);
+      place(this.roads);
+      stamp.position.copy(a).lerp(d, 0.752);
+      stamp.scale.set(0.159, 0.157, 0.225);
+      color.setHex(0xffb83c);
+      place(this.roads);
     }
     for (const mesh of [this.roads, this.corners]) {
       mesh.instanceMatrix.needsUpdate = true;
@@ -530,10 +590,7 @@ export class Renderer {
       this.buildings.set(b.id, {
         glyph,
         tier: b.tier,
-        site: null,
-        complete: this.syncedVersion < 0 ? -5 : w.time,
-        beacon: glyph.body.getObjectByName('beacon') as THREE.Mesh | undefined,
-        wheel: glyph.body.getObjectByName('wheel'),
+        motion: animate(glyph),
       });
     }
 
@@ -545,7 +602,8 @@ export class Renderer {
     }
     for (const s of w.segments.values()) {
       if (this.carriers.has(s.id)) continue;
-      const g = makeCarrier();
+      const g = makeCarrier(s.id);
+      if (s.span) g.add(this.crewLaunch());
       g.userData.phase = Math.random() * 6;
       g.userData.baseScale = s.span ? 1.35 : 1;
       g.position.copy(this.segmentPoint(s, s.carrier.pos));
@@ -584,29 +642,7 @@ export class Renderer {
 
     for (const p of this.patches) {
       const tile = w.tile({ q: p.userData.q as number, r: p.userData.r as number });
-      if (tile) updatePatchGlyph(p, tile.wealth);
-      p.traverse((o) => {
-        if (o.userData.ripple) {
-          const k = (t * 0.4 + p.position.x + 100) % 1;
-          o.scale.setScalar(0.25 + k * 0.35);
-          const mat = (o as THREE.Mesh).material as THREE.MeshLambertMaterial;
-          mat.opacity = 1 - k;
-          mat.transparent = true;
-        }
-        if (o.userData.bobble !== undefined) {
-          const base = (o.userData.baseY as number | undefined) ?? 0.3;
-          o.position.y = base + Math.sin(t * 1.5 + (o.userData.bobble as number) * 2) * 0.05;
-        }
-        if (o.userData.twinkle !== undefined) {
-          o.scale.setScalar(0.05 * (0.7 + 0.5 * Math.abs(Math.sin(t * 3 + (o.userData.twinkle as number)))));
-        }
-        if (o.userData.glint !== undefined) {
-          const mat = (o as THREE.Mesh).material as THREE.MeshLambertMaterial;
-          mat.emissive
-            .setHex(GOOD_COLORS.copper)
-            .multiplyScalar(0.12 + Math.abs(Math.sin(t * 2.6 + (o.userData.glint as number))) * 0.5);
-        }
-      });
+      if (tile) updatePatchGlyph(p, tile.wealth, t);
     }
 
     for (const [id, v] of this.buildings) this.animateBuilding(w.buildings.get(id)!, v, t);
@@ -627,9 +663,9 @@ export class Renderer {
         const dz = ahead.z - pos.z;
         if (dx * dx + dz * dz > 1e-6) g.rotation.y = Math.atan2(dx, dz);
       }
-      const bob = c.moving ? Math.abs(Math.sin(g.userData.phase)) * 0.06 : 0;
-      g.position.set(pos.x, pos.y + bob, pos.z);
-      this.poseCrew(g, t, id, c.phone, c.moving, c.sat, c.blocked > 0);
+      const bob = c.moving ? Math.abs(Math.sin(g.userData.phase)) * 0.06 * CREW_SCALE : 0;
+      g.position.set(pos.x, pos.y + (s.span ? 0.023 * Math.sin(t * 3 + id) : bob), pos.z);
+      pose(g, t, id, c.phone, c.moving && !s.span, c.sat, c.blocked > 0);
     }
 
     this.animateItems(dt);
@@ -646,8 +682,10 @@ export class Renderer {
     const homeIndex = new Map<number, number>();
     for (const worker of w.workers.values()) {
       let g = this.crew.get(worker.id);
-      if (!g) {
-        g = makeCrew();
+      const role = occupation(w.buildings.get(worker.job ?? -1)?.kind);
+      if (!g || g.userData.role !== role) {
+        if (g) this.scene.remove(g);
+        g = makeCrew(role, worker.id);
         this.scene.add(g);
         this.crew.set(worker.id, g);
       }
@@ -657,51 +695,40 @@ export class Renderer {
     }
   }
 
-  private poseCrew(
-    g: THREE.Group,
-    t: number,
-    id: number,
-    phoneOn: boolean,
-    walking: boolean,
-    sat: number,
-    blocked = false,
-  ): void {
-    const phone = g.userData.phone as THREE.Mesh;
-    const body = g.userData.body as THREE.Group;
-    const arm = g.userData.arm as THREE.Mesh | undefined;
-    if (arm) {
-      const greeting = !phoneOn && (t + id * 4.3) % 14 < 1.4;
-      arm.rotation.z = greeting ? -0.65 + Math.sin(t * 12) * 0.38 : 0.22;
-      arm.position.y = greeting ? 0.47 : 0.29;
-      arm.rotation.x = walking ? Math.sin(t * 11 + id) * 0.7 : 0;
-    }
-    phone.visible = phoneOn;
-    const sad = 1 - sat;
-    body.position.y = phoneOn ? 0.02 + Math.sin(t * 6 + id) * 0.02 : walking ? 0 : Math.sin(t * 1.4 + id) * 0.015;
-    body.rotation.x = phoneOn && walking ? 0.18 : phoneOn ? 0.08 : 0;
-    const base = (g.userData.baseScale as number | undefined) ?? 1;
-    g.scale.setScalar(base * (1 - sad * 0.08));
-    if (phoneOn) phone.rotation.x = Math.sin(t * 8 + id) * 0.15;
-    if (blocked) body.rotation.z = Math.sin(t * 8) * 0.12;
-    else body.rotation.z *= 0.9;
+  // The launch is parented to the rider for movement, but keeps its own footprint.
+  private crewLaunch() {
+    const boat = makeLaunch();
+    boat.scale.multiplyScalar(1 / CREW_SCALE);
+    return boat;
   }
 
   private placeCrew(worker: Worker, g: THREE.Group, t: number, homeSlot: number): void {
     const walk = this.world.crewSegPos(worker);
     const target = new THREE.Vector3();
+    if (walk?.seg.span && !g.userData.launch) {
+      g.userData.launch = this.crewLaunch();
+      g.add(g.userData.launch);
+    }
+    if (g.userData.launch) g.userData.launch.visible = !!walk?.seg.span;
     if (walk) {
       target.copy(this.segmentPoint(walk.seg, walk.t));
-      const ahead = this.segmentPoint(walk.seg, Math.min(1, walk.t + 0.04));
+      const forward = worker.path[worker.pathI] === walk.seg.a;
+      const ahead = this.segmentPoint(walk.seg, THREE.MathUtils.clamp(walk.t + (forward ? 0.04 : -0.04), 0, 1));
+      if (!walk.seg.span && Math.abs(walk.t - walk.seg.carrier.pos) * walk.seg.len < 0.52) {
+        g.userData.waveUntil = t + 0.63;
+        const carrier = this.carriers.get(walk.seg.id);
+        if (carrier) carrier.userData.waveUntil = t + 0.63;
+      }
       const dx = ahead.x - target.x;
       const dz = ahead.z - target.z;
       if (dx * dx + dz * dz > 1e-6) g.rotation.y = Math.atan2(dx, dz);
-      const bob = Math.abs(Math.sin(t * (5 + 8 * moodPace(worker.sat)) + worker.id)) * 0.06;
+      const bob = Math.abs(Math.sin(t * (5 + 8 * moodPace(worker.sat)) + worker.id)) * 0.06 * CREW_SCALE;
       target.y += bob;
     } else if (worker.state === 'job' && worker.job) {
       const job = this.world.buildings.get(worker.job);
       if (job) {
         const p = worldVec(job);
-        target.set(p.x + 0.42, 0, p.z + 0.28);
+        target.set(p.x + 0.395, 0.065, p.z + 0.59);
         g.rotation.y = 0.4;
       }
     } else {
@@ -709,7 +736,7 @@ export class Renderer {
       if (home) {
         const p = worldVec(home);
         const a = homeSlot * 1.3 + home.id;
-        target.set(p.x + Math.cos(a) * 0.55, 0, p.z + Math.sin(a) * 0.55);
+        target.set(p.x + Math.cos(a) * 0.79, 0.04, p.z + Math.sin(a) * 0.79);
       }
     }
     if (g.userData.placed) g.position.lerp(target, 0.38);
@@ -717,24 +744,27 @@ export class Renderer {
       g.position.copy(target);
       g.userData.placed = true;
     }
-    this.poseCrew(g, t, worker.id, worker.phone, worker.state === 'walk', worker.sat);
+    pose(g, t, worker.id, worker.phone, worker.state === 'walk' && !walk?.seg.span, worker.sat);
   }
 
   private animateSpan(t: number): void {
     const w = this.world;
     for (const [id, v] of this.spans) {
-      const express = w.segments.get(id)?.express;
+      const seg = w.segments.get(id);
+      const express = seg?.express;
+      const fouled = (seg?.foul ?? 0) > 0;
       const elapsed = t - v.connectedAt;
-      const celebration = Math.max(0, 1 - elapsed / 4);
+      const celebration = elapsed < 0 ? 0 : Math.max(0, 1 - elapsed / 4);
       const mat = v.mesh.material as THREE.MeshLambertMaterial;
-      mat.color.setHex(express ? 0xf8d964 : PALETTE.accent);
-      mat.emissiveIntensity = 1 + celebration * (2 + Math.sin(t * 8) * 2);
+      mat.color.setHex(fouled ? 0x5a6a78 : express ? 0xf8d964 : PALETTE.accent);
+      mat.emissiveIntensity = fouled ? 0.15 : 1 + celebration * (2 + Math.sin(t * 8) * 2);
       v.beads.forEach((b, i) => {
         const u = (t * (express ? 0.14 : 0.07) + i / v.beads.length) % 1;
         b.position.copy(v.curve.getPointAt(u));
-        b.position.y += 0.16;
+        b.position.y = Math.max(-0.316, b.position.y + 0.16);
         b.scale.setScalar(0.1 + Math.sin(t * 5 + i) * 0.025 + celebration * 0.1);
         b.position.y += celebration * Math.abs(Math.sin(t * 5 + i));
+        b.visible = !fouled;
       });
     }
     if (this.project && w.project) {
@@ -748,97 +778,45 @@ export class Renderer {
       this.project.beads.forEach((b, i) => {
         const u = ((t * 0.08 + i / this.project!.beads.length) % 1) * prog;
         b.position.copy(this.project!.curve.getPointAt(Math.min(0.999, u)));
-        b.position.y += 0.16;
+        b.position.y = Math.max(-0.316, b.position.y + 0.16);
         b.visible = prog > 0.05;
       });
     }
   }
 
   private animateBuilding(b: Building, v: BuildingView, t: number): void {
-    const g = v.glyph;
     const def = BUILDINGS[b.kind];
-
-    if (b.state === 'site' || b.state === 'upgrading') {
-      const p = b.state === 'site' ? (b.got / Math.max(1, b.need)) * 0.5 + b.buildProgress * 0.5 : 1;
-      const s = b.state === 'site' ? 0.28 + 0.72 * p : 1;
-      g.body.scale.set(s, s, s);
-      for (const { m } of g.mats) {
-        m.transparent = true;
-        m.opacity = b.state === 'site' ? 0.4 + 0.45 * p : 0.75 + Math.sin(t * 5) * 0.15;
-      }
-      if (!v.site) {
-        v.site = new THREE.Mesh(SHARED.thinRing, new THREE.MeshLambertMaterial({ color: PALETTE.clay }));
-        v.site.rotation.x = Math.PI / 2;
-        v.site.scale.set(0.72, 0.72, 0.72);
-        v.site.position.y = 0.05;
-        g.root.add(v.site);
-      }
-      v.site.rotation.z = t * 0.8;
-      return;
-    }
-    if (v.site) {
-      v.complete = t;
-      g.root.remove(v.site);
-      v.site = null;
-      for (const { m } of g.mats) {
-        m.transparent = false;
-        m.opacity = 1;
-      }
-    }
-
-    const amp = b.working ? 0.04 : 0.012;
-    const rate = b.working ? 2.6 * Math.max(0.4, b.warm) : 1;
-    const breath = 1 + Math.sin(t * rate + b.id) * amp;
-    let stamp = b.pulse;
-    const age = t - v.complete;
-    const pop = age >= 0 && age < 1 ? Math.sin(age * 12) * Math.exp(-age * 4) : 0;
-    if (v.beacon) {
-      const m = v.beacon.material as THREE.MeshLambertMaterial;
-      const night = Math.max(0, -Math.cos((t * Math.PI) / 150));
-      m.emissive.setHex(0xffcf69).multiplyScalar(0.22 + night * 1.4);
-    }
-    if (v.wheel && b.working) v.wheel.rotation.z = t * 1.5;
-    if (b.kind === 'solarPanel') g.body.rotation.y = Math.sin((t * Math.PI) / 150 - 0.6) * 0.75;
-
-    if (b.state === 'empty') {
-      for (const { m, base } of g.mats) m.color.copy(base).lerp(DIM, 0.35);
-    } else if (def.power > 0 || b.kind === 'powerStation') {
-      const dim = b.kind === 'powerStation' ? (b.working ? 0 : 0.5) : b.wantWork ? (1 - b.warm) * 0.6 : 0.1;
-      for (const { m, base } of g.mats) m.color.copy(base).lerp(DIM, dim);
-    }
-    if (g.heartMat) {
-      const lit = b.working ? 0.35 + Math.sin(t * 3 + b.id) * 0.12 : 0;
-      g.heartMat.emissive.setHex(PALETTE.accent).multiplyScalar(lit);
-    }
-
-    switch (g.family) {
-      case 'power':
-        for (const { m } of g.mats) {
-          if (m === g.heartMat) continue;
-          m.emissive.setHex(PALETTE.accent).multiplyScalar(b.working ? 0.1 + Math.sin(t * 3.2 + b.id) * 0.08 : 0.02);
-        }
-        break;
-      case 'hardware':
-        stamp += b.working ? Math.max(0, Math.sin(t * 9 + b.id)) ** 10 * 0.55 : 0;
-        break;
-      case 'content':
-        g.body.rotation.y = b.working ? t * 0.85 + b.id : Math.sin(t * 0.35 + b.id) * 0.1;
-        break;
-      case 'cable':
-        g.body.rotation.z = Math.sin(t * (b.working ? 2.4 : 0.9) + b.id) * (b.working ? 0.14 : 0.05);
-        g.body.rotation.x = Math.sin(t * 1.3 + b.id) * 0.04;
-        break;
-    }
-
-    g.body.scale.set((1 + stamp * 0.12) * breath, (1 - stamp * 0.18) * (2 - breath), (1 + stamp * 0.12) * breath);
-    g.body.scale.y *= 1 + pop * 0.43;
-    g.body.position.y = 0.07 + Math.max(0, pop) * 0.3 + (g.family === 'users' ? Math.sin(t * 2.1 + b.id) * 0.035 : 0);
-
-    if (g.inSlots.length && def.input) {
-      const n = b.inv[def.input];
-      g.inSlots.forEach((m, i) => (m.visible = i < n));
-    }
-    if (g.outSlots.length) g.outSlots.forEach((m, i) => (m.visible = i < b.out));
+    const project =
+      b.kind === 'cableYard' && this.world.project && this.world.cableYardFor(this.world.project.from)?.id === b.id
+        ? this.world.project
+        : null;
+    const input = def.input ? b.inv[def.input] : (project?.copper ?? 0);
+    const output = project?.hardware ?? b.out;
+    const offline = b.state === 'empty' || (b.wantWork && b.warm < 0.12);
+    const queue = this.world.junctions.get(b.door)?.items.length ?? 0;
+    const rioting = this.world.riotAge > 0 || this.world.lost;
+    const state =
+      b.state === 'site'
+        ? b.buildProgress < FRAME_AT
+          ? 'Pit'
+          : 'Frame'
+        : b.state === 'upgrading'
+          ? 'Upgrade'
+          : rioting && needsCrew(b.kind)
+            ? 'Riot'
+            : offline
+              ? 'Offline'
+              : queue >= 6
+                ? 'Congested'
+                : b.out >= TUNING.outputCap
+                  ? 'Full'
+                  : b.working
+                    ? 'Working'
+                    : def.input && !input
+                      ? 'Starved'
+                      : 'Idle';
+    const stock = def.storeCap ? Object.values(b.inv).reduce((a, b) => a + b, 0) : 0;
+    v.motion(t, state, input, output, stock);
   }
 
   private animateItems(dt: number): void {
@@ -863,13 +841,14 @@ export class Renderer {
       if (!c.load.length) continue;
       const carrier = this.carriers.get(s.id);
       const p = carrier?.position ?? this.segmentPoint(s, c.pos);
-      const scale = s.span ? 1.35 : 1;
-      const lift = 0.7 * scale;
+      const scale = carrier?.scale.x ?? CREW_SCALE;
+      const cargoScale = Math.sqrt(CREW_SCALE);
+      const lift = 0.96 * scale;
       const facing = carrier?.rotation.y ?? 0;
-      const hold = 0.16 * scale;
+      const hold = -0.15 * scale;
       c.load.forEach((item, i) => {
-        target.set(p.x + Math.sin(facing) * hold, p.y + lift + i * 0.2, p.z + Math.cos(facing) * hold);
-        this.placeItem(item.id, item.good, target, 1, seen, `c${s.id}`);
+        target.set(p.x + Math.sin(facing) * hold, p.y + lift + i * 0.2 * cargoScale, p.z + Math.cos(facing) * hold);
+        this.placeItem(item.id, item.good, target, 1, seen, `c${s.id}`, cargoScale);
       });
     }
     if (this.followItem !== null && !seen.has(this.followItem)) this.followItem = null;
@@ -893,7 +872,15 @@ export class Renderer {
     }
   }
 
-  private placeItem(id: number, good: Good, target: THREE.Vector3, k: number, seen: Set<number>, where: string): void {
+  private placeItem(
+    id: number,
+    good: Good,
+    target: THREE.Vector3,
+    k: number,
+    seen: Set<number>,
+    where: string,
+    size = 1,
+  ): void {
     seen.add(id);
     let m = this.items.get(id);
     if (!m) {
@@ -913,7 +900,7 @@ export class Renderer {
     target.y += (m.userData.bounce as number) * 0.32;
     m.position.lerp(target, k);
     const base = m.userData.baseScale as [number, number, number];
-    const pop = 1 + (m.userData.bounce as number) * 0.35;
+    const pop = size * (1 + (m.userData.bounce as number) * 0.35);
     m.scale.x += (base[0] * pop - m.scale.x) * 0.25;
     m.scale.y += (base[1] * pop - m.scale.y) * 0.25;
     m.scale.z += (base[2] * pop - m.scale.z) * 0.25;
@@ -924,7 +911,7 @@ export class Renderer {
   }
 }
 
-function spanCurve(path: Hex[]): THREE.CatmullRomCurve3 {
+export function spanCurve(path: Hex[]): THREE.CatmullRomCurve3 {
   const a = worldVec(path[0]);
   const b = worldVec(path[path.length - 1]);
   const pts: THREE.Vector3[] = [];
@@ -934,7 +921,7 @@ function spanCurve(path: Hex[]): THREE.CatmullRomCurve3 {
       a
         .clone()
         .lerp(b, t)
-        .setY(0.18 - Math.sin(Math.PI * t) * 0.38),
+        .setY(0.18 - Math.sin(Math.PI * t) * 0.35),
     );
   }
   return new THREE.CatmullRomCurve3(pts);

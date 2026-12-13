@@ -1,0 +1,293 @@
+import { signalGeometry } from './render/network';
+import { spanCurve, addSpanEnds } from './render/renderer';
+import * as T from 'three';
+import './gallery.css';
+import { BUILDINGS, GOODS, GOOD_NAMES, PATCH_NAMES, type BuildingKind, type PatchKind } from './defs';
+import {
+  loadModels,
+  makeBuildingGlyph,
+  makeCrew,
+  makeGood,
+  makeJunction,
+  makeLaunch,
+  makePatchGlyph,
+  updatePatchGlyph,
+} from './render/prefabs';
+import { animate, type Activity } from './render/motion';
+import { box, ball, ink, brass, mint, teal } from './render/kit';
+import { CREW_SCALE, roles, pose } from './render/props';
+
+document.title = 'Netstead · Model gallery';
+document.body.innerHTML = `<canvas></canvas><header><div class="brand"><img src="/icon.svg" alt="">Netstead <span>Model gallery</span></div>
+<a href="/">Return to game</a></header>
+<section><nav></nav><aside>
+<select aria-label="Building activity">${['Working', 'Idle', 'Pit', 'Frame', 'Upgrade', 'Offline', 'Starved', 'Full', 'Congested'].map((s) => '<option>' + s + '</option>').join('')}</select>
+<button id="play">Pause</button><button id="spin">Rotate</button><button id="actual">Game size</button>
+<button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="reset">Reset</button>
+</aside></section><p>Drag to turn and tilt · Ctrl + scroll to zoom · Select up to three to compare</p><main>Loading models…</main>`;
+const canvas = document.querySelector('canvas')!,
+  grid = document.querySelector('main')!;
+const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
+const scene = new T.Scene(),
+  camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 80);
+const key = new T.DirectionalLight(0xfff0df, 1.65);
+key.position.set(-5, 10, 6);
+scene.add(new T.HemisphereLight(0xfffaff, 0xffdfc5, 1.78), key);
+await loadModels();
+interface Sample {
+  category: string;
+  name: string;
+  object: T.Object3D;
+  tick: (t: number, state: Activity) => void;
+  size: number;
+  center: number;
+}
+const models: Sample[] = [];
+function add(
+  category: string,
+  name: string,
+  object: T.Object3D,
+  tick: Sample['tick'] = () => {},
+  size = 2.32,
+  center = 0.62,
+) {
+  object.visible = false;
+  scene.add(object);
+  models.push({ category, name, object, tick, size, center });
+}
+for (const k of Object.keys(BUILDINGS) as BuildingKind[]) {
+  if (k === 'neighbor') continue;
+  for (const tier of (BUILDINGS[k].upgradable ? [1, 2, 3] : [1]) as (1 | 2 | 3)[]) {
+    const g = makeBuildingGlyph(k, tier),
+      motion = animate(g);
+    add('Buildings', BUILDINGS[k].name + (tier > 1 ? ' · ' + tier : ''), g.root, (t, state) =>
+      motion(t, state, state === 'Starved' ? 0 : 1, state === 'Full' ? 3 : 1, 4),
+    );
+  }
+}
+add('Network', 'Node', makeJunction(), undefined, 0.96, 0.11);
+add('Network', 'Cable launch', makeLaunch(), undefined, 1.55, -0.1);
+for (const express of [false, true]) {
+  const row = new T.Group();
+  box(row, express ? teal : 0xeebab0, 0, 0, 0, 1.732, 0.052, express ? 0.48 : 0.36);
+  for (const side of express ? [-1, 1] : [1]) {
+    const z = side * (express ? 0.213 : 0.153);
+    box(row, express ? mint : teal, 0, 0.06, z, 1.732, 0.072, 0.083);
+    for (const s of [-1, 1]) box(row, ink, s * 0.615, 0.06, z, 0.14, 0.117, 0.13);
+  }
+  for (const s of [-1, 1]) {
+    const n = makeJunction();
+    n.position.x = s * 0.866;
+    row.add(n);
+  }
+  const light = new T.Mesh(signalGeometry(), new T.MeshBasicMaterial({ vertexColors: true }));
+  light.position.set(0, 0.153, express ? 0.213 : 0.153);
+  row.add(light);
+  add(
+    'Network',
+    express ? 'Express Link' : 'Link',
+    row,
+    (t) => {
+      const u = (t * (express ? 2 : 1)) % 1;
+      light.position.x = (u - 0.5) * 1.732;
+      light.scale.setScalar(Math.min(1, u * 5, (1 - u) * 5));
+    },
+    2.67,
+    0.12,
+  );
+}
+{
+  const cable = new T.Group();
+  const curve = spanCurve([
+    { q: -1, r: 0 },
+    { q: 1, r: 0 },
+  ]);
+  cable.add(new T.Mesh(new T.TubeGeometry(curve, 48, 0.16, 12), new T.MeshLambertMaterial({ color: 0x1cb7cc })));
+  addSpanEnds(cable, curve);
+  const pulse = ball(cable, brass, 0, 0, 0, 0.114);
+  add(
+    'Network',
+    'Sea Cable',
+    cable,
+    (t) => {
+      pulse.position.copy(curve.getPointAt((t * 0.24) % 1));
+      pulse.position.y += 0.16;
+    },
+    5.1,
+    -0.04,
+  );
+}
+for (const role of roles) {
+  const g = makeCrew(role, models.length);
+  add(
+    'Crew',
+    role.charAt(0).toUpperCase() + role.slice(1),
+    g,
+    (t, state) =>
+      pose(g, t, 0, state === 'Idle', state === 'Working', state === 'Starved' ? 0.1 : 1, state === 'Congested'),
+    1.18 * CREW_SCALE,
+    0.405 * CREW_SCALE,
+  );
+}
+for (const k of GOODS) add('Goods', GOOD_NAMES[k], makeGood(k), undefined, 0.53, 0);
+for (const k of Object.keys(PATCH_NAMES) as PatchKind[]) {
+  const g = makePatchGlyph(k, 3);
+  updatePatchGlyph(g, 1);
+  add('Resources', PATCH_NAMES[k], g, (t, state) => updatePatchGlyph(g, state === 'Starved' ? 0.22 : 1, t), 2.1, 0.45);
+}
+const selected = new Set<Sample>();
+let filter = 'All',
+  spin = false,
+  playing = true,
+  actual = false,
+  yaw = 0.36,
+  tilt = 0.6,
+  zoom = 1;
+const nav = document.querySelector('nav')!,
+  status = document.querySelector('select')!;
+const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!;
+let cards: { model: Sample; view: HTMLElement }[] = [];
+function renderGrid() {
+  nav.replaceChildren();
+  grid.replaceChildren();
+  cards = [];
+  for (const name of ['All', ...new Set(models.map((m) => m.category)), 'Compare']) {
+    const b = document.createElement('button');
+    b.textContent = name === 'Compare' ? 'Compare (' + selected.size + ')' : name;
+    b.disabled = name === 'Compare' && !selected.size;
+    b.classList.toggle('active', filter === name);
+    b.onclick = () => {
+      filter = name;
+      renderGrid();
+      window.scrollTo(0, 0);
+    };
+    nav.append(b);
+  }
+  const visible = models.filter(
+    (m) => filter === 'All' || m.category === filter || (filter === 'Compare' && selected.has(m)),
+  );
+  grid.classList.toggle('large', visible.length <= 3);
+  for (const model of visible) {
+    const item = document.createElement('article'),
+      view = document.createElement('div'),
+      pick = document.createElement('button');
+    item.classList.toggle('selected', selected.has(model));
+    pick.textContent = model.name + (selected.has(model) ? '   ✓' : '   +');
+    pick.setAttribute('aria-pressed', String(selected.has(model)));
+    pick.onclick = () => {
+      if (selected.has(model)) selected.delete(model);
+      else if (selected.size < 3) selected.add(model);
+      else {
+        document.querySelector('p')!.textContent = 'Remove one selected model before choosing another.';
+        return;
+      }
+      if (!selected.size && filter === 'Compare') filter = 'All';
+      document.querySelector('p')!.textContent =
+        'Drag to turn and tilt · Ctrl + scroll to zoom · Select up to three to compare';
+      renderGrid();
+    };
+    item.append(view, pick);
+    grid.append(item);
+    cards.push({ model, view });
+    let x = 0,
+      y = 0;
+    view.onpointerdown = (e) => {
+      view.setPointerCapture(e.pointerId);
+      x = e.clientX;
+      y = e.clientY;
+      spin = false;
+      sync();
+    };
+    view.onpointermove = (e) => {
+      if (!view.hasPointerCapture(e.pointerId)) return;
+      yaw += (e.clientX - x) * 0.014;
+      tilt = Math.max(0.02, Math.min(1.55, tilt + (e.clientY - y) * 0.012));
+      x = e.clientX;
+      y = e.clientY;
+    };
+    view.addEventListener(
+      'wheel',
+      (e) => {
+        if (!e.ctrlKey && !e.metaKey && visible.length > 3) return;
+        e.preventDefault();
+        magnify(Math.exp(-e.deltaY * 0.002));
+      },
+      { passive: false },
+    );
+  }
+}
+function sync() {
+  button('spin').classList.toggle('active', spin);
+  button('actual').classList.toggle('active', actual);
+  button('play').textContent = playing ? 'Pause' : 'Play';
+}
+function magnify(f: number) {
+  actual = false;
+  zoom = Math.min(3, Math.max(0.5, zoom * f));
+  sync();
+}
+button('play').onclick = () => {
+  playing = !playing;
+  sync();
+};
+button('spin').onclick = () => {
+  spin = !spin;
+  actual = false;
+  sync();
+};
+button('actual').onclick = () => {
+  actual = !actual;
+  spin = false;
+  sync();
+};
+button('reset').onclick = () => {
+  spin = actual = false;
+  yaw = 0.36;
+  tilt = 0.6;
+  zoom = 1;
+  sync();
+};
+button('plus').onclick = () => magnify(1.18);
+button('minus').onclick = () => magnify(1 / 1.18);
+renderGrid();
+function resize() {
+  gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+  gl.setSize(innerWidth, innerHeight);
+}
+window.addEventListener('resize', resize);
+resize();
+let last = performance.now(),
+  time = 0;
+function frame(now: number) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (playing) time += dt;
+  if (spin) yaw += dt * 0.5;
+  gl.setScissorTest(false);
+  gl.clear();
+  gl.setScissorTest(true);
+  for (const { model: m, view } of cards) {
+    const { left, top, width, height, bottom } = view.getBoundingClientRect();
+    if (top > innerHeight || bottom < 0) continue;
+    const size = actual
+      ? height * Math.min(80 / innerHeight, Math.max(23 / innerHeight, 21 / innerWidth))
+      : (m.size * Math.max(1, height / width)) / zoom;
+    const elevation = actual ? Math.atan2(1, 0.78) : tilt;
+    camera.left = (-size * width) / height / 2;
+    camera.right = -camera.left;
+    camera.top = size / 2;
+    camera.bottom = -camera.top;
+    camera.position.set(0, m.center + 10 * Math.sin(elevation), 10 * Math.cos(elevation));
+    camera.lookAt(0, m.center, 0);
+    camera.updateProjectionMatrix();
+    m.object.visible = true;
+    m.object.rotation.y = actual ? 0 : yaw;
+    m.tick(time, status.value as Activity);
+    gl.setViewport(left, innerHeight - bottom, width, height);
+    gl.setScissor(left, innerHeight - bottom, width, height);
+    gl.render(scene, camera);
+    m.object.visible = false;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

@@ -156,6 +156,30 @@ for (const seed of seeds.length ? seeds : [7, 42, 1234, 99]) {
 }
 console.table(summary);
 
+const upgrades = new World(7);
+autobuild(upgrades, 'wide');
+for (const kind of ['workshop', 'powerStation']) {
+  const station = [...upgrades.buildings.values()].find((b) => b.kind === kind)!;
+  if (kind === 'workshop') {
+    const test = new World(7);
+    restore(test, encode(upgrades));
+    const maker = test.buildings.get(station.id)!;
+    for (const b of test.buildings.values()) b.inv.hardware = 0;
+    maker.out = 0;
+    assert(test.upgrade(maker));
+    assert.equal(maker.state, 'active');
+  }
+  for (const tier of [2, 3]) {
+    assert.equal(upgrades.upgrade(station), null);
+    for (let i = 0; i < 300 && station.state !== 'active'; i++) advance(upgrades, 1);
+    assert.equal(station.tier, tier);
+    assert.equal(station.state, 'active');
+    assert.equal(station.got, station.need);
+  }
+  assert(!upgrades.canUpgrade(station));
+}
+assertConnectedSupply(upgrades);
+
 const full = new World(7);
 autobuild(full, 'archipelago', (msg) => assert.fail(msg));
 assert(!full.lost && full.lands.every((l) => l.reached) && full.meters.uptime >= 90);

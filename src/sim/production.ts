@@ -14,6 +14,7 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
       const time = b.state === 'site' ? TUNING.buildTime : TUNING.upgradeTime;
       b.buildProgress += dt / time;
       if (b.buildProgress >= 1) {
+        world.events.push({ type: 'built' });
         if (b.state === 'upgrading') {
           b.tier = b.tier === 1 ? 2 : 3;
           b.state = world.crewAt(b) ? 'active' : 'empty';

@@ -46,14 +46,14 @@ export class Coast {
       if (t.land < 0 || rng() < 0.24) continue;
       const shore = world.isShore(t);
       const { x, z } = toWorld(t);
-      const a = (Math.floor(rng() * 6) * Math.PI) / 3 + Math.PI / 6;
-      const dx = x + Math.cos(a) * 0.94;
-      const dz = z + Math.sin(a) * 0.94;
+      const a = (rng() * Math.PI) * 2;
+      const dx = x + Math.cos(a) * 0.81;
+      const dz = z + Math.sin(a) * 0.81;
       const flower = rng() < 0.16;
       for (let i = -1; i <= 1; i++) {
-        const h = shore ? 0.09 + rng() * 0.13 : 0.048 + rng() * 0.06;
+        const h = shore ? 0.09 + rng() * 0.13 : 0.062 + rng() * 0.085;
         this.place(plants, n, dx + i * 0.07, 0.04 + h * 0.4, dz + rng() * 0.08, h * 0.36, h, h * 0.43, -i * 0.56);
-        plants.setColorAt(n++, color.setHex(i === 0 && flower ? 0xfff4c5 : i === 1 ? 0x81ac72 : 0x609776));
+        plants.setColorAt(n++, color.setHex(i === 0 && flower ? 0xfff4c5 : i === 1 ? 0x97bd62 : 0x709856));
       }
     }
     plants.count = n;

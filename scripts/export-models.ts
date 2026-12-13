@@ -1,4 +1,5 @@
 // Bake the current procedural glyphs to GLB so they can be edited in Blender.
+import { roles, launch } from '../src/render/props';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +32,19 @@ function isShadow(obj: THREE.Object3D): boolean {
 function extrasOf(obj: THREE.Object3D): Record<string, unknown> | undefined {
   const src = obj.userData;
   const extras: Record<string, unknown> = {};
-  for (const key of ['minWealth', 'ripple', 'bobble', 'twinkle', 'glint', 'baseY', 'baseScale', 'hidden']) {
+  for (const key of [
+    'lit',
+    'drawer',
+    'steam',
+    'minWealth',
+    'ripple',
+    'bobble',
+    'twinkle',
+    'glint',
+    'baseY',
+    'baseScale',
+    'hidden',
+  ]) {
     if (src[key] !== undefined) extras[key] = src[key];
   }
   if (obj.visible === false) extras.hidden = true;
@@ -123,7 +136,15 @@ function packGroup(root: THREE.Object3D): Packed {
       if (y > max[1]) max[1] = y;
       if (z > max[2]) max[2] = z;
     }
-    const position = pushAccessor(new Uint8Array(posArr.buffer, posArr.byteOffset, posArr.byteLength), 5126, pos.count, 'VEC3', min, max, 34962);
+    const position = pushAccessor(
+      new Uint8Array(posArr.buffer, posArr.byteOffset, posArr.byteLength),
+      5126,
+      pos.count,
+      'VEC3',
+      min,
+      max,
+      34962,
+    );
 
     let normal: number | null = null;
     if (nrm) {
@@ -133,7 +154,15 @@ function packGroup(root: THREE.Object3D): Packed {
         nArr[i * 3 + 1] = nrm.getY(i);
         nArr[i * 3 + 2] = nrm.getZ(i);
       }
-      normal = pushAccessor(new Uint8Array(nArr.buffer, nArr.byteOffset, nArr.byteLength), 5126, nrm.count, 'VEC3', undefined, undefined, 34962);
+      normal = pushAccessor(
+        new Uint8Array(nArr.buffer, nArr.byteOffset, nArr.byteLength),
+        5126,
+        nrm.count,
+        'VEC3',
+        undefined,
+        undefined,
+        34962,
+      );
     }
 
     let index: number | null = null;
@@ -142,11 +171,27 @@ function packGroup(root: THREE.Object3D): Packed {
       if (use32) {
         const a = new Uint32Array(idx.count);
         for (let i = 0; i < idx.count; i++) a[i] = idx.getX(i);
-        index = pushAccessor(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), 5125, idx.count, 'SCALAR', undefined, undefined, 34963);
+        index = pushAccessor(
+          new Uint8Array(a.buffer, a.byteOffset, a.byteLength),
+          5125,
+          idx.count,
+          'SCALAR',
+          undefined,
+          undefined,
+          34963,
+        );
       } else {
         const a = new Uint16Array(idx.count);
         for (let i = 0; i < idx.count; i++) a[i] = idx.getX(i);
-        index = pushAccessor(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), 5123, idx.count, 'SCALAR', undefined, undefined, 34963);
+        index = pushAccessor(
+          new Uint8Array(a.buffer, a.byteOffset, a.byteLength),
+          5123,
+          idx.count,
+          'SCALAR',
+          undefined,
+          undefined,
+          34963,
+        );
       }
     }
 
@@ -276,16 +321,19 @@ function save(rel: string, root: THREE.Object3D): void {
 
 for (const kind of BUILDING_KINDS) {
   if (kind === 'neighbor') continue;
-  const glyph = makeBuildingGlyph(kind, 1);
-  save(`buildings/${kind}.glb`, glyph.root);
+  for (const tier of (BUILDINGS[kind].upgradable ? [1, 2, 3] : [1]) as (1 | 2 | 3)[]) {
+    const glyph = makeBuildingGlyph(kind, tier);
+    save(`buildings/${kind}${tier > 1 ? '-' + tier : ''}.glb`, glyph.root);
+  }
 }
 
 for (const kind of PATCH_KINDS) {
   save(`patches/${kind}.glb`, makePatchGlyph(kind, 3));
 }
 
-save('crew.glb', makeCrew());
+for (const role of roles) save(role === 'resident' ? 'crew.glb' : 'crew/' + role + '.glb', makeCrew(role));
 save('junction.glb', makeJunction());
+save('launch.glb', launch());
 
 for (const good of GOODS) {
   const mesh = makeGood(good as Good);
