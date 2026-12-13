@@ -251,31 +251,59 @@ export function build(body: Group, k: BuildingKind, tier: number) {
       piece(p, 'cyl', lilac, 0.32, 0.13, 0.5, 0.09, 0.09, 0.09, half);
       break;
     }
-    case 'diver':
-    case 'cableYard': {
-      const yard = k === 'cableYard';
-      box(p, ink, -0.34, 0.067, -0.145, 0.268, 0.14, 0.23);
-      drum(p, ink, -0.37, 0.46, -0.15, 0.068, 0.91);
-      box(p, brass, 0.015, 0.91, -0.15, 0.96, 0.1, 0.13);
-      box(p, brass, -0.14, 0.71, -0.15, 0.61, 0.065, 0.085).rotation.z = 0.74;
-      const load = group(p, 'hoist', 0.34, 0.48, -0.15);
-      drum(load, ink, 0, 0.245, 0, 0.017, 0.55);
-      if (yard) {
-        reel(p, -0.15, 0.41, 0.095, 0.35, coral);
-        box(load, teal, 0, 0, 0, 0.382, 0.123, 0.168);
-        box(load, milk, 0, 0.12, 0, 0.135, 0.13, 0.14);
-        box(load, coral, 0, 0.21, 0, 0.16, 0.055, 0.16);
-        drum(load, ink, 0.128, 0.11, 0, 0.037, 0.158);
-      } else {
-        piece(load, 'dome', brass, 0, 0, 0, 0.212, 0.23, 0.21);
-        drum(load, brass, 0, -0.07, 0, 0.21, 0.155);
-        ring(load, ink, 0, -0.16, 0, 0.21);
-        ball(load, teal, 0, 0, 0.19, 0.086);
-        for (const s of signs) {
-          drum(p, teal, -0.265 + s * 0.105, 0.29, 0.16, 0.094, 0.46);
-          ball(p, mint, -0.265 + s * 0.105, 0.52, 0.16, 0.093);
-        }
+    case 'diver': {
+      // The mine shares the piled deck with the yard. A rotating auger
+      // and a crane lifting raw ore distinguish extraction from cable work.
+      const copper = 0xe36c34;
+      const rig = group(p, 'derrick', -0.18, 0, 0.015);
+      for (const side of signs) {
+        box(rig, brass, side * 0.205, 0.49, 0, 0.084, 1.01, 0.112).rotation.z = side * 0.195;
+        box(rig, ink, side * 0.29, 0.064, 0, 0.148, 0.128, 0.2);
       }
+      box(rig, ink, 0, 0.95, 0, 0.38, 0.09, 0.18);
+      drum(rig, teal, 0, 1.045, 0, 0.13, 0.14);
+      lamp(ball(rig, brass, 0, 1.14, 0, 0.052));
+      ring(rig, ink, 0, 0.034, 0, 0.19);
+      const auger = group(rig, 'spin');
+      drum(auger, ink, 0, 0.47, 0, 0.064, 0.91);
+      for (let i = 0; i < 5; i++) {
+        const flight = group(auger, 'flight', 0, 0.13 + i * 0.14, 0);
+        flight.rotation.z = 0.32;
+        drum(flight, milk, 0, 0, 0, 0.125, 0.056);
+      }
+      box(p, teal, 0.23, 0.29, -0.29, 0.115, 0.58, 0.13);
+      box(p, brass, 0.365, 0.58, -0.29, 0.49, 0.086, 0.12);
+      const load = group(p, 'hoist', 0.51, 0.48, -0.29);
+      const line = group(p, 'winch', 0.51, 0.58, -0.29);
+      drum(line, ink, 0, -0.5, 0, 0.014, 1);
+      line.scale.y = 0.295;
+      box(load, ink, 0, -0.195, 0, 0.245, 0.074, 0.23);
+      piece(load, 'hex', copper, 0, -0.113, 0, 0.098, 0.13, 0.103, 0, 0.4, 0.25);
+      box(p, ink, 0.265, 0.072, 0.209, 0.48, 0.134, 0.347);
+      for (const [x, z, h] of [
+        [0.14, 0.23, 0.19],
+        [0.28, 0.13, 0.32],
+        [0.39, 0.27, 0.22],
+      ]) {
+        piece(p, 'hex', copper, x, 0.12 + h / 2, z, 0.105, h, 0.103, 0, x * 5, 0.14);
+        piece(p, 'hex', 0xffaf67, x - 0.014, 0.12 + h, z, 0.104, 0.028, 0.102, 0, x * 5, 0.14);
+      }
+      break;
+    }
+    case 'cableYard': {
+      reel(p, -0.235, 0.36, 0.075, 0.333, teal);
+      reel(p, -0.25, 0.235, -0.245, 0.223, coral);
+      // A launch on the slipway, with a payout reel on its stern.
+      const boat = group(p, 'slipway', 0.338, 0.384, 0.02);
+      piece(boat, 'funnel', teal, 0, -0.21, 0, 0.215, 0.18, 0.482);
+      piece(boat, 'cyl', ink, 0, -0.116, 0, 0.222, 0.048, 0.49);
+      piece(boat, 'cyl', brass, 0, -0.09, 0, 0.19, 0.022, 0.45);
+      box(boat, milk, 0, 0.005, 0.119, 0.284, 0.199, 0.23);
+      box(boat, ink, 0, 0.051, 0.128, 0.297, 0.078, 0.236);
+      box(boat, coral, 0, 0.128, 0.116, 0.342, 0.054, 0.294);
+      pole(-0.49, 0.798, -0.31);
+      reel(boat, 0, 0.04, -0.188, 0.128, brass, 'top');
+      for (const z of [-0.17, 0.24]) box(p, ink, 0.338, 0.042, z, 0.434, 0.084, 0.08);
       break;
     }
     case 'datacenter':

@@ -23,7 +23,7 @@ export function animate(g: Glyph) {
       if (o.userData.drawer != null) drawers.push(o);
       if (o.userData.steam != null) vapor.push(o);
     }
-    if (/^(spin|press|sway|shake|track|cut|roller|orbit|scan|gauge|hoist)/.test(o.name)) rotors.push(o);
+    if (/^(spin|press|sway|shake|track|cut|roller|orbit|scan|gauge|winch|slipway|hoist)/.test(o.name)) rotors.push(o);
   });
   const lettering = g.body.getObjectByName('lettering');
   const marquee = g.body.getObjectByName('onAir') as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial> | undefined;
@@ -164,6 +164,12 @@ export function animate(g: Glyph) {
           break;
         case 'gauge':
           o.rotation.z = on ? -0.69 + wave * 0.14 : 1.12;
+          break;
+        case 'slipway':
+          o.position.z = 0.02 + 0.086 * wave;
+          break;
+        case 'winch':
+          o.scale.y = 0.58 - (0.456 + 0.108 * wave) + 0.195;
           break;
         case 'hoist':
           o.position.y = 0.456 + 0.108 * wave;

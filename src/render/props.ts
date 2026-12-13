@@ -110,6 +110,7 @@ export type Role = (typeof roles)[number];
 export function occupation(kind?: BuildingKind): Role {
   switch (kind) {
     case 'diver':
+      return 'engineer';
     case 'cableYard':
       return 'diver';
     case 'recorder':
