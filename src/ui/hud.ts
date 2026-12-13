@@ -147,7 +147,12 @@ export class Hud {
     this.goal.append(icon('flag'), detail, this.goalAction);
     this.goal.addEventListener('click', () => {
       if (this.hint.classList.contains('urgent') && !this.delivery.disabled) this.cb.action('recover');
-      else if (!this.world?.project && this.current?.tool && this.current.tool !== this.tool)
+      else if (
+        !this.world?.project &&
+        this.current?.tool &&
+        this.current.tool !== this.tool &&
+        !this.journeyHeadline(this.current)
+      )
         this.chooseGoal(this.current);
       else this.expandGoals(!this.expanded);
     });
@@ -345,6 +350,16 @@ export class Hud {
     if (goal.tool) this.cb.selectTool(goal.tool);
   }
 
+  /** Once the home chain is running, the card headlines the place — not the next checklist item. */
+  private journeyHeadline(goal: Objective | undefined): boolean {
+    if (!goal) return false;
+    return (
+      goal.label.startsWith('Connect a second') ||
+      goal.label.startsWith('Connect every') ||
+      goal.label.startsWith('Reach 90%')
+    );
+  }
+
   setHint(text: string) {
     const w = this.world;
     if (!w) return;
@@ -392,10 +407,23 @@ export class Hud {
     if (this.tool === 'look' && next && w.stats.jobs > w.stats.neighbors && !progress) {
       tip = text === copy.hint.emptyJobs ? text : 'Need more crew? Link another Hotspot.';
     }
+    // Quiet the checklist once home is humming — the journey is the point.
+    if (this.tool === 'look' && !progress && !urgent && this.journeyHeadline(next)) {
+      if (reached >= w.lands.length) {
+        label = '★ Archipelago complete';
+        tip = `All ${reached} islands online · ${w.meters.uptime}% Uptime`;
+      } else if (reached > 1) {
+        label = 'The wider network is stable';
+        tip = copy.hint.stable;
+      } else {
+        label = 'Home is humming';
+        tip = copy.hint.humming;
+      }
+    }
     if (progress) {
       const landing = w.tile(progress.to)?.land;
       label = `Sea Cable to ${w.lands[landing ?? -1]?.name ?? 'new island'}`;
-      tip = `Copper ${progress.copper}/${TUNING.spanCopper} · Hardware ${progress.hardware}/${TUNING.spanHardware} · ${Math.round(progress.progress * 100)}%`;
+      tip = `Copper ${progress.copper}/${progress.copperNeed ?? TUNING.spanCopper} · Hardware ${progress.hardware}/${progress.hardwareNeed ?? TUNING.spanHardware} · ${Math.round(progress.progress * 100)}%`;
     } else if (this.tool !== 'look') {
       label = toolInfo(this.tool).label;
       if (this.tool in BUILDINGS) tip = BUILDINGS[this.tool as BuildingKind].blurb + ' Tap a highlighted hex.';
@@ -412,7 +440,7 @@ export class Hud {
     const action =
       urgent && !this.delivery.disabled
         ? 'Relief'
-        : !progress && next?.tool && next.tool !== this.tool
+        : !progress && next?.tool && next.tool !== this.tool && !this.journeyHeadline(next)
           ? toolInfo(next.tool).label
           : '';
     if (this.goalAction.textContent !== action) this.goalAction.textContent = action;
