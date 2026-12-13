@@ -53,7 +53,7 @@ export function objectives(w: World): Objective[] {
     });
   }
   const reached = w.lands.filter((l) => l.reached).length;
-  const satellite = buildings.some((b) => b.kind === 'satellite');
+  const satellite = buildings.some((b) => b.kind === 'satellite' && b.state === 'active');
   result.push(
     {
       label: 'Connect a second island',
@@ -64,8 +64,8 @@ export function objectives(w: World): Objective[] {
     {
       label: `Connect every island · ${reached}/${w.lands.length}`,
       tip: satellite
-        ? 'A powered station doubles your Sea Cable reach.'
-        : 'Long crossing? A Satellite Station doubles cable reach.',
+        ? 'A powered Satellite steadies long Sea Cables against fouls.'
+        : 'Long crossings foul more. A Satellite Station steadies them.',
       tool: 'span',
       done: reached === w.lands.length,
     },

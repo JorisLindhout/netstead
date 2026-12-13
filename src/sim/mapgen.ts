@@ -62,21 +62,23 @@ function makeShape(rng: Rng, center: Hex, radiusHexes: number): LandShape {
 export function generateMap(seed: number): GeneratedMap {
   const rng = mulberry32(seed);
   const homeCenter: Hex = { q: 0, r: 0 };
+  // Harbor stays the short first crossing.
   const farCenter: Hex = { q: 19, r: -3 - Math.floor(rng() * 2) };
   const shapes = [makeShape(rng, homeCenter, 6.0), makeShape(rng, farCenter, 6.6)];
 
+  // Medium gaps for Sunreach / Mosaic; Cinder is the long, foul-prone crossing.
   const outposts = [
-    { center: { q: 13, r: -15 }, name: 'Sunreach', specialty: 'Solar' },
-    { center: { q: 6, r: 11 }, name: 'Mosaic', specialty: 'Content' },
-    { center: { q: 24, r: 8 }, name: 'Cinder', specialty: 'Geothermal' },
+    { center: { q: 10, r: -26 }, name: 'Sunreach', specialty: 'Solar' },
+    { center: { q: 4, r: 22 }, name: 'Mosaic', specialty: 'Content' },
+    { center: { q: 42, r: 10 }, name: 'Cinder', specialty: 'Geothermal' },
   ];
   // Keep the original two islands stable for bookmarked seeds.
   const outerRng = mulberry32(seed ^ 0x64726565);
   for (const { center } of outposts) shapes.push(makeShape(outerRng, center, 4.4));
 
   const tiles = new Map<number, Tile>();
-  for (let r = -22; r <= 18; r++) {
-    for (let q = -16 - Math.ceil(r / 2); q <= 36 - Math.floor(r / 2); q++) {
+  for (let r = -36; r <= 30; r++) {
+    for (let q = -22 - Math.ceil(r / 2); q <= 56 - Math.floor(r / 2); q++) {
       const w = toWorld({ q, r });
       let land = -1;
       shapes.forEach((s, i) => {
@@ -89,11 +91,17 @@ export function generateMap(seed: number): GeneratedMap {
     }
   }
 
-  // Guarantee a Deep gap of at least 3 hexes between the two lands.
-  const home = [...tiles.values()].filter((t) => t.land === 0);
-  for (const t of tiles.values()) {
-    if (t.land !== 1) continue;
-    if (home.some((h) => distance(h, t) < 4)) t.land = -1;
+  // Guarantee open water between every pair of islands.
+  const byLand: Tile[][] = [[], [], [], [], []];
+  for (const t of tiles.values()) if (t.land >= 0) byLand[t.land]?.push(t);
+  const minGap = 5;
+  for (let a = 0; a < byLand.length; a++) {
+    for (let b = a + 1; b < byLand.length; b++) {
+      for (const t of byLand[b]) {
+        if (t.land !== b) continue;
+        if (byLand[a].some((h) => h.land === a && distance(h, t) < minGap)) t.land = -1;
+      }
+    }
   }
 
   const lands: Land[] = [

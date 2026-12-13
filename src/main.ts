@@ -210,7 +210,8 @@ new Input(canvas, renderer, {
       return true;
     }
     if (tool === 'span') {
-      const start = snapOrigin(x, y, snap, spanOrigin);
+      // Always snap — a miss on the shore Node used to pan the camera instead.
+      const start = snapOrigin(x, y, true, spanOrigin);
       if (!start) return false;
       spanFrom = start;
       return true;
@@ -226,7 +227,9 @@ new Input(canvas, renderer, {
       renderer.setPreview(drawPath, world.checkPath(drawPath) === null);
     } else if (spanFrom) {
       const { err, path } = world.checkSpan(spanFrom, h);
-      renderer.setPreview(path, err === null, true);
+      // Keep the accent preview while the pointer is still over water.
+      const ok = err === null || err === copy.place.landOnIsland;
+      renderer.setPreview(path, ok, true);
     }
   },
 
@@ -258,6 +261,11 @@ function pathOrigin(h: Hex): Hex | null {
 }
 
 function spanOrigin(h: Hex): Hex | null {
+  const b = world.buildingAt(h);
+  if (b) {
+    const door = world.junctions.get(b.door);
+    if (door && world.isShore(door)) return door;
+  }
   return world.junctionAt(h) && world.isShore(h) ? h : null;
 }
 
@@ -360,7 +368,7 @@ function buildingStatus(b: Building): string {
   const crew = world.crewAt(b);
   const slack = crew && crew.sat < 0.55 ? t.crewWantsStreams : '';
   if (b.kind === 'powerStation') {
-    const out = b.tier === 2 ? TUNING.stationPowerT2 : TUNING.stationPower;
+    const out = TUNING.tiers[b.tier].stationPower;
     return b.working ? t.heartOnline(out, b.inv.battery, slack) : t.heartOffline;
   }
   if (def.storeCap) {
@@ -381,9 +389,9 @@ function buildingStatus(b: Building): string {
     return t.spanworksLaying(
       pct(p.progress),
       p.copper,
-      TUNING.spanCopper,
+      p.copperNeed ?? TUNING.spanCopper,
       p.hardware,
-      TUNING.spanHardware,
+      p.hardwareNeed ?? TUNING.spanHardware,
       b.working && b.warm < 1 ? t.slowedPower : '',
     );
   }
@@ -408,7 +416,7 @@ function inspectHtml(): string | null {
     const b = world.buildings.get(selection.id);
     if (!b) return null;
     const def = BUILDINGS[b.kind];
-    title = def.name + (b.tier === 2 ? copy.inspect.tier2 : '');
+    title = def.name + (b.tier > 1 ? ' · Tier ' + b.tier : '');
     status = buildingStatus(b);
     blurb = def.blurb;
     if (b.state === 'site' || b.state === 'upgrading')
@@ -416,7 +424,7 @@ function inspectHtml(): string | null {
     if (b.kind === 'cache')
       actions.push(`<button data-action="cache">Reserve · ${b.cached ? GOOD_NAMES[b.cached] : 'Auto'} ↻</button>`);
     if (world.canUpgrade(b))
-      actions.push(`<button data-action="upgrade">${copy.hud.upgrade(TUNING.upgradeCost)}</button>`);
+      actions.push(`<button data-action="upgrade">${copy.hud.upgrade(TUNING.tiers[b.tier].upgradeCost)}</button>`);
     if (b.kind !== 'hub') actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
   } else if (selection.kind === 'junction') {
     const j = world.junctions.get(selection.id);
@@ -440,19 +448,21 @@ function inspectHtml(): string | null {
     if (!s.express) actions.push('<button data-action="express">Express · 2 Hardware</button>');
     actions.push(`<button data-action="cargo">First · ${s.priority ? GOOD_NAMES[s.priority] : 'Auto'} ↻</button>`);
     status =
-      c.blocked > 0
-        ? t.carrierWaiting
-        : c.phone && !c.moving
-          ? t.carrierPhone
-          : c.sat < 0.55
-            ? c.state === 'fetch'
-              ? t.carrierFetchSlow
-              : t.carryingSlow(load)
-            : c.state === 'idle'
-              ? t.carrierResting
-              : c.state === 'fetch'
-                ? t.carrierFetching
-                : t.carrying(load);
+      (s.foul ?? 0) > 0
+        ? t.cableFouled
+        : c.blocked > 0
+          ? t.carrierWaiting
+          : c.phone && !c.moving
+            ? t.carrierPhone
+            : c.sat < 0.55
+              ? c.state === 'fetch'
+                ? t.carrierFetchSlow
+                : t.carryingSlow(load)
+              : c.state === 'idle'
+                ? t.carrierResting
+                : c.state === 'fetch'
+                  ? t.carrierFetching
+                  : t.carrying(load);
     blurb = (s.span ? t.spanBlurb : t.linkBlurb(s.len)) + ' Express doubles speed and adds one cargo slot.';
     if (!s.span) actions.push(`<button data-action="clear" class="soft">${t.clear}</button>`);
   } else {
@@ -504,7 +514,14 @@ function currentHint(): string {
   if (m.flow < 0.4) return h.congestion;
   if (!far.reached) {
     const p = world.project;
-    if (p) return h.layingSpan(p.copper, TUNING.spanCopper, p.hardware, TUNING.spanHardware, pct(p.progress));
+    if (p)
+      return h.layingSpan(
+        p.copper,
+        p.copperNeed ?? TUNING.spanCopper,
+        p.hardware,
+        p.hardwareNeed ?? TUNING.spanHardware,
+        pct(p.progress),
+      );
     if (has('cableYard', true)) return h.dragSpan;
     if (m.uptime >= 80) return h.humming;
     return h.readySpan;

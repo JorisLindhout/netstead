@@ -42,9 +42,9 @@ const a = new World(7);
 const b = new World(7);
 assert.deepEqual(a.patchTiles, b.patchTiles);
 const history = new History(a);
-const site = { q: 1, r: 0 };
-const door = { q: 1, r: 1 };
-const middle = { q: 0, r: 2 };
+const site = { q: 2, r: 0 };
+const door = { q: 2, r: 1 };
+const middle = { q: 1, r: 1 };
 const path = [{ q: 0, r: 1 }, middle, door];
 assert.equal(history.execute({ type: 'place', kind: 'hotspot', at: site }), null);
 advance(a, 25);
@@ -53,7 +53,7 @@ assert.equal(history.execute({ type: 'link', path }), null);
 assert(history.rewind());
 assert.equal(a.segments.size, 0);
 assert(history.rewind(true));
-advance(a, 30);
+advance(a, 50);
 assert.equal(a.buildingAt(site)?.state, 'active');
 assert.equal(a.workers.size, 7);
 assert.equal(a.demolishAt(middle), null);
@@ -74,7 +74,7 @@ a.cycleCargo(link);
 assert.equal(a.placeJunction(middle), null);
 assert([...a.segments.values()].every((s) => s.express && s.priority === 'streams'));
 assert.equal(a.placeBuilding('cache', site), null);
-advance(a, 30);
+advance(a, 50);
 const cache = a.buildingAt(site)!;
 assert.equal(cache.state, 'active');
 a.cycleCache(cache);
@@ -155,6 +155,7 @@ for (const seed of seeds.length ? seeds : [7, 42, 1234, 99]) {
   });
 }
 console.table(summary);
+
 const full = new World(7);
 autobuild(full, 'archipelago', (msg) => assert.fail(msg));
 assert(!full.lost && full.lands.every((l) => l.reached) && full.meters.uptime >= 90);

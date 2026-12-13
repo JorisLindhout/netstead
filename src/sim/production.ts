@@ -15,7 +15,7 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
       b.buildProgress += dt / time;
       if (b.buildProgress >= 1) {
         if (b.state === 'upgrading') {
-          b.tier = 2;
+          b.tier = b.tier === 1 ? 2 : 3;
           b.state = world.crewAt(b) ? 'active' : 'empty';
         } else if (needsCrew(b.kind)) b.state = 'empty';
         else {
@@ -41,7 +41,7 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
   }
 
   const w = workPace(world, b);
-  const speed = b.tier === 2 ? TUNING.tier2Speed : 1;
+  const speed = TUNING.tiers[b.tier].speed;
 
   switch (b.kind) {
     case 'hub':
@@ -71,10 +71,13 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
     case 'cableYard': {
       const p = world.project;
       const mine = p && world.cableYardFor(p.from)?.id === b.id;
-      const mat = p ? Math.min(p.copper / TUNING.spanCopper, p.hardware / TUNING.spanHardware) : 0;
+      const copperNeed = p?.copperNeed ?? TUNING.spanCopper;
+      const hardwareNeed = p?.hardwareNeed ?? TUNING.spanHardware;
+      const workNeed = p?.workNeed ?? TUNING.spanWork;
+      const mat = p ? Math.min(p.copper / copperNeed, p.hardware / hardwareNeed) : 0;
       b.wantWork = !!mine && p!.progress < mat;
       b.working = b.wantWork && w > 0;
-      if (b.working) p!.progress = Math.min(mat, p!.progress + (dt * w) / TUNING.spanWork);
+      if (b.working) p!.progress = Math.min(mat, p!.progress + (dt * w) / workNeed);
       return;
     }
   }
@@ -148,5 +151,6 @@ function workPace(world: World, b: Building): number {
   const w = b.warm < 0.12 ? 0 : b.warm;
   const sat = world.crewAt(b)?.sat ?? 0;
   const striking = world.riotAge >= world.riotGrace / 2 && BUILDINGS[b.kind].output !== 'streams';
-  return w * moodPace(sat) * (striking ? 0.7 : 1);
+  // Two-thirds pace so watching a recipe finish feels like the journey.
+  return w * moodPace(sat) * (striking ? 0.7 : 1) * (2 / 3);
 }

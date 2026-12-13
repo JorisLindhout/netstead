@@ -58,6 +58,8 @@ export interface Segment {
   path: Hex[];
   len: number;
   span: boolean;
+  /** Seconds remaining while a span is fouled and the carrier waits. */
+  foul: number;
   carrier: Carrier;
 }
 
@@ -70,7 +72,7 @@ export interface Building {
   r: number;
   land: number;
   door: number;
-  tier: 1 | 2;
+  tier: 1 | 2 | 3;
   state: 'site' | 'empty' | 'active' | 'upgrading';
   need: number;
   got: number;
@@ -110,6 +112,19 @@ export interface SpanProject {
   copper: number;
   hardware: number;
   progress: number;
+  copperNeed: number;
+  hardwareNeed: number;
+  workNeed: number;
+}
+
+/** Materials and lay time for a Sea Cable of the given length. */
+export function spanNeeds(len: number): { copperNeed: number; hardwareNeed: number; workNeed: number } {
+  const extra = Math.max(0, len - TUNING.spanBaseLen);
+  return {
+    copperNeed: Math.max(4, Math.round(TUNING.spanCopper + extra * TUNING.spanCopperPerHex)),
+    hardwareNeed: Math.max(6, Math.round(TUNING.spanHardware + extra * TUNING.spanHardwarePerHex)),
+    workNeed: Math.max(28, Math.round(TUNING.spanWork + extra * TUNING.spanWorkPerHex)),
+  };
 }
 
 export interface Meters {
@@ -324,6 +339,9 @@ export class World {
     if (!this.lands[t.land].reached) return copy.place.islandOffline;
     if (t.patch) return copy.place.patchHex(PATCH_NAMES[t.patch]);
     if (t.occ) return copy.place.hexTaken;
+    for (const b of this.buildings.values()) {
+      if (distance(b, h) < TUNING.buildingClearance) return copy.place.tooClose;
+    }
     const doorHex = add(h, DOOR_DIR);
     const door = this.tile(doorHex);
     if (!door || door.land !== t.land || door.patch) return copy.place.needDoorLand;
@@ -397,28 +415,134 @@ export class World {
   }
 
   checkSpan(from: Hex, to: Hex): { err: string | null; path: Hex[] } {
-    const path = line(from, to);
     const sj = this.junctionAt(from);
-    if (!sj) return { err: NEED_SHORE_NODE, path };
-    if (!this.isShore(from)) return { err: copy.place.notShore, path };
+    if (!sj) return { err: NEED_SHORE_NODE, path: [from] };
+    if (!this.isShore(from)) return { err: copy.place.notShore, path: [from] };
+    if (this.project) return { err: copy.place.spanBusy, path: [from] };
+    if (!this.cableYardFor(sj.id)) return { err: copy.place.needSpanworks, path: [from] };
+
     const st = this.tile(from)!;
     const et = this.tile(to);
-    if (!et || et.land < 0) return { err: copy.place.landOnIsland, path };
-    if (et.land === st.land) return { err: copy.place.mustCrossSea, path };
-    const reach = TUNING.cableReach * (this.support('satellite', sj.id) ? 2 : 1);
-    if (path.length - 1 > reach) return { err: 'Sea Cable limit is ' + reach + ' hexes.', path };
-    for (let i = 1; i < path.length - 1; i++)
-      if ((this.tile(path[i])?.land ?? -1) >= 0) return { err: copy.place.spanOpenSea, path };
-    if (et.patch || (et.occ && et.occ.kind !== 'junction')) return { err: copy.place.farEndOpen, path };
-    if (this.project) return { err: copy.place.spanBusy, path };
-    if (!this.cableYardFor(sj.id)) return { err: copy.place.needSpanworks, path };
+    const reach = TUNING.cableReach;
+
+    // Still over water: show a sea route toward the cursor in the accent color.
+    if (!et || et.land < 0) {
+      const path = this.seaPathToward(from, to, reach);
+      return { err: copy.place.landOnIsland, path };
+    }
+    if (et.land === st.land) return { err: copy.place.mustCrossSea, path: [from] };
+
+    const landing = this.spanLanding(et.land, to);
+    if (!landing) return { err: copy.place.farEndOpen, path: [from] };
+
+    const path = this.seaRoute(from, landing, reach);
+    if (!path) {
+      const stretch = line(from, landing);
+      if (stretch.length - 1 > reach) return { err: copy.place.spanTooFar, path: stretch };
+      return { err: copy.place.spanOpenSea, path: stretch };
+    }
     return { err: null, path };
+  }
+
+  /** Open shore hex on `landId`, preferring the one closest to the cursor. */
+  private spanLanding(landId: number, prefer: Hex): Hex | null {
+    let best: Hex | null = null;
+    let bestD = Infinity;
+    for (const t of this.tiles.values()) {
+      if (t.land !== landId || !this.isShore(t) || t.patch) continue;
+      if (t.occ && t.occ.kind !== 'junction') continue;
+      const d = distance(t, prefer);
+      if (d < bestD) {
+        bestD = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  /** Shortest path of open sea from a shore Node to a landing hex. */
+  private seaRoute(from: Hex, landing: Hex, reach: number): Hex[] | null {
+    if (eq(from, landing)) return null;
+    const goal = hkey(landing.q, landing.r);
+    const prev = new Map<number, number | null>([[hkey(from.q, from.r), null]]);
+    const dist = new Map<number, number>([[hkey(from.q, from.r), 0]]);
+    const queue: Hex[] = [from];
+    for (let qi = 0; qi < queue.length; qi++) {
+      const cur = queue[qi];
+      const cd = dist.get(hkey(cur.q, cur.r))!;
+      if (cd >= reach) continue;
+      for (const n of neighbors(cur)) {
+        const k = hkey(n.q, n.r);
+        if (prev.has(k)) continue;
+        const t = this.tile(n);
+        const sea = !t || t.land < 0;
+        if (k === goal) {
+          prev.set(k, hkey(cur.q, cur.r));
+          return this.reconstructPath(prev, from, landing);
+        }
+        if (!sea) continue;
+        prev.set(k, hkey(cur.q, cur.r));
+        dist.set(k, cd + 1);
+        queue.push(n);
+      }
+    }
+    return null;
+  }
+
+  /** Sea path from a shore Node toward a water hex under the cursor. */
+  private seaPathToward(from: Hex, toward: Hex, reach: number): Hex[] {
+    const prev = new Map<number, number | null>([[hkey(from.q, from.r), null]]);
+    const dist = new Map<number, number>([[hkey(from.q, from.r), 0]]);
+    const queue: Hex[] = [from];
+    let best = from;
+    let bestD = distance(from, toward);
+    for (let qi = 0; qi < queue.length; qi++) {
+      const cur = queue[qi];
+      const cd = dist.get(hkey(cur.q, cur.r))!;
+      const d = distance(cur, toward);
+      if (d < bestD) {
+        bestD = d;
+        best = cur;
+      }
+      if (eq(cur, toward) || cd >= reach) continue;
+      for (const n of neighbors(cur)) {
+        const k = hkey(n.q, n.r);
+        if (prev.has(k)) continue;
+        const t = this.tile(n);
+        if (t && t.land >= 0) continue;
+        prev.set(k, hkey(cur.q, cur.r));
+        dist.set(k, cd + 1);
+        queue.push(n);
+      }
+    }
+    return this.reconstructPath(prev, from, best);
+  }
+
+  private reconstructPath(prev: Map<number, number | null>, from: Hex, to: Hex): Hex[] {
+    const path: Hex[] = [];
+    let k: number | null = hkey(to.q, to.r);
+    while (k != null) {
+      path.push({ q: Math.floor(k / 1024) - 512, r: (k % 1024) - 512 });
+      k = prev.get(k) ?? null;
+    }
+    path.reverse();
+    if (!path.length || !eq(path[0], from)) return [from];
+    return path;
   }
 
   commissionSpan(from: Hex, to: Hex): string | null {
     const { err, path } = this.checkSpan(from, to);
     if (err) return err;
-    this.project = { from: this.junctionAt(from)!.id, to, path, copper: 0, hardware: 0, progress: 0 };
+    const needs = spanNeeds(path.length - 1);
+    this.project = {
+      from: this.junctionAt(from)!.id,
+      to: path[path.length - 1],
+      path,
+      copper: 0,
+      hardware: 0,
+      progress: 0,
+      ...needs,
+    };
     this.version++;
     return null;
   }
@@ -432,14 +556,44 @@ export class World {
   }
 
   canUpgrade(b: Building): boolean {
-    return BUILDINGS[b.kind].upgradable === true && b.tier === 1 && b.state === 'active';
+    return BUILDINGS[b.kind].upgradable === true && b.tier < 3 && b.state === 'active';
   }
 
   upgrade(b: Building): string | null {
     if (!this.canUpgrade(b)) return copy.place.cantUpgrade;
+    const cost = TUNING.tiers[b.tier].upgradeCost;
+    // A Workshop cannot produce its own missing materials while shut down.
+    // Reserve them now, dispatching real cargo from connected stores.
+    const local = b.kind === 'workshop' ? Math.min(cost, b.out) : 0;
+    const stores: Building[] = [];
+    const available = (s: Building) =>
+      Math.min(s.inv.hardware, TUNING.junctionCap - this.junctions.get(s.door)!.items.length);
+    if (b.kind === 'workshop') {
+      const dist = this.distTo(b.door);
+      for (const s of this.buildings.values()) {
+        if (
+          s.state === 'active' &&
+          BUILDINGS[s.kind].storeCap &&
+          s.inv.hardware > 0 &&
+          dist.has(s.door) &&
+          this.doorHasRoom(s)
+        )
+          stores.push(s);
+      }
+      stores.sort((a, b) => dist.get(a.door)! - dist.get(b.door)!);
+      if (local + stores.reduce((n, s) => n + available(s), 0) < cost)
+        return 'Keep the Workshop running until it and connected stores have ' + cost + ' Hardware available.';
+    }
     b.state = 'upgrading';
-    b.need = TUNING.upgradeCost;
-    b.got = 0;
+    b.need = cost;
+    b.out -= local;
+    b.got = local;
+    for (const s of stores) {
+      while (available(s) > 0 && b.got + b.incoming.hardware < cost) {
+        s.inv.hardware--;
+        this.spawnItem(s, 'hardware', b);
+      }
+    }
     b.buildProgress = 0;
     b.working = false;
     this.version++;
@@ -573,6 +727,7 @@ export class World {
       path: path.map((p) => ({ q: p.q, r: p.r })),
       len: path.length - 1,
       span,
+      foul: 0,
       carrier: { pos: 0.5, state: 'idle', end: 0, load: [], blocked: 0, moving: false, sat: 1, phone: true },
     };
     if (!span) for (let i = 1; i < path.length - 1; i++) this.tile(path[i])!.occ = { kind: 'road', id: s.id };
@@ -801,8 +956,10 @@ export class World {
     if (b.kind === 'cableYard') {
       const p = this.project;
       if (p && this.cableYardFor(p.from)?.id === b.id) {
-        if (good === 'copper') return TUNING.spanCopper - p.copper - b.incoming.copper;
-        if (good === 'hardware') return TUNING.spanHardware - p.hardware - b.incoming.hardware;
+        const copperNeed = p.copperNeed ?? TUNING.spanCopper;
+        const hardwareNeed = p.hardwareNeed ?? TUNING.spanHardware;
+        if (good === 'copper') return copperNeed - p.copper - b.incoming.copper;
+        if (good === 'hardware') return hardwareNeed - p.hardware - b.incoming.hardware;
       }
     }
     if (b.kind === 'cache' && b.cached === good) {
@@ -994,12 +1151,28 @@ export class World {
     const c = s.carrier;
     c.sat += (mood - c.sat) * Math.min(1, dt * 1.2);
     if (c.load.some((i) => i.good === 'streams')) c.sat = Math.min(1, c.sat + dt * 0.12);
+    c.moving = false;
+    if (s.span) {
+      s.foul = Math.max(0, (s.foul ?? 0) - dt);
+      if (s.foul > 0) {
+        c.phone = true;
+        return;
+      }
+      const extra = Math.max(0, s.len - TUNING.spanBaseLen);
+      if (extra > 0 && (c.state === 'fetch' || c.state === 'carry')) {
+        const steady = this.support('satellite', s.a) ? 0.5 : 1;
+        if (Math.random() < TUNING.spanFoulRate * extra * steady * dt) {
+          s.foul = TUNING.spanFoulTime;
+          c.phone = true;
+          return;
+        }
+      }
+    }
     const speed =
       (TUNING.carrierSpeed * (s.express ? 2 : 1) * moodPace(c.sat) * (s.span ? TUNING.spanSpeedMult : 1)) /
       Math.max(1, s.len);
     const cap = (s.span ? TUNING.spanLoad : boosted ? 2 : 1) + (s.express ? 1 : 0);
     const ends = [this.junctions.get(s.a)!, this.junctions.get(s.b)!];
-    c.moving = false;
 
     const moveTo = (target: number): boolean => {
       const d = target - c.pos;
@@ -1129,6 +1302,11 @@ export class World {
   }
 
   private tickCrew(dt: number): void {
+    if (this.riotAge > 0) {
+      this.tickRiotCrew(dt);
+      return;
+    }
+
     const empty = [...this.buildings.values()].filter((b) => b.state === 'empty' && needsCrew(b.kind));
     empty.sort((a, b) => Number(b.priority) - Number(a.priority) || hireScore(a.kind) - hireScore(b.kind));
     for (const b of empty) {
@@ -1164,6 +1342,53 @@ export class World {
       } else if (w.state === 'job') this.tickCrewJob(w, dt);
       else this.tickCrewHome(w, dt);
     }
+  }
+
+  /** Walk crew off the job toward a shore Node while Joy is collapsing. */
+  private tickRiotCrew(dt: number): void {
+    for (const w of this.workers.values()) {
+      if (w.job != null && (w.state === 'job' || w.state === 'walk')) {
+        const job = this.buildings.get(w.job);
+        if (job && needsCrew(job.kind) && job.state === 'active') {
+          job.state = 'empty';
+          this.version++;
+        }
+        const from =
+          w.state === 'walk' && w.path[w.pathI]
+            ? w.path[w.pathI]
+            : (job?.door ?? this.buildings.get(w.home)?.door);
+        w.job = null;
+        w.phone = true;
+        if (from != null) {
+          const shore = this.nearestShoreJunction(from);
+          if (shore != null) this.startWalk(w, shore);
+          else this.sendHome(w);
+        }
+      } else if (w.state === 'walk') {
+        this.stepWalk(w, dt);
+        w.phone = true;
+      } else {
+        w.sat = Math.max(0, w.sat - dt * this.crewDecay * 0.45);
+        w.phone = true;
+      }
+    }
+  }
+
+  private nearestShoreJunction(fromId: number): number | null {
+    const root = this.compOf(fromId);
+    let best: number | null = null;
+    let bestD = Infinity;
+    const from = this.junctions.get(fromId);
+    if (!from) return null;
+    for (const j of this.junctions.values()) {
+      if (this.compOf(j.id) !== root || !this.isShore(j)) continue;
+      const d = distance(from, j);
+      if (d < bestD) {
+        bestD = d;
+        best = j.id;
+      }
+    }
+    return best;
   }
 
   /** Idle at a piled-up lower-priority job? Pull them to something more important. */

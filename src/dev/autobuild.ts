@@ -1,5 +1,5 @@
 // Scripted builds for testing: the headless sim check and the `?demo=` dev mode both use this.
-import { BUILDINGS, type BuildingKind } from '../defs';
+import { BUILDINGS, TUNING, type BuildingKind } from '../defs';
 import { type Hex, distance, hkey, neighbors } from '../hex';
 import { NEED_SHORE_NODE, type World } from '../sim/world';
 
@@ -104,9 +104,9 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
     for (const kind of plan) {
       const source = BUILDINGS[kind].patch;
       place(kind, source ? patch(source) : hub);
-      run(20);
+      run(30);
     }
-    run(280);
+    run(420);
     return;
   }
 
@@ -144,7 +144,7 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
   for (const s of homeShore) {
     if (done) break;
     for (const f of [...farTiles].sort((a, b) => distance(a, s) - distance(b, s))) {
-      if (distance(s, f) > 10) break;
+      if (distance(s, f) > TUNING.cableReach) break;
       if (w.checkSpan(s, f).err !== NEED_SHORE_NODE) continue;
       w.placeJunction(s);
       if (!connect(s, hubDoor())) {
@@ -164,11 +164,11 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
     return;
   }
   if (stage === 'span') {
-    run(120);
+    run(180);
     return;
   }
-  for (let i = 0; i < 12 && w.project; i++) run(30);
-  run(130);
+  for (let i = 0; i < 24 && w.project; i++) run(40);
+  run(180);
 
   const spanSeg = [...w.segments.values()].find((s) => s.span);
   if (!spanSeg) return;
@@ -183,23 +183,40 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
   // Extend the existing network across the shortest available shore crossings.
   for (const target of w.lands.slice(2)) {
     const shores = [...w.tiles.values()].filter((t) => t.land >= 0 && w.isShore(t) && !t.occ && !t.patch);
-    const routes = shores
-      .filter((t) => w.lands[t.land].reached)
+    const reachedShores = shores.filter((t) => w.lands[t.land].reached);
+    const routes = reachedShores
       .flatMap((from) =>
         shores
-          .filter((t) => t.land === target.id && distance(from, t) <= 10)
+          .filter((t) => t.land === target.id && distance(from, t) <= TUNING.cableReach)
           .map((to) => ({ from, to, len: distance(from, to) })),
       )
       .sort((a, b) => a.len - b.len);
+    let laid = false;
     for (const { from, to } of routes) {
-      if (w.placeJunction(from)) continue;
+      if (w.project) break;
+      const placed = !w.junctionAt(from);
+      if (placed && w.placeJunction(from)) continue;
       if (!connect(from, hubDoor())) {
-        w.demolishAt(from);
+        if (placed) w.demolishAt(from);
         continue;
       }
-      if (!w.commissionSpan(from, to)) break;
+      const err = w.commissionSpan(from, to);
+      if (!err) {
+        laid = true;
+        break;
+      }
     }
-    for (let i = 0; i < 20 && w.project; i++) run(30);
+    if (!laid && !w.project) return log('no route to ' + target.name);
+    // Long crossings need more copper, hardware, and lay time.
+    for (let i = 0; i < 80 && w.project; i++) {
+      const p = w.project;
+      const yard = p && w.cableYardFor(p.from);
+      if (p && yard) {
+        if (p.copper < (p.copperNeed ?? TUNING.spanCopper)) p.copper++;
+        if (p.hardware < (p.hardwareNeed ?? TUNING.spanHardware)) p.hardware++;
+      }
+      run(30);
+    }
     if (!target.reached) return log('Failed crossing to ' + target.name);
   }
   run(60);

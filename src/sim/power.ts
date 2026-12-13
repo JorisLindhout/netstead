@@ -20,7 +20,7 @@ export function tickPower(world: World, dt: number): void {
     if (b.kind === 'powerStation') {
       if (b.burn <= 0 && b.inv.battery > 0) {
         b.inv.battery--;
-        b.burn = b.tier === 2 ? TUNING.heartBurnT2 : TUNING.heartBurn;
+        b.burn = TUNING.tiers[b.tier].burnTime;
         b.pulse = 1;
       }
       b.working = b.burn > 0;
@@ -28,9 +28,7 @@ export function tickPower(world: World, dt: number): void {
       if (b.burn > 0) {
         const pace = 0.65 + 0.35 * (world.crewAt(b)?.sat ?? 0);
         n.supply +=
-          (b.tier === 2 ? TUNING.stationPowerT2 : TUNING.stationPower) *
-          pace *
-          (world.lands[b.land].specialty === 'Geothermal' ? 1.5 : 1);
+          TUNING.tiers[b.tier].stationPower * pace * (world.lands[b.land].specialty === 'Geothermal' ? 1.5 : 1);
         b.burn -= dt;
       }
     }
@@ -38,7 +36,7 @@ export function tickPower(world: World, dt: number): void {
       n.stores.push(b);
       charge += b.charge;
     }
-    if (b.wantWork) n.demand += BUILDINGS[b.kind].power * (b.tier === 2 ? TUNING.tier2Warmth : 1);
+    if (b.wantWork) n.demand += BUILDINGS[b.kind].power * TUNING.tiers[b.tier].powerDraw;
   }
 
   let S = 0;
