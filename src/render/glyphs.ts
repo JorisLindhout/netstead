@@ -2,7 +2,14 @@ import { group, piece, ball, milk, mint } from './kit';
 import { build } from './architecture';
 export { cargo as makeGood, character as makeCrew, node as makeJunction } from './props';
 import * as THREE from 'three';
-import { BUILDING_FAMILY, type BuildingKind, type Family, type PatchKind } from '../defs';
+import {
+  patchGrade,
+  PATCH_WEALTH_FLOOR,
+  BUILDING_FAMILY,
+  type BuildingKind,
+  type Family,
+  type PatchKind,
+} from '../defs';
 import { FAMILY_COLORS } from '../palette';
 
 const G = {
@@ -94,8 +101,8 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2 | 3): Glyph {
 export function makePatchGlyph(kind: PatchKind, seed: number) {
   const g = new THREE.Group(),
     body = group(g, 'body'),
-    extra = group(body, 'abundant');
-  extra.userData.minWealth = 0.52;
+    extra = group(body, 'medium'),
+    rich = group(body, 'rich');
   body.rotation.y = (seed - 3) * 0.04;
   const quartz = kind === 'grove';
   function vein(parent: THREE.Group, x: number, z: number, h: number, lean: number) {
@@ -107,24 +114,31 @@ export function makePatchGlyph(kind: PatchKind, seed: number) {
     piece(v, 'funnel', quartz ? 0xd9ffff : 0xff8338, 0, h + 0.09, 0, r, 0.17, r, Math.PI);
   }
   if (quartz) {
-    for (const [x, y, z, w, h, c] of [
+    for (const [i, [x, y, z, w, h, c]] of [
       [0, 0, 0, 0.72, 0.22, 0xdb903a],
       [-0.14, 0.09, -0.11, 0.54, 0.41, 0xffcc67],
       [0.2, 0.09, 0.17, 0.47, 0.24, 0xffe59d],
       [-0.29, 0.09, 0.33, 0.32, 0.14, 0xffbd55],
-    ]) {
-      piece(body, 'dome', c, x, y, z, w, h, w * 0.73, 0, 0.35, -0.08);
+    ].entries()) {
+      piece([body, rich, extra, body][i], 'dome', c, x, y, z, w, h, w * 0.73, 0, 0.35, -0.08);
     }
-    vein(body, 0.28, -0.11, 0.57, -0.31);
-    vein(extra, 0.46, 0.08, 0.32, -0.59);
-    vein(body, 0.1, 0.02, 0.39, 0.23);
+    vein(extra, 0.28, -0.11, 0.57, -0.31);
+    vein(rich, 0.46, 0.08, 0.32, -0.59);
+    vein(body, 0.1, 0.02, 0.32, 0.23);
   } else if (kind === 'spring') {
     const sun = group(body, 'float', 0, 0.69);
     sun.rotation.x = -0.81;
     ball(sun, 0xffce32, 0, 0, 0, 0.29).material.emissive.setHex(0x814100);
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      piece(sun, 'box', 0xffad15, 0.455 * Math.sin(a), 0.455 * Math.cos(a), 0, 0.093, 0.18, 0.09, 0, 0, -a);
+    for (const [grade, count] of [
+      ['thin', 4],
+      ['okay', 6],
+      ['rich', 8],
+    ] as const) {
+      const rays = group(sun, 'rays_' + grade);
+      for (let i = 0; i < count; i++) {
+        const a = (i * 2 * Math.PI) / count;
+        piece(rays, 'box', 0xffad15, 0.455 * Math.sin(a), 0.455 * Math.cos(a), 0, 0.093, 0.18, 0.09, 0, 0, -a);
+      }
     }
   } else {
     const pool = kind === 'wellspring';
@@ -148,21 +162,26 @@ export function makePatchGlyph(kind: PatchKind, seed: number) {
     }
     if (pool) {
       const bulb = group(body, 'float', 0, 0.71);
+      const sparks = group(bulb, 'mediumSparks');
+      const glow = group(bulb, 'richGlow');
       bulb.rotation.x = -0.72;
       piece(bulb, 'cyl', 0x23284f, 0, -0.29, 0, 0.135, 0.23, 0.135);
       for (const y of [-0.24, -0.32]) piece(bulb, 'cyl', 0xa1b6ef, 0, y, 0, 0.146, 0.037, 0.146);
       piece(bulb, 'funnel', 0xffedab, 0, -0.075, 0, 0.26, 0.25, 0.26);
       ball(bulb, 0xffefae, 0, 0.125, 0, 0.292).material.emissive.setHex(0x504020);
       for (const sign of [-1, 1]) {
+        piece(glow, 'box', 0xffdd66, sign * 0.23, 0.495, 0, 0.064, 0.16, 0.065, 0, 0, -sign * 0.55);
+        piece(glow, 'box', 0xffdd66, sign * 0.43, 0.08, 0, 0.061, 0.125, 0.06, 0, 0, sign * 1.48);
         piece(bulb, 'box', 0xd48128, sign * 0.056, 0.059, 0.283, 0.035, 0.18, 0.032, 0, 0, -sign * 0.46);
-        piece(bulb, 'box', 0xffdd66, sign * 0.38, 0.31, 0, 0.057, 0.136, 0.062, 0, 0, -sign * 1.12);
+        piece(sparks, 'box', 0xffdd66, sign * 0.38, 0.31, 0, 0.057, 0.136, 0.062, 0, 0, -sign * 1.12);
       }
       piece(bulb, 'box', 0xd48128, 0, -0.037, 0.246, 0.043, 0.138, 0.043, 0.54);
-      piece(bulb, 'box', 0xffdd66, 0, 0.535, 0, 0.059, 0.132, 0.062);
+      piece(sparks, 'box', 0xffdd66, 0, 0.535, 0, 0.059, 0.132, 0.062);
     } else {
-      vein(body, -0.1, -0.12, 0.83, 0.14);
-      vein(body, 0.16, 0.03, 0.56, -0.47);
-      vein(extra, -0.31, 0.12, 0.43, 0.55);
+      vein(rich, -0.1, -0.15, 0.83, 0.14);
+      vein(rich, 0.09, 0.27, 0.37, -0.15);
+      vein(extra, 0.16, 0.03, 0.56, -0.47);
+      vein(body, -0.16, 0.07, 0.44, 0.45);
       for (const s of [-1, 1]) piece(body, 'ball', mint, s * 0.21, 0.24, 0.34, 0.06, 0.23, 0.06, 0, 0, -s * 0.49);
     }
   }
@@ -170,17 +189,27 @@ export function makePatchGlyph(kind: PatchKind, seed: number) {
   return g;
 }
 
-// Keep the core silhouette legible even at the regeneration floor.
+// The inspector and visible layers share the same thresholds. A depleted
+// patch still yields a trickle, so its identifying feature always remains.
 export function updatePatchGlyph(g: THREE.Group, wealth: number, t = 0) {
   const body = (g.userData.body ??= g.getObjectByName('body'));
   if (!body) return;
+  const pivot = (g.userData.float ??= body.getObjectByName('float') ?? false);
   if (g.userData.wealth !== wealth) {
     g.userData.wealth = wealth;
-    body.scale.setScalar(0.79 + 0.21 * wealth);
-    for (const child of body.children)
-      if (child.userData.minWealth != null) child.visible = wealth >= child.userData.minWealth;
+    const grade = patchGrade(wealth);
+    const amount = THREE.MathUtils.clamp((wealth - PATCH_WEALTH_FLOOR) / (1 - PATCH_WEALTH_FLOOR), 0, 1);
+    body.scale.setScalar(0.68 + 0.39 * amount);
+    if (g.userData.grade !== grade) {
+      g.userData.grade = grade;
+      body.traverse((o: THREE.Object3D) => {
+        if (o.name.startsWith('rays_')) o.visible = o.name === 'rays_' + grade;
+        if (o.name.startsWith('medium')) o.visible = grade !== 'thin';
+        if (o.name.startsWith('rich')) o.visible = grade === 'rich';
+      });
+    }
+    if (pivot) pivot.scale.setScalar(grade === 'rich' ? 1.16 : grade === 'okay' ? 1 : 0.9);
   }
-  const pivot = (g.userData.float ??= body.getObjectByName('float') ?? false);
   if (pivot) pivot.position.y = 0.71 + 0.045 * Math.sin(t * 1.8 + g.position.x);
 }
 export const SHARED = G;

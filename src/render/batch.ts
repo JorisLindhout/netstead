@@ -21,7 +21,7 @@ export function batchTemplate(root: T.Object3D) {
         if (/^(display|wifi|plate|hand|boot|face|hair|curl|phone|onAir)/.test(o.name)) return;
         parts.push(o as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>);
       } else if (
-        /^(neck|phone|body|abundant|float|roof|lettering|spin|roller|orbit|press|shake|sway|track|scan|cut|gauge|hoist|eyes|arm|leftArm)/.test(
+        /^(neck|phone|body|rays_|medium|rich|float|roof|lettering|spin|roller|orbit|press|shake|sway|track|scan|cut|gauge|hoist|eyes|arm|leftArm)/.test(
           o.name,
         )
       ) {

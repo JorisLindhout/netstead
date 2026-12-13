@@ -2,7 +2,16 @@ import { signalGeometry } from './render/network';
 import { spanCurve, addSpanEnds } from './render/renderer';
 import * as T from 'three';
 import './gallery.css';
-import { BUILDINGS, GOODS, GOOD_NAMES, PATCH_NAMES, type BuildingKind, type PatchKind } from './defs';
+import {
+  PATCH_GRADE_NAMES,
+  PATCH_WEALTH_FLOOR,
+  BUILDINGS,
+  GOODS,
+  GOOD_NAMES,
+  PATCH_NAMES,
+  type BuildingKind,
+  type PatchKind,
+} from './defs';
 import {
   loadModels,
   makeBuildingGlyph,
@@ -22,6 +31,8 @@ document.body.innerHTML = `<canvas></canvas><header><div class="brand"><img src=
 <a href="/">Return to game</a></header>
 <section><nav></nav><aside>
 <select aria-label="Building activity">${['Working', 'Idle', 'Pit', 'Frame', 'Upgrade', 'Offline', 'Starved', 'Full', 'Congested'].map((s) => '<option>' + s + '</option>').join('')}</select>
+<select id="supply" aria-label="Resource abundance" hidden>
+<option value="1">${PATCH_GRADE_NAMES.rich}</option><option value="0.55">${PATCH_GRADE_NAMES.okay}</option><option value="${PATCH_WEALTH_FLOOR}">${PATCH_GRADE_NAMES.thin}</option></select>
 <button id="play">Pause</button><button id="spin">Rotate</button><button id="actual">Game size</button>
 <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="reset">Reset</button>
 </aside></section><p>Drag to turn and tilt · Ctrl + scroll to zoom · Select up to three to compare</p><main>Loading models…</main>`;
@@ -133,7 +144,19 @@ for (const k of GOODS) add('Goods', GOOD_NAMES[k], makeGood(k), undefined, 0.53,
 for (const k of Object.keys(PATCH_NAMES) as PatchKind[]) {
   const g = makePatchGlyph(k, 3);
   updatePatchGlyph(g, 1);
-  add('Resources', PATCH_NAMES[k], g, (t, state) => updatePatchGlyph(g, state === 'Starved' ? 0.22 : 1, t), 2.1, 0.45);
+  add(
+    'Resources',
+    PATCH_NAMES[k],
+    g,
+    (t, state) =>
+      updatePatchGlyph(
+        g,
+        filter === 'Resources' ? Number(supply.value) : state === 'Starved' ? PATCH_WEALTH_FLOOR : 1,
+        t,
+      ),
+    2.22,
+    0.56,
+  );
 }
 const selected = new Set<Sample>();
 let filter = 'All',
@@ -144,10 +167,13 @@ let filter = 'All',
   tilt = 0.6,
   zoom = 1;
 const nav = document.querySelector('nav')!,
+  supply = document.querySelector<HTMLSelectElement>('#supply')!,
   status = document.querySelector('select')!;
 const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!;
 let cards: { model: Sample; view: HTMLElement }[] = [];
 function renderGrid() {
+  status.hidden = filter === 'Resources';
+  supply.hidden = !status.hidden;
   nav.replaceChildren();
   grid.replaceChildren();
   cards = [];

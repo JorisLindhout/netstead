@@ -15,7 +15,7 @@ These development scenarios accelerate construction and never autosave. Normal s
 
 ## Model gallery
 
-Open [the gallery](http://localhost:5287/?gallery) to see the 49 previews without starting a settlement. Pick up to three model names and choose Compare. Drag to rotate, use the zoom buttons or Ctrl + scroll, and toggle Game size for the default camera scale. The activity selector previews construction, power shortages, empty inputs, full output and congestion on buildings. Idle shows crew checking their tablets. Choose Pit or Frame to inspect construction and Starved to preview depleted resources. Sites show a pit until 40% of the build time has elapsed, then a timber frame until completion. Upgrades add scaffolding to the current building.
+Open [the gallery](http://localhost:5287/?gallery) to see the 49 previews without starting a settlement. Pick up to three model names and choose Compare. Drag to rotate, use the zoom buttons or Ctrl + scroll, and toggle Game size for the default camera scale. The activity selector previews construction, power shortages, empty inputs, full output and congestion on buildings. Idle shows crew checking their tablets. Choose Pit or Frame to inspect construction and use the Resources tab to switch between Rich, Okay and Thin deposits. Sites show a pit until 40% of the build time has elapsed, then a timber frame until completion. Upgrades add scaffolding to the current building.
 
 The Workshop and Power Station have three silhouettes each. Tier 2 costs four Hardware and tier 3 costs six. The Workshop reserves available Hardware before shutting down. Tier 3 runs at 2.6× speed with 3× power draw for the Workshop, or 20 base Power per station with a 14-second battery cycle.
 
