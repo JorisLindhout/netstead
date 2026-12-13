@@ -1,6 +1,6 @@
 # Netstead — Design Bible
 
-**Working title: Netstead** (network + homestead). This document is the build plan for a later implementation agent. **No game code yet.**
+**Working title: Netstead** (network + homestead). This is the original design archive. See [the current game guide](README.md) for shipped mechanics, names, tuning and controls.
 
 ## Vision
 

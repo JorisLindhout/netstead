@@ -1,17 +1,18 @@
+import { components, distances, route, junctionPath } from './routing';
+import { tickBuilding } from './production';
+import { tickPower } from './power';
+import { tickMeters } from './metrics';
 import { copy } from '../copy';
 import {
   BUILDINGS,
   type BuildingKind,
   type Good,
   GOODS,
-  type PatchKind,
   PATCH_NAMES,
-  PATCH_WEALTH_FLOOR,
   START_STOCK,
   TUNING,
   moodPace,
   needsCrew,
-  patchYield,
 } from '../defs';
 import { type Hex, DOOR_DIR, add, adjacent, distance, eq, hkey, line, neighbors } from '../hex';
 import { generateMap, type Land, type Tile } from './mapgen';
@@ -49,6 +50,8 @@ export interface Carrier {
 }
 
 export interface Segment {
+  express: boolean;
+  priority: Good | null;
   id: number;
   a: number;
   b: number;
@@ -59,6 +62,8 @@ export interface Segment {
 }
 
 export interface Building {
+  cached: Good | null;
+  priority: boolean;
   id: number;
   kind: BuildingKind;
   q: number;
@@ -102,17 +107,17 @@ export interface SpanProject {
   from: number;
   to: Hex;
   path: Hex[];
-  pearl: number;
-  fittings: number;
+  copper: number;
+  hardware: number;
   progress: number;
 }
 
 export interface Meters {
-  comfort: number;
-  warmth: number;
+  joy: number;
+  power: number;
   flow: number;
-  room: number;
-  balance: number;
+  capacity: number;
+  uptime: number;
 }
 
 export type WorldEvent = { type: 'toast'; text: string } | { type: 'landReached'; land: number } | { type: 'riot' };
@@ -121,24 +126,27 @@ function emptyGoods(): Record<Good, number> {
   return Object.fromEntries(GOODS.map((g) => [g, 0])) as Record<Good, number>;
 }
 
-const HARVESTERS = new Set<BuildingKind>(['gatherer', 'picker', 'listener', 'diver']);
+function nextCargo(current: Good | null): Good | null {
+  const goods: Good[] = ['streams', 'battery', 'hardware', 'copper', 'charge', 'silica', 'fiber', 'bits', 'content'];
+  return goods[current ? goods.indexOf(current) + 1 : 0] ?? null;
+}
 
 function hireScore(kind: BuildingKind): number {
   switch (kind) {
-    case 'heart':
+    case 'powerStation':
       return 0;
-    case 'gatherer':
-    case 'kiln':
-    case 'picker':
-    case 'loom':
-    case 'bench':
+    case 'solarPanel':
+    case 'batteryWorks':
+    case 'sifter':
+    case 'glassworks':
+    case 'workshop':
     case 'diver':
       return 1;
-    case 'hearth':
-    case 'weaver':
-    case 'listener':
+    case 'streamer':
+    case 'editor':
+    case 'recorder':
       return 2;
-    case 'spanworks':
+    case 'cableYard':
       return 3;
     default:
       return 4;
@@ -156,16 +164,70 @@ export class World {
   segments = new Map<number, Segment>();
   buildings = new Map<number, Building>();
   project: SpanProject | null = null;
+  produced = emptyGoods();
   time = 0;
   /** Bumped on every structural change so views can resync static meshes. */
   version = 0;
-  meters: Meters = { comfort: 1, warmth: 1, flow: 1, room: 1, balance: 100 };
+  meters: Meters = { joy: 1, power: 1, flow: 1, capacity: 1, uptime: 100 };
   workers = new Map<number, Worker>();
-  stats = { supply: 0, demand: 0, room: 0, neighbors: 0, jobs: 0, staffed: 0, charge: 0 };
+  stats = { supply: 0, demand: 0, capacity: 0, neighbors: 0, jobs: 0, staffed: 0, charge: 0 };
   events: WorldEvent[] = [];
   /** Seconds Joy has been under the riot line. */
   riotAge = 0;
   lost = false;
+  mode: 'standard' | 'cozy' | 'challenge' = 'standard';
+  recoveryCooldown = 0;
+
+  get riotGrace(): number {
+    return this.mode === 'cozy' ? Infinity : this.mode === 'challenge' ? TUNING.riotGrace : 90;
+  }
+
+  /** Upgrades consume Hardware already banked on this connected network. */
+  upgradeLink(s: Segment): string | null {
+    if (!this.segments.has(s.id) || s.express) return 'Select a regular Link.';
+    const dist = this.distTo(s.a);
+    const stores = [...this.buildings.values()]
+      .filter((b) => b.state === 'active' && BUILDINGS[b.kind].storeCap && dist.has(b.door))
+      .sort((a, b) => dist.get(a.door)! - dist.get(b.door)!);
+    if (stores.reduce((total, b) => total + b.inv.hardware, 0) < 2)
+      return 'Bank 2 Hardware in a connected Hub or Cache.';
+    let cost = 2;
+    for (const b of stores) {
+      const take = Math.min(cost, b.inv.hardware);
+      b.inv.hardware -= take;
+      cost -= take;
+      if (!cost) break;
+    }
+    s.express = true;
+    this.markDirty();
+    return null;
+  }
+
+  cycleCargo(s: Segment): void {
+    s.priority = nextCargo(s.priority);
+  }
+
+  cycleCache(b: Building): void {
+    if (b.kind === 'cache') b.cached = nextCargo(b.cached);
+  }
+
+  prioritize(b: Building): void {
+    b.priority = !b.priority;
+  }
+
+  recover(): boolean {
+    if (this.lost || this.recoveryCooldown > 0) return false;
+    const hub = [...this.buildings.values()].find((b) => b.kind === 'hub')!;
+    hub.charge = TUNING.chargeCap;
+    for (const good of ['hardware', 'battery', 'streams'] as const) {
+      hub.inv[good] += Math.min(4, Math.max(0, this.storeSpace(hub)));
+    }
+    for (const worker of this.workers.values()) worker.sat = Math.max(0.85, worker.sat);
+    this.riotAge = 0;
+    this.recoveryCooldown = this.mode === 'challenge' ? 600 : this.mode === 'standard' ? 300 : 60;
+    this.events.push({ type: 'toast', text: 'Relief arrived. The crew rested and the Hub recharged.' });
+    return true;
+  }
 
   private nextId = 1;
   private comp = new Map<number, number>();
@@ -183,12 +245,12 @@ export class World {
     this.lands = map.lands;
     this.patchTiles = [...this.tiles.values()].filter((t) => t.patch);
 
-    const nest = this.makeBuilding('nest', map.nest);
-    nest.state = 'active';
-    nest.charge = TUNING.chargeCap;
-    for (const [g, n] of Object.entries(START_STOCK)) nest.inv[g as Good] = n;
+    const hub = this.makeBuilding('hub', map.hub);
+    hub.state = 'active';
+    hub.charge = TUNING.chargeCap;
+    for (const [g, n] of Object.entries(START_STOCK)) hub.inv[g as Good] = n;
 
-    this.fillBeds(nest);
+    this.fillBeds(hub);
   }
 
   // ---------------------------------------------------------------- queries
@@ -255,6 +317,9 @@ export class World {
     const def = BUILDINGS[kind];
     const t = this.tile(h);
     if (!def.placeable) return copy.place.cantPlace;
+    if (def.advanced && !this.lands.some((l) => l.id !== 0 && l.reached)) {
+      return 'Connect another island to unlock advanced buildings.';
+    }
     if (!t || t.land < 0) return copy.place.needLand;
     if (!this.lands[t.land].reached) return copy.place.islandOffline;
     if (t.patch) return copy.place.patchHex(PATCH_NAMES[t.patch]);
@@ -263,8 +328,7 @@ export class World {
     const door = this.tile(doorHex);
     if (!door || door.land !== t.land || door.patch) return copy.place.needDoorLand;
     if (door.occ?.kind === 'building') return copy.place.needDoorLand;
-    if (door.occ?.kind === 'junction' && this.junctions.get(door.occ.id)?.door != null)
-      return copy.place.doorTaken;
+    if (door.occ?.kind === 'junction' && this.junctions.get(door.occ.id)?.door != null) return copy.place.doorTaken;
     if (door.occ?.kind === 'road' && this.segments.get(door.occ.id)?.span) return copy.place.doorOnSpan;
     if (def.patch) {
       const near = this.patchTiles.some((p) => p.patch === def.patch && distance(p, h) <= TUNING.harvestReach);
@@ -341,27 +405,29 @@ export class World {
     const et = this.tile(to);
     if (!et || et.land < 0) return { err: copy.place.landOnIsland, path };
     if (et.land === st.land) return { err: copy.place.mustCrossSea, path };
-    if (path.length - 1 > TUNING.spanworksMaxReach) return { err: copy.place.spanTooFar, path };
+    const reach = TUNING.cableReach * (this.support('satellite', sj.id) ? 2 : 1);
+    if (path.length - 1 > reach) return { err: 'Sea Cable limit is ' + reach + ' hexes.', path };
     for (let i = 1; i < path.length - 1; i++)
       if ((this.tile(path[i])?.land ?? -1) >= 0) return { err: copy.place.spanOpenSea, path };
     if (et.patch || (et.occ && et.occ.kind !== 'junction')) return { err: copy.place.farEndOpen, path };
     if (this.project) return { err: copy.place.spanBusy, path };
-    if (!this.spanworksFor(sj.id)) return { err: copy.place.needSpanworks, path };
+    if (!this.cableYardFor(sj.id)) return { err: copy.place.needSpanworks, path };
     return { err: null, path };
   }
 
   commissionSpan(from: Hex, to: Hex): string | null {
     const { err, path } = this.checkSpan(from, to);
     if (err) return err;
-    this.project = { from: this.junctionAt(from)!.id, to, path, pearl: 0, fittings: 0, progress: 0 };
+    this.project = { from: this.junctionAt(from)!.id, to, path, copper: 0, hardware: 0, progress: 0 };
     this.version++;
     return null;
   }
 
-  spanworksFor(junctionId: number): Building | undefined {
+  cableYardFor(junctionId: number): Building | undefined {
     const root = this.compOf(junctionId);
     for (const b of this.buildings.values())
-      if (b.kind === 'spanworks' && (b.state === 'active' || b.state === 'empty') && this.compOf(b.door) === root) return b;
+      if (b.kind === 'cableYard' && (b.state === 'active' || b.state === 'empty') && this.compOf(b.door) === root)
+        return b;
     return undefined;
   }
 
@@ -380,12 +446,19 @@ export class World {
     return null;
   }
 
+  clearLink(id: number): string | null {
+    const link = this.segments.get(id);
+    if (!link || link.span) return copy.place.nothingToClear;
+    this.removeSegment(link);
+    return null;
+  }
+
   demolishAt(h: Hex): string | null {
     const t = this.tile(h);
     if (!t?.occ) return copy.place.nothingToClear;
     if (t.occ.kind === 'building') {
       const b = this.buildings.get(t.occ.id)!;
-      if (b.kind === 'nest') return copy.place.hubStays(BUILDINGS[b.kind].name);
+      if (b.kind === 'hub') return copy.place.hubStays(BUILDINGS[b.kind].name);
       this.removeBuilding(b);
       return null;
     }
@@ -396,7 +469,7 @@ export class World {
     const j = this.junctions.get(t.occ.id)!;
     if (j.door != null) {
       const b = this.buildings.get(j.door);
-      if (b && b.kind === 'nest') return copy.place.hubDoor(BUILDINGS[b.kind].name);
+      if (b && b.kind === 'hub') return copy.place.hubDoor(BUILDINGS[b.kind].name);
     }
     if (this.project?.from === j.id) this.project = null;
     this.removeJunction(j);
@@ -423,6 +496,8 @@ export class World {
     const t = this.tile(h)!;
     const door = this.ensureJunction(add(h, DOOR_DIR));
     const b: Building = {
+      cached: null,
+      priority: false,
       id: this.id(),
       kind,
       q: h.q,
@@ -476,8 +551,11 @@ export class World {
     const j: Junction = { id: this.id(), q: h.q, r: h.r, segs: [], items: [], door: null };
     this.junctions.set(j.id, j);
     this.tile(h)!.occ = { kind: 'junction', id: j.id };
-    this.addSegment(first, false);
-    this.addSegment(second, false);
+    for (const path of [first, second]) {
+      const child = this.addSegment(path, false);
+      child.express = seg.express;
+      child.priority = seg.priority;
+    }
     for (const item of load) this.arrive(item, j);
     this.markDirty();
     return j;
@@ -487,6 +565,8 @@ export class World {
     const a = this.junctionAt(path[0])!;
     const b = this.junctionAt(path[path.length - 1])!;
     const s: Segment = {
+      express: false,
+      priority: null,
       id: this.id(),
       a: a.id,
       b: b.id,
@@ -548,16 +628,36 @@ export class World {
     this.markDirty();
   }
 
+  private support(kind: BuildingKind, door: number): Building | undefined {
+    for (const b of this.buildings.values()) {
+      if (b.kind === kind && b.state === 'active' && b.working && this.compOf(b.door) === this.compOf(door)) return b;
+    }
+  }
+
   private removeBuilding(b: Building): void {
+    const recycler = this.support('recycler', b.door);
+    if (recycler && recycler !== b) {
+      const cache = this.nearestStore(b.door);
+      const refund = Math.floor((b.state === 'site' ? b.got : BUILDINGS[b.kind].cost) / 2);
+      if (cache && refund) {
+        const n = Math.min(refund, this.storeSpace(cache));
+        for (let i = 0; i < n; ++i) this.spawnItem(recycler, 'hardware', cache);
+        this.events.push({ type: 'toast', text: 'Recycled ' + n + ' Hardware.' });
+      }
+    }
+    this.buildings.delete(b.id);
     for (const w of this.workers.values()) {
       if (w.job === b.id) this.sendHome(w);
-      if (w.home === b.id) this.rehome(w);
+      if (w.home === b.id) {
+        const job = w.job && this.buildings.get(w.job);
+        if (job && job.state === 'active') job.state = 'empty';
+        this.rehome(w);
+      }
     }
     const t = this.tile(b);
     if (t?.occ?.kind === 'building' && t.occ.id === b.id) t.occ = null;
     const door = this.junctions.get(b.door);
     if (door && door.door === b.id) door.door = null;
-    this.buildings.delete(b.id);
     this.markDirty();
   }
 
@@ -578,16 +678,16 @@ export class World {
   }
 
   private bedsOf(b: Building): number {
-    return b.state === 'active' ? (BUILDINGS[b.kind].room ?? 0) : 0;
+    return b.state === 'active' ? (BUILDINGS[b.kind].capacity ?? 0) : 0;
   }
 
-  private occupantsOf(homeId: number): number {
+  occupantsOf(homeId: number): number {
     let n = 0;
     for (const w of this.workers.values()) if (w.home === homeId) n++;
     return n;
   }
 
-  private fillBeds(home: Building): void {
+  fillBeds(home: Building): void {
     const cap = this.bedsOf(home);
     while (this.occupantsOf(home.id) < cap) this.spawnWorker(home);
   }
@@ -640,79 +740,15 @@ export class World {
   private ensureComp(): void {
     if (!this.compDirty) return;
     this.compDirty = false;
-    const parent = new Map<number, number>();
-    const find = (x: number): number => {
-      let p = parent.get(x) ?? x;
-      while (p !== (parent.get(p) ?? p)) p = parent.get(p) ?? p;
-      parent.set(x, p);
-      return p;
-    };
-    for (const j of this.junctions.values()) parent.set(j.id, j.id);
-    for (const s of this.segments.values()) {
-      const ra = find(s.a);
-      const rb = find(s.b);
-      if (ra !== rb) parent.set(ra, rb);
-    }
-    this.comp.clear();
-    for (const j of this.junctions.values()) this.comp.set(j.id, find(j.id));
-  }
-
-  private segCost(s: Segment, toward: Junction | undefined): number {
-    const base = s.span ? s.len * 0.3 : s.len;
-    return base + (toward ? toward.items.length * 0.35 : 0) + (s.carrier.load.length > 0 ? 0.5 : 0);
+    this.comp = components(this);
   }
 
   distTo(target: number): Map<number, number> {
     const cached = this.distCache.get(target);
     if (cached) return cached;
-    const dist = new Map<number, number>([[target, 0]]);
-    const done = new Set<number>();
-    const open = [target];
-    while (open.length) {
-      let bi = 0;
-      for (let i = 1; i < open.length; i++) if (dist.get(open[i])! < dist.get(open[bi])!) bi = i;
-      const cur = open.splice(bi, 1)[0];
-      if (done.has(cur)) continue;
-      done.add(cur);
-      const j = this.junctions.get(cur);
-      if (!j) continue;
-      const d = dist.get(cur)!;
-      for (const sid of j.segs) {
-        const s = this.segments.get(sid)!;
-        const other = s.a === cur ? s.b : s.a;
-        const nd = d + this.segCost(s, j);
-        if (nd < (dist.get(other) ?? Infinity)) {
-          dist.set(other, nd);
-          open.push(other);
-        }
-      }
-    }
+    const dist = distances(this, target);
     this.distCache.set(target, dist);
     return dist;
-  }
-
-  private route(item: Item, j: Junction): void {
-    const b = this.buildings.get(item.dest);
-    if (!b) {
-      item.dest = -1;
-      item.nextSeg = -1;
-      return;
-    }
-    const dist = this.distTo(b.door);
-    let best = -1;
-    let bestCost = Infinity;
-    for (const sid of j.segs) {
-      const s = this.segments.get(sid)!;
-      const other = s.a === j.id ? s.b : s.a;
-      const d = dist.get(other);
-      if (d === undefined) continue;
-      const cost = d + this.segCost(s, this.junctions.get(other));
-      if (cost < bestCost) {
-        bestCost = cost;
-        best = sid;
-      }
-    }
-    item.nextSeg = best;
   }
 
   private arrive(item: Item, j: Junction): void {
@@ -723,7 +759,7 @@ export class World {
     }
     item.waited = 0;
     j.items.push(item);
-    this.route(item, j);
+    route(this, item, j);
   }
 
   private deliver(b: Building, item: Item): void {
@@ -731,11 +767,11 @@ export class World {
     b.incoming[g] = Math.max(0, b.incoming[g] - 1);
     b.pulse = Math.max(b.pulse, 0.5);
     if (b.state !== 'active') {
-      if (g === 'fittings') b.got++;
+      if (g === 'hardware') b.got++;
       else b.inv[g]++;
       return;
     }
-    if (b.kind === 'spanworks' && this.project && (g === 'pearl' || g === 'fittings')) {
+    if (b.kind === 'cableYard' && this.project && (g === 'copper' || g === 'hardware')) {
       this.project[g]++;
       return;
     }
@@ -760,21 +796,28 @@ export class World {
   private demandOf(b: Building, good: Good): number {
     const def = BUILDINGS[b.kind];
     if (b.state !== 'active') {
-      return good === 'fittings' ? b.need - b.got - b.incoming.fittings : 0;
+      return good === 'hardware' ? b.need - b.got - b.incoming.hardware : 0;
     }
-    if (b.kind === 'spanworks') {
+    if (b.kind === 'cableYard') {
       const p = this.project;
-      if (p && this.spanworksFor(p.from)?.id === b.id) {
-        if (good === 'pearl') return TUNING.spanPearl - p.pearl - b.incoming.pearl;
-        if (good === 'fittings') return TUNING.spanFittings - p.fittings - b.incoming.fittings;
+      if (p && this.cableYardFor(p.from)?.id === b.id) {
+        if (good === 'copper') return TUNING.spanCopper - p.copper - b.incoming.copper;
+        if (good === 'hardware') return TUNING.spanHardware - p.hardware - b.incoming.hardware;
       }
     }
-    if (needsCrew(b.kind) && good === 'comfort') {
-      const queued = b.inv.comfort + b.incoming.comfort;
+    if (b.kind === 'cache' && b.cached === good) {
+      return Math.min(this.storeSpace(b), 12 - b.inv[good] - b.incoming[good]);
+    }
+    if (needsCrew(b.kind) && good === 'streams') {
+      const queued = b.inv.streams + b.incoming.streams;
       if (queued >= TUNING.crewScrollCap) return 0;
       const sat = this.crewAt(b)?.sat ?? 1;
-      if (sat > 0.75 && queued >= 1) return 0;
+      if (sat > 0.75) return 0;
       return TUNING.crewScrollCap - queued;
+    }
+    if (b.kind === 'hotspot' && good === 'streams' && this.occupantsOf(b.id)) {
+      const hungry = [...this.workers.values()].some((w) => w.home === b.id && w.state === 'home' && w.sat < 0.65);
+      return hungry ? 1 - b.inv.streams - b.incoming.streams : 0;
     }
     if (def.input === good) return TUNING.inputCap - b.inv[good] - b.incoming[good];
     return 0;
@@ -791,12 +834,16 @@ export class World {
     let bestCost = Infinity;
     for (const b of this.buildings.values()) {
       if (b === target || b.state !== 'active') continue;
+      // Refill selected Caches from producers and Hub surpluses only.
+      // Two Caches requesting the same cargo must never trade in a loop.
+      if (target.kind === 'cache' && (b.kind === 'cache' || (b.kind === 'hub' && b.inv[good] <= TUNING.storeReserve)))
+        continue;
       const def = BUILDINGS[b.kind];
       const has = def.storeCap ? b.inv[good] > 0 : def.output === good && b.out > 0;
       if (!has) continue;
       const d = dist.get(b.door);
       if (d === undefined || !this.doorHasRoom(b)) continue;
-      const cost = d + (def.storeCap ? 2 : 0);
+      const cost = d + (def.storeCap && b.cached !== good ? 2 : 0);
       if (cost < bestCost) {
         bestCost = cost;
         best = b;
@@ -831,8 +878,14 @@ export class World {
   private dispatch(): void {
     const list = [...this.buildings.values()];
     const offset = Math.floor(this.time * 7) % Math.max(1, list.length);
-    for (let i = 0; i < list.length; i++) {
-      const b = list[(i + offset) % list.length];
+    list.push(...list.splice(0, offset));
+    list.sort(
+      (a, b) =>
+        Number(b.priority) - Number(a.priority) ||
+        Number(a.kind === 'cache') - Number(b.kind === 'cache') ||
+        a.sat - b.sat,
+    );
+    for (const b of list) {
       for (const good of GOODS) {
         let want = Math.min(2, this.demandOf(b, good));
         while (want-- > 0) {
@@ -851,10 +904,10 @@ export class World {
       if (b.state !== 'active' || def.storeCap || !def.output || b.out < TUNING.outputCap) continue;
       if (!this.doorHasRoom(b)) continue;
       const good = def.output;
-      const store = this.nearestStore(b.door, (s) => s.inv[good] + s.incoming[good] < TUNING.storeReserve);
-      if (!store) continue;
+      const cache = this.nearestStore(b.door, (s) => s.inv[good] + s.incoming[good] < TUNING.storeReserve);
+      if (!cache) continue;
       b.out--;
-      this.spawnItem(b, def.output, store);
+      this.spawnItem(b, def.output, cache);
     }
 
     // Orphans look for a Store; stuck ones eventually fade.
@@ -866,10 +919,10 @@ export class World {
           this.vanish(item);
           item.dest = -1;
         }
-        const store = this.nearestStore(j.id);
-        if (store) {
-          item.dest = store.id;
-          store.incoming[item.good]++;
+        const cache = this.nearestStore(j.id);
+        if (cache) {
+          item.dest = cache.id;
+          cache.incoming[item.good]++;
           j.items.splice(j.items.indexOf(item), 1);
           this.arrive(item, j);
         } else if (item.waited > 8) {
@@ -882,7 +935,9 @@ export class World {
   // ----------------------------------------------------------------- tick
 
   tick(dt: number): void {
+    if (this.lost) return;
     this.time += dt;
+    this.recoveryCooldown = Math.max(0, this.recoveryCooldown - dt);
     this.distAge += dt;
     if (this.distAge > 2) {
       this.distAge = 0;
@@ -893,7 +948,7 @@ export class World {
     if (this.rerouteAge > 1.5 || this.routedVersion !== this.version) {
       this.rerouteAge = 0;
       this.routedVersion = this.version;
-      for (const j of this.junctions.values()) for (const item of j.items) this.route(item, j);
+      for (const j of this.junctions.values()) for (const item of j.items) route(this, item, j);
     }
 
     for (const j of this.junctions.values()) for (const item of j.items) item.waited += dt;
@@ -904,33 +959,45 @@ export class World {
       this.dispatch();
     }
 
-    for (const s of [...this.segments.values()]) this.tickCarrier(s, dt);
-    this.tickWarmth(dt);
-    for (const b of this.buildings.values()) this.tickBuilding(b, dt);
+    this.tickLogistics(dt);
+    tickPower(this, dt);
+    for (const b of this.buildings.values()) tickBuilding(this, b, dt);
     this.tickCrew(dt);
     this.tickProject(dt);
-    this.tickMeters(dt);
+    tickMeters(this, dt);
   }
 
-  private networkMood(junctionId: number): number {
-    const root = this.compOf(junctionId);
-    let sum = 0;
-    let n = 0;
+  // All carriers in a component share its crew mood and lab boost.
+  private tickLogistics(dt: number): void {
+    const moods = new Map<number, { total: number; n: number }>();
+    const boosted = new Set<number>();
+    for (const b of this.buildings.values()) {
+      if (b.kind === 'lab' && b.working) boosted.add(this.compOf(b.door));
+    }
     for (const w of this.workers.values()) {
       const home = this.buildings.get(w.home);
-      if (!home || this.compOf(home.door) !== root) continue;
-      sum += w.sat;
-      n++;
+      if (!home) continue;
+      const root = this.compOf(home.door);
+      let mood = moods.get(root);
+      if (!mood) moods.set(root, (mood = { total: 0, n: 0 }));
+      mood.total += w.sat;
+      mood.n++;
     }
-    return n ? sum / n : this.meters.comfort;
+    for (const s of this.segments.values()) {
+      const root = this.compOf(s.a);
+      const mood = moods.get(root);
+      this.tickCarrier(s, dt, mood ? mood.total / mood.n : this.meters.joy, boosted.has(root));
+    }
   }
 
-  private tickCarrier(s: Segment, dt: number): void {
+  private tickCarrier(s: Segment, dt: number, mood: number, boosted: boolean): void {
     const c = s.carrier;
-    c.sat += (this.networkMood(s.a) - c.sat) * Math.min(1, dt * 1.2);
-    if (c.load.some((i) => i.good === 'comfort')) c.sat = Math.min(1, c.sat + dt * 0.12);
-    const speed = (TUNING.carrierSpeed * moodPace(c.sat) * (s.span ? TUNING.spanSpeedMult : 1)) / Math.max(1, s.len);
-    const cap = s.span ? TUNING.spanLoad : 1;
+    c.sat += (mood - c.sat) * Math.min(1, dt * 1.2);
+    if (c.load.some((i) => i.good === 'streams')) c.sat = Math.min(1, c.sat + dt * 0.12);
+    const speed =
+      (TUNING.carrierSpeed * (s.express ? 2 : 1) * moodPace(c.sat) * (s.span ? TUNING.spanSpeedMult : 1)) /
+      Math.max(1, s.len);
+    const cap = (s.span ? TUNING.spanLoad : boosted ? 2 : 1) + (s.express ? 1 : 0);
     const ends = [this.junctions.get(s.a)!, this.junctions.get(s.b)!];
     c.moving = false;
 
@@ -947,7 +1014,9 @@ export class World {
     };
 
     const waitingAt = (j: Junction) => j.items.filter((i) => i.nextSeg === s.id);
-    const oldest = (j: Junction) => waitingAt(j).reduce((m, i) => Math.max(m, i.waited), -1);
+    // A bounded head start prevents a priority stream from starving older cargo.
+    const rank = (i: Item) => i.waited + (i.good === s.priority ? 12 : 0);
+    const oldest = (j: Junction) => waitingAt(j).reduce((m, i) => Math.max(m, rank(i)), -1);
 
     try {
       if (c.state === 'idle') {
@@ -966,7 +1035,7 @@ export class World {
         if (!moveTo(c.end)) return;
         const j = ends[c.end];
         const take = waitingAt(j)
-          .sort((x, y) => y.waited - x.waited)
+          .sort((x, y) => rank(y) - rank(x))
           .slice(0, cap);
         if (take.length === 0) {
           c.state = 'idle';
@@ -983,8 +1052,8 @@ export class World {
         if (!moveTo(c.end)) return;
         const j = ends[c.end];
         const entering = c.load.filter((i) => this.buildings.get(i.dest)?.door === j.id).length;
-        const room = TUNING.junctionCap - j.items.length;
-        if (c.load.length - entering > room && c.blocked < 3) {
+        const capacity = TUNING.junctionCap - j.items.length;
+        if (c.load.length - entering > capacity && c.blocked < 3) {
           c.blocked += dt;
           return;
         }
@@ -997,181 +1066,6 @@ export class World {
     } finally {
       c.phone = c.state === 'idle' || c.blocked > 0 || c.sat < TUNING.crewPhoneBelow;
     }
-  }
-
-  private tickWarmth(dt: number): void {
-    interface Net {
-      supply: number;
-      demand: number;
-      stores: Building[];
-      members: Building[];
-    }
-    const nets = new Map<number, Net>();
-    let charge = 0;
-    for (const b of this.buildings.values()) {
-      if (b.state !== 'active') continue;
-      const root = this.compOf(b.door);
-      let n = nets.get(root);
-      if (!n) nets.set(root, (n = { supply: 0, demand: 0, stores: [], members: [] }));
-      n.members.push(b);
-      if (b.kind === 'nest') n.supply += TUNING.nestWarmth;
-      if (b.kind === 'heart') {
-        if (b.burn <= 0 && b.inv.ember > 0) {
-          b.inv.ember--;
-          b.burn = b.tier === 2 ? TUNING.heartBurnT2 : TUNING.heartBurn;
-          b.pulse = 1;
-        }
-        b.working = b.burn > 0;
-        b.wantWork = b.working;
-        if (b.burn > 0) {
-          const pace = 0.65 + 0.35 * (this.crewAt(b)?.sat ?? 0);
-          n.supply += (b.tier === 2 ? TUNING.heartWarmthT2 : TUNING.heartWarmth) * pace;
-          b.burn -= dt;
-        }
-      }
-      if (BUILDINGS[b.kind].storeCap) {
-        n.stores.push(b);
-        charge += b.charge;
-      }
-      if (b.wantWork) n.demand += BUILDINGS[b.kind].warmth * (b.tier === 2 ? TUNING.tier2Warmth : 1);
-    }
-
-    let S = 0;
-    let D = 0;
-    for (const n of nets.values()) {
-      S += n.supply;
-      D += n.demand;
-      let ratio = 1;
-      if (n.supply >= n.demand) {
-        let surplus = (n.supply - n.demand) * dt * 0.5;
-        for (const st of n.stores) {
-          const add = Math.min(surplus, TUNING.chargeCap - st.charge);
-          st.charge += add;
-          surplus -= add;
-        }
-      } else {
-        let deficit = (n.demand - n.supply) * dt;
-        for (const st of n.stores) {
-          const take = Math.min(deficit, st.charge);
-          st.charge -= take;
-          deficit -= take;
-        }
-        if (deficit > 1e-9) ratio = Math.max(0, 1 - deficit / (n.demand * dt));
-      }
-      for (const b of n.members) b.warm = ratio;
-    }
-    this.stats.supply = S;
-    this.stats.demand = D;
-    this.stats.charge = charge;
-  }
-
-  private tickBuilding(b: Building, dt: number): void {
-    b.pulse = Math.max(0, b.pulse - dt * 2.5);
-    const def = BUILDINGS[b.kind];
-
-    if (b.state === 'site' || b.state === 'upgrading') {
-      b.wantWork = false;
-      b.working = false;
-      if (b.got >= b.need) {
-        const time = b.state === 'site' ? TUNING.buildTime : TUNING.upgradeTime;
-        b.buildProgress += dt / time;
-        if (b.buildProgress >= 1) {
-          if (b.state === 'upgrading') {
-            b.tier = 2;
-            b.state = 'active';
-          } else if (needsCrew(b.kind)) b.state = 'empty';
-          else {
-            b.state = 'active';
-            this.fillBeds(b);
-            if (b.kind === 'lodging') {
-              const n = this.occupantsOf(b.id);
-              if (n) this.events.push({ type: 'toast', text: copy.toast.crewMovedIn(n) });
-            }
-          }
-          b.buildProgress = 0;
-          b.pulse = 1;
-          this.version++;
-        }
-      }
-      return;
-    }
-
-    if (b.state === 'empty') {
-      b.wantWork = false;
-      b.working = false;
-      return;
-    }
-
-    const w = this.workPace(b);
-    const speed = b.tier === 2 ? TUNING.tier2Speed : 1;
-
-    switch (b.kind) {
-      case 'nest':
-      case 'store':
-      case 'lodging':
-      case 'heart':
-        return;
-      case 'neighbor':
-        return;
-      case 'spanworks': {
-        const p = this.project;
-        const mine = p && this.spanworksFor(p.from)?.id === b.id;
-        const mat = p ? Math.min(p.pearl / TUNING.spanPearl, p.fittings / TUNING.spanFittings) : 0;
-        b.wantWork = !!mine && p!.progress < mat;
-        b.working = b.wantWork && w > 0;
-        if (b.working) p!.progress = Math.min(mat, p!.progress + (dt * w) / TUNING.spanWork);
-        return;
-      }
-    }
-
-    if (def.input) {
-      if (!b.busy && b.inv[def.input] > 0 && b.out < TUNING.outputCap) {
-        b.inv[def.input]--;
-        b.busy = true;
-      }
-      b.wantWork = b.busy;
-      b.starved = !b.busy && b.inv[def.input] === 0 && b.out < TUNING.outputCap ? b.starved + dt : 0;
-    } else {
-      b.wantWork = b.out < TUNING.outputCap;
-    }
-    const source = def.patch ? this.nearestPatch(b, def.patch) : null;
-    if (def.patch && !source) b.wantWork = false;
-    b.working = b.wantWork && w > 0;
-    const yieldMul = source ? patchYield(source.wealth) : 1;
-    if (b.working && def.time) {
-      b.progress += (dt * w * speed * yieldMul) / def.time;
-      if (source) source.wealth = Math.max(PATCH_WEALTH_FLOOR, source.wealth - dt * TUNING.patchDrain);
-      if (b.progress >= 1) {
-        b.progress = 0;
-        b.out++;
-        b.busy = false;
-        b.pulse = 1;
-      }
-    }
-  }
-
-  /** Closest matching patch in harvest range; ties go to the fatter one. */
-  private nearestPatch(h: Hex, kind: PatchKind): Tile | null {
-    let best: Tile | null = null;
-    let bestD = Infinity;
-    let bestW = -1;
-    for (const p of this.patchTiles) {
-      if (p.patch !== kind) continue;
-      const d = distance(p, h);
-      if (d > TUNING.harvestReach) continue;
-      if (d < bestD || (d === bestD && p.wealth > bestW)) {
-        best = p;
-        bestD = d;
-        bestW = p.wealth;
-      }
-    }
-    return best;
-  }
-
-  private workPace(b: Building): number {
-    const w = b.warm < 0.12 ? 0 : b.warm;
-    const sat = this.crewAt(b)?.sat ?? 0;
-    return w * moodPace(sat);
   }
 
   private startWalk(w: Worker, destDoor: number): void {
@@ -1205,32 +1099,8 @@ export class World {
     w.state = 'walk';
   }
 
-  private junctionPath(from: number, to: number): number[] | null {
-    if (from === to) return [from];
-    const dist = this.distTo(to);
-    if (!dist.has(from)) return null;
-    const path = [from];
-    let cur = from;
-    while (cur !== to) {
-      const j = this.junctions.get(cur);
-      if (!j) return null;
-      let best: number | undefined;
-      let bestD = Infinity;
-      for (const sid of j.segs) {
-        const s = this.segments.get(sid)!;
-        const other = s.a === cur ? s.b : s.a;
-        const d = dist.get(other);
-        if (d !== undefined && d < bestD) {
-          bestD = d;
-          best = other;
-        }
-      }
-      if (best === undefined) return null;
-      path.push(best);
-      cur = best;
-      if (path.length > 80) return null;
-    }
-    return path;
+  junctionPath(from: number, to: number) {
+    return junctionPath(this, from, to);
   }
 
   private segmentBetween(a: number, b: number): Segment | undefined {
@@ -1260,7 +1130,7 @@ export class World {
 
   private tickCrew(dt: number): void {
     const empty = [...this.buildings.values()].filter((b) => b.state === 'empty' && needsCrew(b.kind));
-    empty.sort((a, b) => hireScore(a.kind) - hireScore(b.kind));
+    empty.sort((a, b) => Number(b.priority) - Number(a.priority) || hireScore(a.kind) - hireScore(b.kind));
     for (const b of empty) {
       let claimed = false;
       for (const w of this.workers.values()) if (w.job === b.id) claimed = true;
@@ -1355,33 +1225,38 @@ export class World {
     return { seg, t };
   }
 
+  private get crewDecay(): number {
+    return TUNING.crewDecay * (this.mode === 'cozy' ? 0.5 : this.mode === 'challenge' ? 1.65 : 1);
+  }
+
   private tickCrewJob(w: Worker, dt: number): void {
     const b = this.buildings.get(w.job!);
+    if (b?.state === 'upgrading') return;
     if (!b || b.state !== 'active') {
       this.sendHome(w);
       return;
     }
     const def = BUILDINGS[b.kind];
-    w.sat = Math.max(0, w.sat - dt * TUNING.crewDecay * (b.working ? 1.2 : 0.45));
+    w.sat = Math.max(0, w.sat - dt * this.crewDecay * (b.working ? 1.2 : 0.45));
     const snack = !b.working || w.sat < 0.45;
-    if (snack && w.sat < 0.7 && b.inv.comfort > 0) {
-      b.inv.comfort--;
+    if (snack && w.sat < 0.7 && b.inv.streams > 0) {
+      b.inv.streams--;
       w.sat = Math.min(1, w.sat + TUNING.crewScrollGain);
       b.pulse = Math.max(b.pulse, 0.45);
-    } else if (def.output === 'comfort' && b.working) {
+    } else if (def.output === 'streams' && b.working) {
       w.sat = Math.min(1, w.sat + dt * 0.12);
     }
     w.phone = !b.working || w.sat < TUNING.crewPhoneBelow;
     b.sat = w.sat;
   }
 
-  /** Idle crew still need Streams, but they only snack on stock above the warehouse reserve. */
+  /** Idle crew collect Streams from their nearest home. */
   private tickCrewHome(w: Worker, dt: number): void {
-    w.sat = Math.max(0, w.sat - dt * TUNING.crewDecay * 0.45);
+    w.sat = Math.max(0, w.sat - dt * this.crewDecay * 0.45);
     if (w.sat < 0.7) {
       const home = this.buildings.get(w.home);
-      if (home && home.inv.comfort > TUNING.storeReserve) {
-        home.inv.comfort--;
+      if (home && home.inv.streams > 0) {
+        home.inv.streams--;
         w.sat = Math.min(1, w.sat + TUNING.crewScrollGain);
       }
     }
@@ -1416,112 +1291,16 @@ export class World {
       land.reached = true;
       land.timer = TUNING.neighborSpawnEvery - 4;
       this.events.push({ type: 'landReached', land: land.id });
-      this.events.push({ type: 'toast', text: copy.toast.spanLive });
+      const perk =
+        land.specialty === 'Geothermal'
+          ? '50% more Power from stations'
+          : land.specialty === 'Content'
+            ? '50% faster Content chain'
+            : land.specialty === 'Solar'
+              ? '50% faster Solar Panels'
+              : land.specialty;
+      this.events.push({ type: 'toast', text: land.name + ' online · ' + perk });
     }
     this.markDirty();
-  }
-
-  private tickMeters(dt: number): void {
-    let bunks = 0;
-    let satSum = 0;
-    let processors = 0;
-    let starved = 0;
-    let jobs = 0;
-    let staffed = 0;
-    let workplaces = 0;
-    let warmSum = 0;
-    let idleHome = 0;
-    for (const b of this.buildings.values()) {
-      const def = BUILDINGS[b.kind];
-      if (def.room && (b.state === 'active' || b.kind === 'nest')) bunks += def.room;
-      if (needsCrew(b.kind) && (b.state === 'empty' || b.state === 'active')) {
-        jobs++;
-        if (b.state === 'active') staffed++;
-      }
-      if ((b.state === 'empty' || b.state === 'active') && def.warmth > 0) {
-        if (b.kind !== 'spanworks' || b.wantWork) {
-          workplaces++;
-          warmSum += b.warm;
-        }
-      }
-      if (b.state !== 'active') continue;
-      if (def.input && b.kind !== 'heart' && !HARVESTERS.has(b.kind)) {
-        processors++;
-        if (b.starved > 8) starved++;
-      }
-    }
-    for (const w of this.workers.values()) {
-      satSum += w.sat;
-      if (w.state === 'home') idleHome++;
-    }
-    const crewN = this.workers.size;
-    this.stats.room = bunks;
-    this.stats.neighbors = crewN;
-    this.stats.jobs = jobs;
-    this.stats.staffed = staffed;
-
-    let longWait = 0;
-    for (const j of this.junctions.values()) for (const i of j.items) if (i.waited > 6) longWait++;
-
-    let roadN = 0;
-    let idleRoads = 0;
-    let roadLen = 0;
-    for (const s of this.segments.values()) {
-      if (s.span) continue;
-      roadN++;
-      roadLen += s.len;
-      if (s.carrier.state === 'idle' && s.carrier.load.length === 0) idleRoads++;
-    }
-    const busyNetwork = processors > 0 || staffed > 0 || this.allItems().length > 0;
-    const unusedRoads = busyNetwork && roadN > 0 ? idleRoads / roadN : 0;
-    const meanLen = roadN ? roadLen / roadN : 0;
-    const longRoads = Math.max(0, Math.min(1, (meanLen - 4) / 8));
-
-    const { supply, demand } = this.stats;
-    const powerNeed = Math.max(demand, workplaces * 0.6);
-    const served = workplaces ? warmSum / workplaces : 1;
-    const coverage = powerNeed > 0 ? Math.min(1, supply / powerNeed) : supply > TUNING.nestWarmth + 0.5 ? 0.7 : 1;
-    let warmthRaw = Math.max(0, Math.min(1, served * coverage));
-    if (powerNeed > 0 && supply / powerNeed > 2) {
-      warmthRaw *= 1 - 0.2 * Math.min(1, (supply / powerNeed - 2) / 3);
-    }
-
-    const comfortRaw = crewN ? Math.min(1, satSum / crewN / TUNING.joySatFull) : jobs ? 0.35 : 1;
-    const emptyJobs = jobs ? 1 - staffed / jobs : 0;
-    const idleCrew = crewN ? idleHome / crewN : 0;
-    const emptyBunks = bunks > 0 ? Math.max(0, (bunks - crewN) / bunks) : 0;
-    const roomRaw = Math.max(0, 1 - 0.45 * emptyJobs - 0.35 * idleCrew - 0.2 * emptyBunks);
-
-    const congestion = Math.min(1, longWait / (3 + this.junctions.size * 0.5));
-    const starve = processors ? starved / processors : 0;
-    const flowRaw = Math.max(0, 1 - 0.35 * congestion - 0.25 * starve - 0.25 * unusedRoads - 0.15 * longRoads);
-
-    const k = Math.min(1, dt * 0.8);
-    const m = this.meters;
-    m.comfort += (comfortRaw - m.comfort) * k;
-    m.warmth += (warmthRaw - m.warmth) * k;
-    m.flow += (flowRaw - m.flow) * k;
-    m.room += (roomRaw - m.room) * k;
-    m.balance = Math.round(
-      (m.comfort * TUNING.uptimeJoy +
-        m.warmth * TUNING.uptimePower +
-        m.flow * TUNING.uptimeFlow +
-        m.room * TUNING.uptimeCapacity) *
-        100,
-    );
-
-    if (this.lost) return;
-    if (m.comfort * 100 < TUNING.riotJoy) {
-      if (this.riotAge === 0) {
-        this.events.push({ type: 'toast', text: copy.toast.riotWarning(TUNING.riotJoy) });
-      }
-      this.riotAge += dt;
-      if (this.riotAge >= TUNING.riotGrace) {
-        this.lost = true;
-        this.events.push({ type: 'riot' });
-      }
-    } else {
-      this.riotAge = Math.max(0, this.riotAge - dt * 1.5);
-    }
   }
 }

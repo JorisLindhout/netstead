@@ -5,15 +5,15 @@ export const copy = {
   title: 'Netstead',
 
   goods: {
-    glow: 'Charge',
-    ember: 'Battery',
-    fiber: 'Silica',
-    thread: 'Fiber',
-    fittings: 'Hardware',
-    whisper: 'Bits',
-    murmur: 'Content',
-    comfort: 'Streams',
-    pearl: 'Copper',
+    charge: 'Charge',
+    battery: 'Battery',
+    silica: 'Silica',
+    fiber: 'Fiber',
+    hardware: 'Hardware',
+    bits: 'Bits',
+    content: 'Content',
+    streams: 'Streams',
+    copper: 'Copper',
   } satisfies Record<Good, string>,
 
   patches: {
@@ -36,51 +36,51 @@ export const copy = {
   } satisfies Record<PatchGrade, string>,
 
   buildings: {
-    nest: {
+    hub: {
       name: 'Hub',
       blurb: 'Your home base. Caches goods, keeps a little Power, and has bunks for a few Crew.',
     },
-    store: {
+    cache: {
       name: 'Cache',
       blurb: 'Keeps spare goods close by and banks a little spare Power.',
     },
-    lodging: {
+    hotspot: {
       name: 'Hotspot',
       blurb: 'Bunks for 3 more Crew. Buildings wait empty until someone walks over.',
     },
-    gatherer: {
+    solarPanel: {
       name: 'Solar Panel',
       blurb: 'Soaks up Charge from a nearby Sunspot.',
     },
-    kiln: {
+    batteryWorks: {
       name: 'Battery Works',
       blurb: 'Packs Charge into Batteries.',
     },
-    heart: {
+    powerStation: {
       name: 'Power Station',
       blurb: 'Drains Batteries to power everything on its network.',
     },
-    picker: {
+    sifter: {
       name: 'Sifter',
       blurb: 'Sifts Silica from a nearby Sand dune.',
     },
-    loom: {
+    glassworks: {
       name: 'Glassworks',
       blurb: 'Draws Silica into glass Fiber.',
     },
-    bench: {
+    workshop: {
       name: 'Workshop',
       blurb: 'Turns Fiber into Hardware for building and upgrading.',
     },
-    listener: {
+    recorder: {
       name: 'Recorder',
       blurb: 'Captures Bits from a nearby Idea pool.',
     },
-    weaver: {
+    editor: {
       name: 'Editor',
       blurb: 'Edits Bits into Content.',
     },
-    hearth: {
+    streamer: {
       name: 'Streamer',
       blurb: 'Turns Content into Streams. Crew doomscroll these on break — no feed, they slack.',
     },
@@ -88,9 +88,33 @@ export const copy = {
       name: 'Diver',
       blurb: 'Brings up Copper from a nearby Copper reef.',
     },
-    spanworks: {
+    cableYard: {
       name: 'Cable Yard',
       blurb: 'Gathers Copper and Hardware to lay a Sea Cable. Very Power-hungry while working.',
+    },
+    datacenter: {
+      name: 'Data Center',
+      blurb: 'Turns one Content into three Streams. Uses 4 Power.',
+    },
+    cooler: {
+      name: 'Cooling Tower',
+      blurb: 'Speeds up processors within three hexes by 35%.',
+    },
+    lab: {
+      name: 'Research Lab',
+      blurb: 'Uses Content every 30 seconds to double Link capacity across this network.',
+    },
+    recycler: {
+      name: 'Recycling Center',
+      blurb: 'Recovers half the Hardware from buildings cleared on this network.',
+    },
+    satellite: {
+      name: 'Satellite Station',
+      blurb: 'Doubles Sea Cable reach while powered.',
+    },
+    fiberworks: {
+      name: 'Fiber Factory',
+      blurb: 'Turns Copper into Fiber.',
     },
     neighbor: {
       name: 'Crew',
@@ -108,24 +132,24 @@ export const copy = {
 
   groups: {
     ways: 'Network',
-    warmth: 'Power',
+    power: 'Power',
     soft: 'Hardware',
     neighbors: 'Crew',
     span: 'Sea Cable',
   },
 
   meters: {
-    comfort: 'Joy',
-    warmth: 'Power',
+    joy: 'Joy',
+    power: 'Power',
     flow: 'Flow',
-    room: 'Capacity',
+    capacity: 'Capacity',
   },
 
   hud: {
     uptime: 'Uptime',
     hardwareTitle: 'Hardware in your Hub and Caches',
-    hardwareCount: (n: number) => `Hardware ${n}`,
-    done: 'Done ✕',
+    hardwareCount: (n: number) => String(n),
+    done: 'Done',
     close: 'Close',
     upgrade: (cost: number) => `Upgrade ◆${cost}`,
   },
@@ -134,7 +158,7 @@ export const copy = {
     kicker: 'Joy collapsed',
     title: 'The crew riot',
     blurb: 'Joy stayed under 50%. They put the phones down, walked off the job, and that was the network.',
-    retry: 'Try another island',
+    retry: 'Retry this island',
   },
 
   toast: {
@@ -202,8 +226,7 @@ export const copy = {
     storeStock: (goods: string, charge: number) => `${goods} · Power banked ${charge}`,
     empty: 'Empty',
     lodgingWaiting: (bunks: number) => `${bunks} bunks · waiting for crew to move in`,
-    lodgingHome: (here: number, bunks: number, atHome: number) =>
-      `${here}/${bunks} crew bunk here · ${atHome} at home`,
+    lodgingHome: (here: number, bunks: number, atHome: number) => `${here}/${bunks} crew bunk here · ${atHome} at home`,
     lodgingAtWork: (here: number, bunks: number) => `${here}/${bunks} crew bunk here · they’re at work`,
     spanworksReady: 'Ready. Pick the Sea Cable tool and drag from a shore Node.',
     spanworksLaying: (pct: string, copper: number, copperNeed: number, hw: number, hwNeed: number, slow: string) =>
@@ -238,7 +261,7 @@ export const copy = {
     carrierFetching: 'Carrier fetching',
     carrying: (goods: string) => `Carrying ${goods}`,
     spanBlurb: 'A big cable under the sea. Carries several goods at once.',
-    linkBlurb: (len: number) => `${len} hexes, one carrier.`,
+    linkBlurb: (len: number) => `${len} ${len === 1 ? 'hex' : 'hexes'}, one carrier.`,
     patchStatus: (grade: string, flow: string, good: string) => `${grade} — a ${flow} of ${good}`,
     patchBlurb: (building: string, reach: number) => `Place a ${building} within ${reach} hexes.`,
   },

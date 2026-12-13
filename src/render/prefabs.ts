@@ -94,17 +94,17 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
   if (!scene) return procBuilding(kind, tier, input, output);
 
   const body = (scene.getObjectByName('body') as THREE.Group | undefined) ?? scene;
-  const heart = scene.getObjectByName('heart') as THREE.Mesh | undefined;
+  const powerStation = scene.getObjectByName('powerStation') as THREE.Mesh | undefined;
   const glyph: Glyph = {
     family: BUILDING_FAMILY[kind],
     root: scene,
     body,
     mats: collectMats(scene),
-    heartMat: heart?.material instanceof THREE.MeshLambertMaterial ? heart.material : undefined,
+    heartMat: powerStation?.material instanceof THREE.MeshLambertMaterial ? powerStation.material : undefined,
     inSlots: [],
     outSlots: [],
   };
-  glyph.root.add(makeShadow(kind === 'nest' ? 1.7 : 1.2, 0.075));
+  glyph.root.add(makeShadow(kind === 'hub' ? 1.7 : 1.2, 0.075));
   if (tier === 2) {
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(1, 0.22, 10, 32),
@@ -159,6 +159,7 @@ export function makeCrew(): THREE.Group {
   if (phone) phone.visible = false;
   scene.userData.body = body;
   scene.userData.phone = phone;
+  scene.userData.arm = scene.getObjectByName('arm');
   scene.add(makeShadow(0.55));
   return scene;
 }

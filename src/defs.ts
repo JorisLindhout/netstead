@@ -1,26 +1,17 @@
 import { copy } from './copy';
 
-export type Good =
-  | 'glow'
-  | 'ember'
-  | 'fiber'
-  | 'thread'
-  | 'fittings'
-  | 'whisper'
-  | 'murmur'
-  | 'comfort'
-  | 'pearl';
+export type Good = 'charge' | 'battery' | 'silica' | 'fiber' | 'hardware' | 'bits' | 'content' | 'streams' | 'copper';
 
 export const GOODS: readonly Good[] = [
-  'glow',
-  'ember',
+  'charge',
+  'battery',
+  'silica',
   'fiber',
-  'thread',
-  'fittings',
-  'whisper',
-  'murmur',
-  'comfort',
-  'pearl',
+  'hardware',
+  'bits',
+  'content',
+  'streams',
+  'copper',
 ];
 
 export const GOOD_NAMES: Record<Good, string> = copy.goods;
@@ -30,20 +21,26 @@ export type PatchKind = 'spring' | 'grove' | 'wellspring' | 'shell';
 export const PATCH_NAMES: Record<PatchKind, string> = copy.patches;
 
 export type BuildingKind =
-  | 'nest'
-  | 'store'
-  | 'lodging'
-  | 'gatherer'
-  | 'kiln'
-  | 'heart'
-  | 'picker'
-  | 'loom'
-  | 'bench'
-  | 'listener'
-  | 'weaver'
-  | 'hearth'
+  | 'hub'
+  | 'cache'
+  | 'hotspot'
+  | 'solarPanel'
+  | 'batteryWorks'
+  | 'powerStation'
+  | 'sifter'
+  | 'glassworks'
+  | 'workshop'
+  | 'recorder'
+  | 'editor'
+  | 'streamer'
   | 'diver'
-  | 'spanworks'
+  | 'cableYard'
+  | 'datacenter'
+  | 'cooler'
+  | 'recycler'
+  | 'lab'
+  | 'satellite'
+  | 'fiberworks'
   | 'neighbor';
 
 export interface BuildingDef {
@@ -56,11 +53,13 @@ export interface BuildingDef {
   time?: number;
   patch?: PatchKind;
   /** Warmth drawn while working. */
-  warmth: number;
-  room?: number;
+  power: number;
+  capacity?: number;
   storeCap?: number;
   upgradable?: boolean;
   placeable: boolean;
+  advanced?: boolean;
+  batch?: number;
 }
 
 function named(kind: BuildingKind, rest: Omit<BuildingDef, 'name' | 'blurb'>): BuildingDef {
@@ -69,41 +68,85 @@ function named(kind: BuildingKind, rest: Omit<BuildingDef, 'name' | 'blurb'>): B
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
-  nest: named('nest', { cost: 0, warmth: 0, room: 4, storeCap: 60, placeable: false }),
-  store: named('store', { cost: 3, warmth: 0, storeCap: 30, placeable: true }),
-  lodging: named('lodging', { cost: 2, warmth: 0, room: 3, placeable: true }),
-  gatherer: named('gatherer', { cost: 2, output: 'glow', time: 6, patch: 'spring', warmth: 1, placeable: true }),
-  kiln: named('kiln', { cost: 2, input: 'glow', output: 'ember', time: 6, warmth: 1, placeable: true }),
-  heart: named('heart', { cost: 3, input: 'ember', warmth: 0, upgradable: true, placeable: true }),
-  picker: named('picker', { cost: 2, output: 'fiber', time: 6, patch: 'grove', warmth: 1, placeable: true }),
-  loom: named('loom', { cost: 2, input: 'fiber', output: 'thread', time: 6, warmth: 1, placeable: true }),
-  bench: named('bench', { cost: 2, input: 'thread', output: 'fittings', time: 8, warmth: 1, upgradable: true, placeable: true }),
-  listener: named('listener', { cost: 2, output: 'whisper', time: 5, patch: 'wellspring', warmth: 1, placeable: true }),
-  weaver: named('weaver', { cost: 2, input: 'whisper', output: 'murmur', time: 6, warmth: 1, placeable: true }),
-  hearth: named('hearth', { cost: 2, input: 'murmur', output: 'comfort', time: 6, warmth: 1, placeable: true }),
-  diver: named('diver', { cost: 2, output: 'pearl', time: 10, patch: 'shell', warmth: 1, placeable: true }),
-  spanworks: named('spanworks', { cost: 5, warmth: 6, placeable: true }),
-  neighbor: named('neighbor', { cost: 0, warmth: 0, placeable: false }),
+  hub: named('hub', { cost: 0, power: 0, capacity: 4, storeCap: 60, placeable: false }),
+  cache: named('cache', { cost: 3, power: 0, storeCap: 30, placeable: true }),
+  hotspot: named('hotspot', { cost: 2, power: 0, capacity: 3, placeable: true }),
+  solarPanel: named('solarPanel', { cost: 2, output: 'charge', time: 6, patch: 'spring', power: 1, placeable: true }),
+  batteryWorks: named('batteryWorks', {
+    cost: 2,
+    input: 'charge',
+    output: 'battery',
+    time: 6,
+    power: 1,
+    placeable: true,
+  }),
+  powerStation: named('powerStation', { cost: 3, input: 'battery', power: 0, upgradable: true, placeable: true }),
+  sifter: named('sifter', { cost: 2, output: 'silica', time: 6, patch: 'grove', power: 1, placeable: true }),
+  glassworks: named('glassworks', { cost: 2, input: 'silica', output: 'fiber', time: 6, power: 1, placeable: true }),
+  workshop: named('workshop', {
+    cost: 2,
+    input: 'fiber',
+    output: 'hardware',
+    time: 8,
+    power: 1,
+    upgradable: true,
+    placeable: true,
+  }),
+  recorder: named('recorder', { cost: 2, output: 'bits', time: 5, patch: 'wellspring', power: 1, placeable: true }),
+  editor: named('editor', { cost: 2, input: 'bits', output: 'content', time: 6, power: 1, placeable: true }),
+  streamer: named('streamer', { cost: 2, input: 'content', output: 'streams', time: 6, power: 1, placeable: true }),
+  diver: named('diver', { cost: 2, output: 'copper', time: 10, patch: 'shell', power: 1, placeable: true }),
+  cableYard: named('cableYard', { cost: 5, power: 6, placeable: true }),
+  datacenter: named('datacenter', {
+    cost: 6,
+    input: 'content',
+    output: 'streams',
+    time: 9,
+    batch: 3,
+    power: 4,
+    placeable: true,
+    advanced: true,
+  }),
+  cooler: named('cooler', { cost: 4, power: 2, placeable: true, advanced: true }),
+  lab: named('lab', { cost: 5, input: 'content', time: 30, power: 2, placeable: true, advanced: true }),
+  recycler: named('recycler', { cost: 3, power: 1, placeable: true, advanced: true }),
+  satellite: named('satellite', { cost: 6, power: 5, placeable: true, advanced: true }),
+  fiberworks: named('fiberworks', {
+    cost: 4,
+    input: 'copper',
+    output: 'fiber',
+    time: 5,
+    power: 1,
+    placeable: true,
+    advanced: true,
+  }),
+  neighbor: named('neighbor', { cost: 0, power: 0, placeable: false }),
 };
 
 export type Family = 'network' | 'power' | 'hardware' | 'content' | 'users' | 'cable';
 
 export const BUILDING_FAMILY: Record<BuildingKind, Family> = {
-  nest: 'network',
-  store: 'network',
-  lodging: 'users',
+  hub: 'network',
+  cache: 'network',
+  hotspot: 'users',
   neighbor: 'users',
-  gatherer: 'power',
-  kiln: 'power',
-  heart: 'power',
-  picker: 'hardware',
-  loom: 'hardware',
-  bench: 'hardware',
-  listener: 'content',
-  weaver: 'content',
-  hearth: 'content',
+  datacenter: 'content',
+  cooler: 'power',
+  lab: 'network',
+  recycler: 'hardware',
+  satellite: 'cable',
+  fiberworks: 'hardware',
+  solarPanel: 'power',
+  batteryWorks: 'power',
+  powerStation: 'power',
+  sifter: 'hardware',
+  glassworks: 'hardware',
+  workshop: 'hardware',
+  recorder: 'content',
+  editor: 'content',
+  streamer: 'content',
   diver: 'cable',
-  spanworks: 'cable',
+  cableYard: 'cable',
 };
 
 export const PATCH_FAMILY: Record<PatchKind, Family> = {
@@ -114,9 +157,9 @@ export const PATCH_FAMILY: Record<PatchKind, Family> = {
 };
 
 export const PATCH_HARVESTER: Record<PatchKind, BuildingKind> = {
-  spring: 'gatherer',
-  grove: 'picker',
-  wellspring: 'listener',
+  spring: 'solarPanel',
+  grove: 'sifter',
+  wellspring: 'recorder',
   shell: 'diver',
 };
 
@@ -146,7 +189,7 @@ export const TUNING = {
   junctionCap: 8,
   outputCap: 3,
   inputCap: 3,
-  carrierSpeed: 1.5,
+  carrierSpeed: 2.1,
   spanSpeedMult: 3.5,
   spanLoad: 3,
   buildTime: 14,
@@ -155,15 +198,15 @@ export const TUNING = {
   tier2Speed: 1.8,
   tier2Warmth: 2,
   /** Hub trickle — enough to boot the first chain, not to run a settlement. */
-  nestWarmth: 2,
-  heartWarmth: 6,
-  heartWarmthT2: 11,
-  heartBurn: 15,
-  heartBurnT2: 11,
+  hubPower: 2,
+  stationPower: 8,
+  stationPowerT2: 14,
+  heartBurn: 24,
+  heartBurnT2: 18,
   chargeCap: 20,
-  spanworksMaxReach: 10,
-  spanPearl: 6,
-  spanFittings: 8,
+  cableReach: 10,
+  spanCopper: 6,
+  spanHardware: 8,
   spanWork: 40,
   storeReserve: 6,
   neighborDecay: 1 / 200,
@@ -172,13 +215,13 @@ export const TUNING = {
   neighborSpawnEvery: 18,
   harvestReach: 2,
   /** Wealth lost per second while a harvester is working the patch. */
-  patchDrain: 0.0015,
-  crewDecay: 1 / 110,
+  patchDrain: 0.00042,
+  crewDecay: 1 / 265,
   crewScrollGain: 0.55,
   crewScrollCap: 1,
   workerSpeed: 2.2,
   /** Fraction of walk/haul speed when sat is 0. */
-  crewSpeedFloor: 0.35,
+  crewSpeedFloor: 0.58,
   /** Pull the phone out while walking or hauling below this sat. */
   crewPhoneBelow: 0.45,
   /** Joy % below this starts a riot countdown. Uptime can still look fine. */
@@ -202,11 +245,11 @@ export function moodPace(sat: number): number {
 
 /** Workplaces that sit dark until a crew member walks in. Hub, Cache, and Hotspot do not. */
 export function needsCrew(kind: BuildingKind): boolean {
-  return kind !== 'nest' && kind !== 'store' && kind !== 'lodging' && kind !== 'neighbor';
+  return kind !== 'hub' && kind !== 'cache' && kind !== 'hotspot' && kind !== 'neighbor';
 }
 
 export const START_STOCK: Partial<Record<Good, number>> = {
-  fittings: 24,
-  ember: 4,
-  comfort: 10,
+  hardware: 24,
+  battery: 4,
+  streams: 10,
 };

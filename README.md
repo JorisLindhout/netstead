@@ -1,79 +1,51 @@
 # Netstead
 
-A cozy, Settlers II–souled browser game about growing a soft little network settlement. Design bible: [`DESIGN.md`](DESIGN.md).
+A browser settlement game about keeping a little internet archipelago online. Build on a hex grid, connect doors, and watch carriers deliver everything from Batteries to Streams.
 
-## Run
+## Run locally
 
-```sh
-npm install
-npm run dev        # http://localhost:5287 (also on your LAN, for phones)
-```
+Use Node 22.12+ and run `npm ci`, then `npm run dev`. Open [Netstead](http://localhost:5287/). For a loopback-only server use `npm run dev -- --host 127.0.0.1`.
 
-Other scripts:
+- [Home production](http://localhost:5287/?demo=home&seed=7)
+- [First crossing](http://localhost:5287/?demo=span&seed=7)
+- [Harbor settlement](http://localhost:5287/?demo=wide&seed=7)
+- [All five islands](http://localhost:5287/?demo=archipelago&seed=7)
 
-```sh
-npm run build      # typecheck + production build into dist/
-npm run preview    # serve the build on :5288
-npm run sim        # headless sim check across a few seeds
-```
+These development scenarios accelerate construction and never autosave. Normal sessions save in this browser every 20 seconds and on leaving. Open the menu to switch saves, restart the current seed or generate a new one. The bare URL resumes the most recently saved island. Use `?seed=123` for a specific map. Storage is local to the browser and origin. Clearing site data erases progress.
 
-### URL options
+## First steps
 
-- `?seed=123` — fixed map seed (otherwise random each load).
-- `?demo=home|span|wide` — dev only: fast-forwards a scripted build (home chains, Sea Cable planned, or the wider network after the Sea Cable).
+1. Pick Link in Network and drag from the Hub to clear ground. Tap the objective card to review your next steps.
+2. Place a Solar Panel by a Sunspot, then connect its lower-right door to your network. Carriers deliver Hardware. Build Battery Works and a Power Station to finish the chain.
+3. Add Hotspots for more crew. Place a Sifter by a Sand dune, then Glassworks and a Workshop to replenish Hardware.
+4. Connect a Recorder near an Idea pool, an Editor and a Streamer to feed the crew Streams.
+5. Place a Diver by a Copper reef and connect a Cable Yard. Drag a Sea Cable from a connected shore Node over open sea to a vacant landing. The yard consumes 6 Copper and 8 Hardware.
+6. Connect all five islands and reach 90% Uptime. Sunreach boosts Solar Panels, Mosaic boosts Content production and Cinder boosts Power Stations. Harbor has rich deposits.
 
-## How to play
+The first crossing unlocks the Data Center, Cooling Tower, Research Lab, Recycling Center, Satellite Station and Fiber Factory. Check their descriptions in the tool tray. A powered Satellite Station doubles the normal ten-hex crossing limit.
 
-- **Pan** — one-finger drag on empty ground (mouse: drag, or right/middle drag). **Zoom** — pinch or scroll.
-- **Link** (Network tab) — drag from a Node or a building along hexes. Let go on open land to drop a new Node.
-- **Node** — tap a Link hex to split it. More Nodes means more carriers and more throughput.
-- **Buildings** — pick one from a tab and tap a highlighted hex. Every building's door Node sits on its lower-right hex. Carriers bring Hardware to build it.
-- **Look** — tap anything to inspect it, upgrade it (Power Station and Workshop), or clear it. `Esc` cancels a tool.
-- **Sea Cable** — build a Diver (near a Copper reef) and a Cable Yard. Then pick the Sea Cable tool and drag from a shore Node across the sea to the far island.
+## Controls
 
-The chains:
+- Drag open ground to pan, pinch or scroll to zoom. Right or middle drag also pans. Escape cancels a tool. Keys 1–5 toggle the construction groups.
+- Space pauses. The speed chip cycles 1×, 2× and 4×. A riot warning returns the simulation to 1×.
+- Inspect a Node to select even a one-hex Link. Express costs two Hardware and doubles speed with one extra cargo slot. Cycle the priority button to favor a good. Set a Cache reserve to keep a chosen good nearby.
+- Tap a shipment in an inspector to follow it. Pan to stop. Inspect a supplier to center it.
+- Use the side controls for network layers, the map, production and construction reports, saves, graphics, difficulty and sound. Audio starts off. The map and reports pause the simulation.
+- Ctrl or Command Z rewinds to before an order, including elapsed simulation time. Add Shift to redo. The latest 12 orders are available during this session.
 
-- **Power:** Sunspot → Solar Panel → Battery Works → Power Station
-- **Hardware:** Sand dune → Sifter → Glassworks → Workshop
-- **Content:** Idea pool → Recorder → Editor → Streamer, which sends Streams to Users
-- **Sea Cable:** Copper reef → Diver → Copper → Cable Yard
+## Uptime and recovery
 
-Code ids still use the original design names; the glossary in `DESIGN.md` maps them.
+Uptime combines Joy (50%), Power (20%), Flow (15%) and Capacity (15%). Open Uptime for details. Monitor power shortages and waste, idle routes, congestion, empty jobs and unused beds.
 
-## Uptime and riots
+Cozy has no riots. Standard gives 90 seconds below 50% Joy. Challenge consumes satisfaction faster and allows 24 seconds. Production slows halfway through the warning. Restoring Joy drains accumulated unrest. Emergency relief restores supplies and morale, with a cooldown of 60, 300 or 600 seconds respectively.
 
-The HUD shows four meters plus **Uptime**, a single score. Joy owns that number. Power, Flow, and Capacity are waste checks: cutting generation, laying unused Links, or leaving crew idle at home should show up even when Streams are fine.
+## Engineering
 
-Weights live in `TUNING` (`src/defs.ts`):
+- `npm run build` checks types and builds into dist. `npm run preview` serves the production build on port 5288.
+- `npm run sim` checks 100 generated maps, ordinary openings, accelerated expansions, recovery, routing, demolition, history, serialization and the five-island objective. `NETSTEAD_STRESS=1 npm run sim` adds a synthetic 220-worker simulation benchmark.
+- `npm run balance -- 24` writes a filterable report to reports/balance.html for sequential map seeds. It observes accelerated scenarios, so milestone times differ from normal play.
+- `npm run export-models` regenerates the GLBs from procedural geometry. Preserve any hand edits before running.
+- src/sim contains the world, routing, production, power and metrics. src/defs.ts defines recipes and tuning. src/session.ts handles commands and history. src/persistence.ts manages local slots.
+- src/render contains Three.js models, scenes, coastal animation, network layers and camera tracking. src/ui contains objectives, HUD and diagnostics. src/controls.ts implements the side controls and reports. src/audio.ts synthesizes the soundtrack and effects.
 
-```
-Uptime = 50% Joy + 20% Power + 15% Flow + 15% Capacity
-```
-
-### Joy
-
-Average sat of **every** crew member — at a job, walking, or sitting at home. The bar reads 100% when that average is `joySatFull` (0.6). Home crew still need Streams, but they only snack on Hub / Hotspot stock above the warehouse reserve so they do not empty the chain. Idle people with full bars no longer pad the meter.
-
-### Power
-
-Demand is live draw plus a floor for every workplace you placed, so cutting generation still shows when shops are idle. The Hub is a **trickle** (`nestWarmth = 2`), enough to boot the first Solar Panel, not to run a settlement — you need a Power Station. Spare Batteries soften a shortfall a little. A plant that is generating far more than anyone uses sags the bar (idle generation).
-
-### Flow
-
-Congestion at Nodes and starved processors still hurt. So do unused Links (idle carriers while the network has work) and long average path length. Extra roads that nobody walks are not free Uptime.
-
-### Capacity
-
-Not just “jobs filled.” Empty workplaces, crew idle at home, and unused bunks each pull the bar down. A packed Hotspot with half the crew sitting on their phones is not 100% Capacity.
-
-### Riot
-
-The crew riot when **Joy** stays under 50% for 24 seconds (`riotJoy`, `riotGrace`). Uptime can still look okay if Power / Flow / Capacity are high — that is on purpose. The Uptime pill turns clay while Joy is under the line. A toast warns at the start of the countdown; after the grace period the overlay ends the island.
-
-## Code map
-
-- `src/sim/` — simulation: map generation, the logistics graph, carriers, Power networks, meters. No rendering.
-- `src/render/` — Three.js scene. Every glyph is built from primitives.
-- `src/ui/hud.ts` — DOM overlay: meters, hint, tool strip, inspect sheet.
-- `src/input.ts` — touch and mouse gestures.
-- `src/defs.ts` — buildings, goods, and all tuning numbers.
+[Original design notes](DESIGN.md) record the early concept and terminology. The playable game has evolved beyond that plan.

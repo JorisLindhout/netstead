@@ -1,13 +1,13 @@
 // Scripted builds for testing: the headless sim check and the `?demo=` dev mode both use this.
-import type { BuildingKind } from '../defs';
+import { BUILDINGS, type BuildingKind } from '../defs';
 import { type Hex, distance, hkey, neighbors } from '../hex';
 import { NEED_SHORE_NODE, type World } from '../sim/world';
 
-export type DemoStage = 'home' | 'span' | 'wide';
+export type DemoStage = 'home' | 'span' | 'wide' | 'archipelago';
 
-export function autobuild(w: World, stage: DemoStage, log: (s: string) => void = () => {}): void {
-  const nest = [...w.buildings.values()].find((b) => b.kind === 'nest')!;
-  const nestDoor = () => w.junctions.get(nest.door)!;
+export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: string) => void = () => {}): void {
+  const hub = [...w.buildings.values()].find((b) => b.kind === 'hub')!;
+  const hubDoor = () => w.junctions.get(hub.door)!;
 
   /** BFS from `from` to any ring or path already on `to`'s network. */
   const bfs = (from: Hex, to: Hex): Hex[] | null => {
@@ -56,17 +56,19 @@ export function autobuild(w: World, stage: DemoStage, log: (s: string) => void =
     return true;
   };
 
-  const place = (kind: BuildingKind, near: Hex, land = 0, hub: () => Hex = nestDoor): void => {
-    const tiles = [...w.tiles.values()].filter((t) => t.land === land).sort((x, y) => distance(x, near) - distance(y, near));
+  const place = (kind: BuildingKind, near: Hex, land = 0, anchor: () => Hex = hubDoor): void => {
+    const tiles = [...w.tiles.values()]
+      .filter((t) => t.land === land)
+      .sort((x, y) => distance(x, near) - distance(y, near));
     for (const t of tiles) {
       if (w.canPlace(kind, t)) continue;
       w.placeBuilding(kind, t);
       const b = w.buildingAt(t)!;
-      if (!connect(w.junctions.get(b.door)!, hub())) {
+      if (!connect(w.junctions.get(b.door)!, anchor())) {
         w.demolishAt(t);
         continue;
       }
-      w.rushBuild(b);
+      if (stage !== 'opening') w.rushBuild(b);
       return;
     }
     log(`could not place ${kind}`);
@@ -79,32 +81,59 @@ export function autobuild(w: World, stage: DemoStage, log: (s: string) => void =
   const patch = (kind: string, land = 0) =>
     w.patchTiles
       .filter((t) => t.patch === kind && t.land === land)
-      .sort((a, b) => b.wealth - a.wealth || distance(a, nest) - distance(b, nest))[0];
+      .sort((a, b) => b.wealth - a.wealth || distance(a, hub) - distance(b, hub))[0];
 
-  place('lodging', nest);
-  place('lodging', nest);
-  place('gatherer', patch('spring'));
-  place('kiln', nest);
-  place('heart', nest);
+  // Play the objectives in order. Construction, deliveries, and staffing all
+  // use ordinary simulation time. The other stages are fast demo fixtures.
+  if (stage === 'opening') {
+    const err = w.buildPath([hubDoor(), { q: 1, r: 1 }]);
+    if (err) return log(err);
+    const plan: BuildingKind[] = [
+      'solarPanel',
+      'batteryWorks',
+      'powerStation',
+      'hotspot',
+      'sifter',
+      'glassworks',
+      'workshop',
+      'hotspot',
+      'recorder',
+      'editor',
+      'streamer',
+    ];
+    for (const kind of plan) {
+      const source = BUILDINGS[kind].patch;
+      place(kind, source ? patch(source) : hub);
+      run(20);
+    }
+    run(280);
+    return;
+  }
+
+  place('hotspot', hub);
+  place('hotspot', hub);
+  place('solarPanel', patch('spring'));
+  place('batteryWorks', hub);
+  place('powerStation', hub);
   run(50);
-  place('picker', patch('grove'));
-  place('loom', nest);
-  place('bench', nest);
+  place('sifter', patch('grove'));
+  place('glassworks', hub);
+  place('workshop', hub);
   run(50);
-  place('listener', patch('wellspring'));
-  place('weaver', nest);
-  place('hearth', nest);
-  place('lodging', nest);
-  place('hearth', nest);
+  place('recorder', patch('wellspring'));
+  place('editor', hub);
+  place('streamer', hub);
+  place('hotspot', hub);
+  place('streamer', hub);
   run(90);
   if (stage === 'home') return;
 
-  place('lodging', nest);
+  place('hotspot', hub);
   place('diver', patch('shell'));
-  place('spanworks', nest);
-  place('heart', nest);
-  place('gatherer', patch('spring'));
-  place('kiln', nest);
+  place('cableYard', hub);
+  place('powerStation', hub);
+  place('solarPanel', patch('spring'));
+  place('batteryWorks', hub);
   run(60);
 
   const homeShore = [...w.tiles.values()]
@@ -118,7 +147,7 @@ export function autobuild(w: World, stage: DemoStage, log: (s: string) => void =
       if (distance(s, f) > 10) break;
       if (w.checkSpan(s, f).err !== NEED_SHORE_NODE) continue;
       w.placeJunction(s);
-      if (!connect(s, nestDoor())) {
+      if (!connect(s, hubDoor())) {
         w.demolishAt(s);
         break;
       }
@@ -144,9 +173,34 @@ export function autobuild(w: World, stage: DemoStage, log: (s: string) => void =
   const spanSeg = [...w.segments.values()].find((s) => s.span);
   if (!spanSeg) return;
   const farEnd = () => w.junctions.get(spanSeg.b)!;
-  place('lodging', farEnd(), 1, farEnd);
-  place('listener', patch('wellspring'));
-  place('weaver', nest);
-  place('hearth', farEnd(), 1, farEnd);
+  place('hotspot', farEnd(), 1, farEnd);
+  place('recorder', patch('wellspring'));
+  place('editor', hub);
+  place('streamer', farEnd(), 1, farEnd);
   run(200);
+
+  if (stage !== 'archipelago') return;
+  // Extend the existing network across the shortest available shore crossings.
+  for (const target of w.lands.slice(2)) {
+    const shores = [...w.tiles.values()].filter((t) => t.land >= 0 && w.isShore(t) && !t.occ && !t.patch);
+    const routes = shores
+      .filter((t) => w.lands[t.land].reached)
+      .flatMap((from) =>
+        shores
+          .filter((t) => t.land === target.id && distance(from, t) <= 10)
+          .map((to) => ({ from, to, len: distance(from, to) })),
+      )
+      .sort((a, b) => a.len - b.len);
+    for (const { from, to } of routes) {
+      if (w.placeJunction(from)) continue;
+      if (!connect(from, hubDoor())) {
+        w.demolishAt(from);
+        continue;
+      }
+      if (!w.commissionSpan(from, to)) break;
+    }
+    for (let i = 0; i < 20 && w.project; i++) run(30);
+    if (!target.reached) return log('Failed crossing to ' + target.name);
+  }
+  run(60);
 }

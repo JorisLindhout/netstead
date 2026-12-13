@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BUILDINGS, moodPace, type Good } from '../defs';
-import { type Hex, SQRT3, fromWorld, hkey, toWorld } from '../hex';
+import { BUILDINGS, moodPace, type Good, type BuildingKind } from '../defs';
+import { type Hex, SQRT3, add, DOOR_DIR, fromWorld, hkey, toWorld } from '../hex';
 import { GOOD_COLORS, PALETTE } from '../palette';
 import type { Building, Segment, Worker, World } from '../sim/world';
 import {
@@ -15,6 +15,9 @@ import {
   updatePatchGlyph,
 } from './prefabs';
 
+import { Coast } from './coast';
+import { Network, type Overlay } from './network';
+
 const CAM_DIR = new THREE.Vector3(0, 1, 0.78).normalize();
 const DIM = new THREE.Color(PALETTE.dim);
 
@@ -22,6 +25,9 @@ interface BuildingView {
   glyph: Glyph;
   tier: 1 | 2;
   site: THREE.Mesh | null;
+  complete: number;
+  beacon?: THREE.Mesh;
+  wheel?: THREE.Object3D;
 }
 
 interface SpanView {
@@ -29,6 +35,7 @@ interface SpanView {
   mesh: THREE.Mesh;
   curve: THREE.CatmullRomCurve3;
   beads: THREE.Mesh[];
+  connectedAt: number;
 }
 
 function worldVec(h: Hex, y = 0): THREE.Vector3 {
@@ -40,11 +47,11 @@ function waterTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(256, 240, 30, 256, 256, 280);
-  g.addColorStop(0, '#c8ddd8');
-  g.addColorStop(0.28, '#b3c9cc');
-  g.addColorStop(0.62, '#a9bcc0');
-  g.addColorStop(1, '#8fa8ad');
+  const g = ctx.createRadialGradient(266, 250, 2, 266, 250, 95);
+  g.addColorStop(0, '#94e2cf');
+  g.addColorStop(0.28, '#61bace');
+  g.addColorStop(0.62, '#549bbd');
+  g.addColorStop(1, '#46799e');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
   const tex = new THREE.CanvasTexture(c);
@@ -103,17 +110,40 @@ export class Renderer {
   readonly target = new THREE.Vector3();
   viewH = 20;
 
-  private world: World;
+  overlay: Overlay = 'none';
+  focusBuilding: number | null = null;
+  followItem: number | null = null;
+  private readonly cargoRing = new THREE.Mesh(
+    SHARED.thinRing,
+    new THREE.MeshBasicMaterial({ color: 0xfff8c3, transparent: true, depthTest: false, depthWrite: false }),
+  );
+  private readonly coast: Coast;
+  private readonly network: Network;
+  private readonly sun = new THREE.DirectionalLight(0xfff2d7, 1.65);
+  private readonly sky = new THREE.HemisphereLight(0xfff9ee, 0xd8afa4, 1.75);
+  private readonly daylight = new THREE.Color(0xfff9ee);
+  private readonly twilight = new THREE.Color(0x9da5ff);
+  private readonly ghosts = new Map<BuildingKind, Glyph>();
+  private readonly ghostDoor = makeJunction();
+  private readonly previewMat = new THREE.MeshBasicMaterial({ transparent: true });
+  private readonly world: World;
   private ground!: THREE.InstancedMesh;
   private beach!: THREE.InstancedMesh;
   private shallows!: THREE.InstancedMesh;
   private groundIndex = new Map<number, number>();
   private groundColors: number[] = [];
   private patches: THREE.Group[] = [];
-  private roads = new THREE.Group();
+  private roads: THREE.InstancedMesh;
+  private corners: THREE.InstancedMesh;
   private spans = new Map<number, SpanView>();
-  private project: { group: THREE.Group; mesh: THREE.Mesh; ghost: THREE.Mesh; beads: THREE.Mesh[]; curve: THREE.CatmullRomCurve3; key: string } | null =
-    null;
+  private project: {
+    group: THREE.Group;
+    mesh: THREE.Mesh;
+    ghost: THREE.Mesh;
+    beads: THREE.Mesh[];
+    curve: THREE.CatmullRomCurve3;
+    key: string;
+  } | null = null;
   private buildings = new Map<number, BuildingView>();
   private junctions = new Map<number, THREE.Group>();
   private carriers = new Map<number, THREE.Group>();
@@ -132,12 +162,14 @@ export class Renderer {
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.gl.setClearColor(0xefe8d6, 0);
     this.scene.background = null;
-    this.scene.fog = new THREE.Fog(0xe8e4d6, 70, 160);
+    this.scene.fog = new THREE.Fog(0x89c7d6, 99, 160);
 
-    this.scene.add(new THREE.HemisphereLight(0xfff6e8, 0xc9a58c, 1.55));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.45);
-    sun.position.set(-6, 12, 8);
-    this.scene.add(sun);
+    this.sun.position.set(-6, 12, 8);
+    this.scene.add(this.sky, this.sun);
+    this.coast = new Coast(world);
+    this.network = new Network(this.scene, world.tiles.size);
+    this.ghostDoor.visible = false;
+    this.scene.add(this.coast.group, this.ghostDoor);
 
     const water = new THREE.Mesh(
       new THREE.PlaneGeometry(420, 420),
@@ -148,11 +180,20 @@ export class Renderer {
     this.scene.add(water);
 
     this.buildGround();
-    this.scene.add(this.roads);
+    const routeMaterial = new THREE.MeshLambertMaterial();
+    this.roads = new THREE.InstancedMesh(SHARED.box, routeMaterial, world.tiles.size * 3);
+    this.corners = new THREE.InstancedMesh(SHARED.cyl, routeMaterial, world.tiles.size);
+    this.roads.frustumCulled = this.corners.frustumCulled = false;
+    this.scene.add(this.roads, this.corners);
     this.scene.add(this.preview);
 
     const hlGeo = new THREE.CircleGeometry(0.7, 28).rotateX(-Math.PI / 2);
-    const hlMat = new THREE.MeshBasicMaterial({ color: PALETTE.accent, transparent: true, opacity: 0.28, depthWrite: false });
+    const hlMat = new THREE.MeshBasicMaterial({
+      color: PALETTE.accent,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
     this.highlight = new THREE.InstancedMesh(hlGeo, hlMat, world.tiles.size);
     this.highlight.count = 0;
     this.highlight.frustumCulled = false;
@@ -168,9 +209,12 @@ export class Renderer {
     this.selection.position.y = 0.08;
     this.selection.visible = false;
     this.scene.add(this.selection);
+    this.cargoRing.visible = false;
+    this.cargoRing.renderOrder = 5;
+    this.scene.add(this.cargoRing);
 
-    const nest = [...world.buildings.values()].find((b) => b.kind === 'nest')!;
-    this.target.copy(worldVec(nest));
+    const hub = [...world.buildings.values()].find((b) => b.kind === 'hub')!;
+    this.target.copy(worldVec(hub));
     this.resize();
   }
 
@@ -181,7 +225,7 @@ export class Renderer {
     const h = window.innerHeight;
     this.gl.setSize(w, h, false);
     const aspect = w / h;
-    if (this.syncedVersion === -1) this.viewH = aspect < 1 ? 22 / aspect : 26;
+    if (this.syncedVersion === -1) this.viewH = Math.max(23, 21 / aspect);
     this.updateCamera();
   }
 
@@ -214,10 +258,11 @@ export class Renderer {
   }
 
   panBy(dx: number, dz: number): void {
+    this.followItem = null;
     this.target.x += dx;
     this.target.z += dz;
     this.target.x = Math.max(-25, Math.min(55, this.target.x));
-    this.target.z = Math.max(-30, Math.min(25, this.target.z));
+    this.target.z = Math.max(-42, Math.min(32, this.target.z));
     this.updateCamera();
   }
 
@@ -230,6 +275,36 @@ export class Renderer {
   }
 
   // -------------------------------------------------------- overlays
+
+  setQuality(level: 'high' | 'low'): void {
+    this.coast.group.visible = level === 'high';
+    this.gl.setPixelRatio(Math.min(window.devicePixelRatio, level === 'low' ? 1 : 2));
+  }
+
+  setBlueprint(kind: BuildingKind | null, h: Hex | null, ok: boolean): void {
+    for (const g of this.ghosts.values()) g.root.visible = false;
+    this.ghostDoor.visible = !!kind && !!h;
+    this.coast.preview(this.world, kind && h && ok ? [h, add(h, DOOR_DIR)] : []);
+    if (!kind || !h) return;
+    let g = this.ghosts.get(kind);
+    if (!g) {
+      g = makeBuildingGlyph(kind, 1);
+      this.ghosts.set(kind, g);
+      this.scene.add(g.root);
+      for (const { m } of g.mats) {
+        m.transparent = true;
+        m.opacity = 0.6;
+        m.depthWrite = false;
+      }
+    }
+    for (const { m, base } of g.mats) {
+      if (ok) m.color.copy(base);
+      else m.color.setHex(0xe14e3d);
+    }
+    g.root.visible = true;
+    g.root.position.copy(worldVec(h, 0.17));
+    this.ghostDoor.position.copy(worldVec(add(h, DOOR_DIR), 0.12));
+  }
 
   setHighlight(hexes: Hex[]): void {
     const m = new THREE.Matrix4();
@@ -244,12 +319,11 @@ export class Renderer {
 
   setPreview(hexes: Hex[], ok: boolean, span = false): void {
     this.preview.clear();
+    this.coast.preview(this.world, hexes);
     if (hexes.length === 0) return;
-    const mat = new THREE.MeshBasicMaterial({
-      color: ok ? (span ? PALETTE.accent : PALETTE.ink) : PALETTE.clay,
-      transparent: true,
-      opacity: ok ? 0.8 : 0.5,
-    });
+    const mat = this.previewMat;
+    mat.color.setHex(ok ? (span ? PALETTE.accent : PALETTE.ink) : 0xff6450);
+    mat.opacity = ok ? 0.8 : 0.5;
     for (const h of hexes) {
       const dot = new THREE.Mesh(SHARED.cyl, mat);
       dot.scale.set(0.22, 0.04, 0.22);
@@ -278,18 +352,26 @@ export class Renderer {
     const tiles = [...this.world.tiles.values()].filter((t) => t.land >= 0);
     const shore = tiles.filter((t) => this.world.isShore(t));
     const white = { color: 0xffffff };
-    this.ground = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.28, 1.32, 0.2, 32), new THREE.MeshLambertMaterial(white), tiles.length);
-    this.beach = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.42, 1.5, 0.1, 32), new THREE.MeshLambertMaterial(white), shore.length);
+    this.ground = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(1.09, 1.17, 0.2, 32),
+      new THREE.MeshLambertMaterial(white),
+      tiles.length,
+    );
+    this.beach = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(1.51, 1.61, 0.14, 32),
+      new THREE.MeshLambertMaterial(white),
+      shore.length,
+    );
     this.shallows = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(1.95, 2.05, 0.05, 28),
-      new THREE.MeshLambertMaterial({ color: PALETTE.shallows, transparent: true, opacity: 0.75 }),
+      new THREE.MeshLambertMaterial({ color: PALETTE.shallows, transparent: true, opacity: 0.54 }),
       shore.length,
     );
     const m = new THREE.Matrix4();
     tiles.forEach((t, i) => {
       const p = worldVec(t);
       const lift = (((t.q * 73856093) ^ (t.r * 19349663)) & 7) / 7;
-      m.makeTranslation(p.x, -0.1 + lift * 0.035, p.z);
+      m.makeTranslation(p.x, -0.1 + lift * 0.003, p.z);
       this.ground.setMatrixAt(i, m);
       this.groundIndex.set(hkey(t.q, t.r), i);
       this.groundColors[i] = lift;
@@ -317,11 +399,12 @@ export class Renderer {
 
   private recolorGround(): void {
     const c = new THREE.Color();
+    const biome = [PALETTE.land, PALETTE.landFar, 0xedd687, 0x9ecaae, 0xe5be95];
     for (const [key, i] of this.groundIndex) {
       const t = this.world.tiles.get(key)!;
       const land = this.world.lands[t.land];
-      const base = t.land === 0 ? PALETTE.land : land.reached ? PALETTE.landFar : PALETTE.landHaze;
-      c.set(base).offsetHSL(0, 0, (this.groundColors[i] - 0.5) * 0.02);
+      const base = land.reached ? (biome[t.land] ?? PALETTE.landFar) : PALETTE.landHaze;
+      c.set(base).offsetHSL(0, 0, (this.groundColors[i] - 0.5) * 0.011);
       this.ground.setColorAt(i, c);
     }
     if (this.ground.instanceColor) this.ground.instanceColor.needsUpdate = true;
@@ -342,32 +425,44 @@ export class Renderer {
   private syncStatics(): void {
     const w = this.world;
     this.recolorGround();
+    this.coast.landscape(w);
 
-    this.roads.clear();
-    const roadMat = new THREE.MeshLambertMaterial({ color: PALETTE.clayLight });
+    // A hex can have at most six neighbors, or three undirected edges per tile.
+    this.roads.count = this.corners.count = 0;
+    const stamp = new THREE.Object3D();
+    const color = new THREE.Color();
+    const place = (mesh: THREE.InstancedMesh) => {
+      stamp.updateMatrix();
+      mesh.setMatrixAt(mesh.count, stamp.matrix);
+      mesh.setColorAt(mesh.count++, color);
+    };
     for (const s of w.segments.values()) {
       if (s.span) continue;
-      for (let i = 0; i < s.path.length; i++) {
+      color.setHex(s.express ? PALETTE.accent : PALETTE.clayLight);
+      const width = s.express ? 0.48 : 0.36;
+      for (let i = 1; i < s.path.length; i++) {
         const p = worldVec(s.path[i], 0.03);
-        if (i > 0 && i < s.path.length - 1) {
-          const node = new THREE.Mesh(SHARED.cyl, roadMat);
-          node.scale.set(0.2, 0.05, 0.2);
-          node.position.copy(p);
-          this.roads.add(node);
+        if (i < s.path.length - 1) {
+          stamp.scale.set(width * 0.5, 0.05, width * 0.5);
+          stamp.position.copy(p);
+          place(this.corners);
         }
-        if (i === 0) continue;
         const a = worldVec(s.path[i - 1], 0.03);
-        const bar = new THREE.Mesh(SHARED.box, roadMat);
-        bar.position.copy(a).lerp(p, 0.5);
-        bar.scale.set(SQRT3, 0.05, 0.36);
-        bar.rotation.y = -Math.atan2(p.z - a.z, p.x - a.x);
-        this.roads.add(bar);
+        stamp.position.copy(a).lerp(p, 0.5);
+        stamp.scale.set(SQRT3, 0.05, width);
+        stamp.rotation.y = -Math.atan2(p.z - a.z, p.x - a.x);
+        place(this.roads);
       }
+    }
+    for (const mesh of [this.roads, this.corners]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
 
     for (const [id, v] of this.spans) {
       if (!w.segments.has(id)) {
         this.scene.remove(v.group);
+        v.mesh.geometry.dispose();
         this.spans.delete(id);
       }
     }
@@ -375,26 +470,28 @@ export class Renderer {
       if (!s.span || this.spans.has(s.id)) continue;
       const curve = spanCurve(s.path);
       const group = new THREE.Group();
-      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.32, 12), spanMaterial(false));
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.16, 12), spanMaterial(false));
       const beads = makeBeads(6);
       group.add(mesh, ...beads);
       addSpanEnds(group, curve);
       this.scene.add(group);
-      this.spans.set(s.id, { group, mesh, curve, beads });
+      this.spans.set(s.id, { group, mesh, curve, beads, connectedAt: this.syncedVersion < 0 ? -10 : w.time });
     }
 
     const p = w.project;
     const key = p ? `${p.from}:${p.to.q},${p.to.r}` : '';
     if (this.project && this.project.key !== key) {
       this.scene.remove(this.project.group);
+      this.project.mesh.geometry.dispose();
+      this.project.ghost.geometry.dispose();
       this.project = null;
     }
     if (p && !this.project) {
       const fromJ = w.junctions.get(p.from)!;
       const curve = spanCurve(p.path.map((h, i) => (i === 0 ? fromJ : h)));
-      const geo = new THREE.TubeGeometry(curve, 72, 0.32, 12);
+      const geo = new THREE.TubeGeometry(curve, 72, 0.16, 12);
       const mesh = new THREE.Mesh(geo, spanMaterial(false));
-      const ghost = new THREE.Mesh(geo, spanMaterial(true));
+      const ghost = new THREE.Mesh(geo.clone(), spanMaterial(true));
       const beads = makeBeads(4);
       const group = new THREE.Group();
       group.add(ghost, mesh, ...beads);
@@ -430,7 +527,14 @@ export class Renderer {
       const glyph = makeBuildingGlyph(b.kind, b.tier, def.input, def.output);
       glyph.root.position.copy(worldVec(b));
       this.scene.add(glyph.root);
-      this.buildings.set(b.id, { glyph, tier: b.tier, site: null });
+      this.buildings.set(b.id, {
+        glyph,
+        tier: b.tier,
+        site: null,
+        complete: this.syncedVersion < 0 ? -5 : w.time,
+        beacon: glyph.body.getObjectByName('beacon') as THREE.Mesh | undefined,
+        wheel: glyph.body.getObjectByName('wheel'),
+      });
     }
 
     for (const [id, g] of this.carriers) {
@@ -454,7 +558,7 @@ export class Renderer {
 
   private segmentPoint(s: Segment, pos: number): THREE.Vector3 {
     const span = this.spans.get(s.id);
-    if (span) return span.curve.getPointAt(Math.min(1, Math.max(0, pos)));
+    if (span) return span.curve.getPointAt(Math.min(1, Math.max(0, pos))).setY(0.04);
     const t = pos * s.len;
     const i = Math.min(s.len - 1, Math.floor(t));
     const a = worldVec(s.path[i]);
@@ -470,13 +574,20 @@ export class Renderer {
     }
     const t = w.time;
     this.selection.rotation.z += dt * 0.6;
+    const angle = (t * Math.PI) / 150;
+    const dusk = Math.max(0, -Math.cos(angle));
+    this.sun.position.x = Math.sin(angle - 0.6) * 11;
+    this.sun.intensity = 1.65 - dusk;
+    this.sky.color.copy(this.daylight).lerp(this.twilight, dusk);
+    this.coast.update(t);
+    this.network.update(w, this.overlay, this.focusBuilding, this.followItem);
 
     for (const p of this.patches) {
       const tile = w.tile({ q: p.userData.q as number, r: p.userData.r as number });
       if (tile) updatePatchGlyph(p, tile.wealth);
       p.traverse((o) => {
         if (o.userData.ripple) {
-          const k = (t * 0.4 + p.position.x) % 1;
+          const k = (t * 0.4 + p.position.x + 100) % 1;
           o.scale.setScalar(0.25 + k * 0.35);
           const mat = (o as THREE.Mesh).material as THREE.MeshLambertMaterial;
           mat.opacity = 1 - k;
@@ -491,7 +602,9 @@ export class Renderer {
         }
         if (o.userData.glint !== undefined) {
           const mat = (o as THREE.Mesh).material as THREE.MeshLambertMaterial;
-          mat.emissive.setHex(GOOD_COLORS.pearl).multiplyScalar(0.12 + Math.abs(Math.sin(t * 2.6 + (o.userData.glint as number))) * 0.5);
+          mat.emissive
+            .setHex(GOOD_COLORS.copper)
+            .multiplyScalar(0.12 + Math.abs(Math.sin(t * 2.6 + (o.userData.glint as number))) * 0.5);
         }
       });
     }
@@ -509,7 +622,7 @@ export class Renderer {
       const pace = moodPace(c.sat);
       if (c.moving) {
         g.userData.phase += dt * (s.span ? 6 : 11) * pace;
-        const ahead = this.segmentPoint(s, Math.min(1, c.pos + 0.04));
+        const ahead = this.segmentPoint(s, THREE.MathUtils.clamp(c.pos + (c.end ? 0.04 : -0.04), 0, 1));
         const dx = ahead.x - pos.x;
         const dz = ahead.z - pos.z;
         if (dx * dx + dz * dz > 1e-6) g.rotation.y = Math.atan2(dx, dz);
@@ -544,9 +657,24 @@ export class Renderer {
     }
   }
 
-  private poseCrew(g: THREE.Group, t: number, id: number, phoneOn: boolean, walking: boolean, sat: number, blocked = false): void {
+  private poseCrew(
+    g: THREE.Group,
+    t: number,
+    id: number,
+    phoneOn: boolean,
+    walking: boolean,
+    sat: number,
+    blocked = false,
+  ): void {
     const phone = g.userData.phone as THREE.Mesh;
     const body = g.userData.body as THREE.Group;
+    const arm = g.userData.arm as THREE.Mesh | undefined;
+    if (arm) {
+      const greeting = !phoneOn && (t + id * 4.3) % 14 < 1.4;
+      arm.rotation.z = greeting ? -0.65 + Math.sin(t * 12) * 0.38 : 0.22;
+      arm.position.y = greeting ? 0.47 : 0.29;
+      arm.rotation.x = walking ? Math.sin(t * 11 + id) * 0.7 : 0;
+    }
     phone.visible = phoneOn;
     const sad = 1 - sat;
     body.position.y = phoneOn ? 0.02 + Math.sin(t * 6 + id) * 0.02 : walking ? 0 : Math.sin(t * 1.4 + id) * 0.015;
@@ -594,11 +722,19 @@ export class Renderer {
 
   private animateSpan(t: number): void {
     const w = this.world;
-    for (const v of this.spans.values()) {
+    for (const [id, v] of this.spans) {
+      const express = w.segments.get(id)?.express;
+      const elapsed = t - v.connectedAt;
+      const celebration = Math.max(0, 1 - elapsed / 4);
+      const mat = v.mesh.material as THREE.MeshLambertMaterial;
+      mat.color.setHex(express ? 0xf8d964 : PALETTE.accent);
+      mat.emissiveIntensity = 1 + celebration * (2 + Math.sin(t * 8) * 2);
       v.beads.forEach((b, i) => {
-        const u = (t * 0.07 + i / v.beads.length) % 1;
+        const u = (t * (express ? 0.14 : 0.07) + i / v.beads.length) % 1;
         b.position.copy(v.curve.getPointAt(u));
-        b.scale.setScalar(0.1 + Math.sin(t * 5 + i) * 0.025);
+        b.position.y += 0.16;
+        b.scale.setScalar(0.1 + Math.sin(t * 5 + i) * 0.025 + celebration * 0.1);
+        b.position.y += celebration * Math.abs(Math.sin(t * 5 + i));
       });
     }
     if (this.project && w.project) {
@@ -612,6 +748,7 @@ export class Renderer {
       this.project.beads.forEach((b, i) => {
         const u = ((t * 0.08 + i / this.project!.beads.length) % 1) * prog;
         b.position.copy(this.project!.curve.getPointAt(Math.min(0.999, u)));
+        b.position.y += 0.16;
         b.visible = prog > 0.05;
       });
     }
@@ -640,6 +777,7 @@ export class Renderer {
       return;
     }
     if (v.site) {
+      v.complete = t;
       g.root.remove(v.site);
       v.site = null;
       for (const { m } of g.mats) {
@@ -652,12 +790,20 @@ export class Renderer {
     const rate = b.working ? 2.6 * Math.max(0.4, b.warm) : 1;
     const breath = 1 + Math.sin(t * rate + b.id) * amp;
     let stamp = b.pulse;
-    let jitter = 0;
+    const age = t - v.complete;
+    const pop = age >= 0 && age < 1 ? Math.sin(age * 12) * Math.exp(-age * 4) : 0;
+    if (v.beacon) {
+      const m = v.beacon.material as THREE.MeshLambertMaterial;
+      const night = Math.max(0, -Math.cos((t * Math.PI) / 150));
+      m.emissive.setHex(0xffcf69).multiplyScalar(0.22 + night * 1.4);
+    }
+    if (v.wheel && b.working) v.wheel.rotation.z = t * 1.5;
+    if (b.kind === 'solarPanel') g.body.rotation.y = Math.sin((t * Math.PI) / 150 - 0.6) * 0.75;
 
     if (b.state === 'empty') {
       for (const { m, base } of g.mats) m.color.copy(base).lerp(DIM, 0.35);
-    } else if (def.warmth > 0 || b.kind === 'heart') {
-      const dim = b.kind === 'heart' ? (b.working ? 0 : 0.5) : b.wantWork ? (1 - b.warm) * 0.6 : 0.1;
+    } else if (def.power > 0 || b.kind === 'powerStation') {
+      const dim = b.kind === 'powerStation' ? (b.working ? 0 : 0.5) : b.wantWork ? (1 - b.warm) * 0.6 : 0.1;
       for (const { m, base } of g.mats) m.color.copy(base).lerp(DIM, dim);
     }
     if (g.heartMat) {
@@ -682,13 +828,11 @@ export class Renderer {
         g.body.rotation.z = Math.sin(t * (b.working ? 2.4 : 0.9) + b.id) * (b.working ? 0.14 : 0.05);
         g.body.rotation.x = Math.sin(t * 1.3 + b.id) * 0.04;
         break;
-      case 'users':
-        g.body.position.y = 0.07 + Math.sin(t * 2.1 + b.id) * 0.035;
-        break;
     }
 
     g.body.scale.set((1 + stamp * 0.12) * breath, (1 - stamp * 0.18) * (2 - breath), (1 + stamp * 0.12) * breath);
-    g.body.position.x = jitter;
+    g.body.scale.y *= 1 + pop * 0.43;
+    g.body.position.y = 0.07 + Math.max(0, pop) * 0.3 + (g.family === 'users' ? Math.sin(t * 2.1 + b.id) * 0.035 : 0);
 
     if (g.inSlots.length && def.input) {
       const n = b.inv[def.input];
@@ -727,6 +871,17 @@ export class Renderer {
         target.set(p.x + Math.sin(facing) * hold, p.y + lift + i * 0.2, p.z + Math.cos(facing) * hold);
         this.placeItem(item.id, item.good, target, 1, seen, `c${s.id}`);
       });
+    }
+    if (this.followItem !== null && !seen.has(this.followItem)) this.followItem = null;
+    const cargo = this.followItem !== null ? this.items.get(this.followItem) : null;
+    this.cargoRing.visible = !!cargo;
+    if (cargo) {
+      this.cargoRing.position.copy(cargo.position);
+      this.cargoRing.quaternion.copy(this.camera.quaternion);
+      this.cargoRing.scale.setScalar(Math.max(0.31, this.viewH * 0.017) + Math.sin(w.time * 5) * 0.04);
+      target.copy(cargo.position).setY(0);
+      this.target.lerp(target, 1 - Math.exp(-dt * 10));
+      this.updateCamera();
     }
     for (const [id, m] of this.items) {
       if (seen.has(id)) continue;
@@ -775,7 +930,12 @@ function spanCurve(path: Hex[]): THREE.CatmullRomCurve3 {
   const pts: THREE.Vector3[] = [];
   for (let i = 0; i <= 10; i++) {
     const t = i / 10;
-    pts.push(a.clone().lerp(b, t).setY(0.18 + Math.sin(Math.PI * t) * 2.05));
+    pts.push(
+      a
+        .clone()
+        .lerp(b, t)
+        .setY(0.18 - Math.sin(Math.PI * t) * 0.38),
+    );
   }
   return new THREE.CatmullRomCurve3(pts);
 }

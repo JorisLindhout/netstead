@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "sim": "node --import tsx scripts/sim-check.ts",
-    "export-models": "node --import tsx scripts/export-models.ts"
+    "export-models": "node --import tsx scripts/export-models.ts",
+    "balance": "node --import tsx scripts/balance.ts"
   },
   "dependencies": {
     "three": "^0.186.1"

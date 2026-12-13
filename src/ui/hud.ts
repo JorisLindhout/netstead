@@ -1,59 +1,45 @@
 import { copy } from '../copy';
 import { BUILDINGS, type BuildingKind, type Family, TUNING } from '../defs';
-import { FAMILY_COLORS, GOOD_COLORS, PALETTE, css } from '../palette';
-import type { Meters } from '../sim/world';
+import { PALETTE, css } from '../palette';
+import { icon } from './icons';
+import { objectives, urgentObjective, type Objective } from './objectives';
+import { diagnostics, type Target } from './diagnostics';
+import type { Meters, World } from '../sim/world';
 
 export type ToolId = 'look' | 'path' | 'junction' | 'clear' | 'span' | BuildingKind;
 
-interface ToolInfo {
-  label: string;
-  color: number;
-  cost?: number;
-}
-
-const WAY_TOOLS: Record<'look' | 'path' | 'junction' | 'clear' | 'span', ToolInfo> = {
-  look: { label: copy.tools.look, color: PALETTE.softInk },
-  path: { label: copy.tools.path, color: PALETTE.clayLight },
-  junction: { label: copy.tools.junction, color: PALETTE.ink },
-  clear: { label: copy.tools.clear, color: PALETTE.clay },
-  span: { label: copy.tools.span, color: PALETTE.accent },
-};
-
-const BUILDING_COLORS: Partial<Record<BuildingKind, number>> = {
-  store: PALETTE.softInk,
-  lodging: PALETTE.clay,
-  gatherer: GOOD_COLORS.glow,
-  kiln: GOOD_COLORS.ember,
-  heart: PALETTE.accent,
-  picker: GOOD_COLORS.fiber,
-  loom: GOOD_COLORS.thread,
-  bench: GOOD_COLORS.fittings,
-  listener: GOOD_COLORS.whisper,
-  weaver: GOOD_COLORS.murmur,
-  hearth: GOOD_COLORS.comfort,
-  diver: GOOD_COLORS.pearl,
-  spanworks: PALETTE.accent,
-};
-
-export function toolInfo(id: ToolId): ToolInfo {
-  if (id in WAY_TOOLS) return WAY_TOOLS[id as keyof typeof WAY_TOOLS];
+export function toolInfo(id: ToolId): { label: string; cost?: number } {
+  if (id in copy.tools) return { label: copy.tools[id as keyof typeof copy.tools] };
   const def = BUILDINGS[id as BuildingKind];
-  return { label: def.name, color: BUILDING_COLORS[id as BuildingKind] ?? PALETTE.softInk, cost: def.cost };
+  return { label: def.name, cost: def.cost };
 }
 
 const GROUPS: { id: keyof typeof copy.groups; label: string; family: Family; tools: ToolId[] }[] = [
-  { id: 'ways', label: copy.groups.ways, family: 'network', tools: ['path', 'junction', 'store', 'clear'] },
-  { id: 'warmth', label: copy.groups.warmth, family: 'power', tools: ['gatherer', 'kiln', 'heart'] },
-  { id: 'soft', label: copy.groups.soft, family: 'hardware', tools: ['picker', 'loom', 'bench'] },
-  { id: 'neighbors', label: copy.groups.neighbors, family: 'users', tools: ['listener', 'weaver', 'hearth', 'lodging'] },
-  { id: 'span', label: copy.groups.span, family: 'cable', tools: ['diver', 'spanworks', 'span'] },
+  { id: 'ways', label: copy.groups.ways, family: 'network', tools: ['path', 'junction', 'cache', 'clear'] },
+  { id: 'power', label: copy.groups.power, family: 'power', tools: ['solarPanel', 'batteryWorks', 'powerStation'] },
+  { id: 'soft', label: copy.groups.soft, family: 'hardware', tools: ['sifter', 'glassworks', 'workshop'] },
+  {
+    id: 'neighbors',
+    label: copy.groups.neighbors,
+    family: 'users',
+    tools: ['recorder', 'editor', 'streamer', 'hotspot'],
+  },
+  { id: 'span', label: copy.groups.span, family: 'cable', tools: ['diver', 'cableYard', 'span'] },
 ];
 
-const METERS: { key: keyof Omit<Meters, 'balance'>; label: string; color: number }[] = [
-  { key: 'comfort', label: copy.meters.comfort, color: GOOD_COLORS.comfort },
-  { key: 'warmth', label: copy.meters.warmth, color: PALETTE.accent },
+const ADVANCED: Partial<Record<Family, ToolId[]>> = {
+  network: ['lab'],
+  power: ['cooler'],
+  hardware: ['fiberworks', 'recycler'],
+  users: ['datacenter'],
+  cable: ['satellite'],
+};
+
+const METERS: { key: keyof Omit<Meters, 'uptime'>; label: string; color: number }[] = [
+  { key: 'joy', label: copy.meters.joy, color: 0x4f9972 },
+  { key: 'power', label: copy.meters.power, color: 0xdfa52a },
   { key: 'flow', label: copy.meters.flow, color: PALETTE.clay },
-  { key: 'room', label: copy.meters.room, color: PALETTE.leaf },
+  { key: 'capacity', label: copy.meters.capacity, color: PALETTE.leaf },
 ];
 
 export interface HudCallbacks {
@@ -73,12 +59,25 @@ export class Hud {
   private meterFills = new Map<string, HTMLElement>();
   private meterBoxes = new Map<string, HTMLElement>();
   private meterDots = new Map<string, HTMLElement>();
-  private balance: HTMLElement;
+  private uptime: HTMLElement;
   private fittingsLabel: HTMLElement;
   private speedBtn: HTMLButtonElement;
-  private uptime: HTMLElement;
+  private uptimeValue: HTMLElement;
   private uptimePill: HTMLButtonElement;
-  private hint: HTMLElement;
+  private hint = el('div', 'hint');
+  private goal = el('button', 'goal');
+  private goalList = el('div', 'goal-list');
+  private goalText = el('span', 'goal-text');
+  private goalTip = el('span', 'goal-tip');
+  private goalAction = el('span', 'goal-action');
+  private delivery = el('button', 'delivery');
+  private meterTip = el('span', 'meter-tip');
+  private expanded = false;
+  private world?: World;
+  private goalsKey = '';
+  private current?: Objective;
+  private late = false;
+  private celebrated = false;
   private endEl: HTMLElement;
   private endShown = false;
   private toastEl: HTMLElement;
@@ -90,15 +89,22 @@ export class Hud {
   private tool: ToolId = 'look';
   private lastInspect = '';
 
-  constructor(root: HTMLElement, private cb: HudCallbacks) {
+  constructor(
+    root: HTMLElement,
+    private cb: HudCallbacks,
+  ) {
     const top = el('div', 'hud-top');
 
     this.uptime = el('div', 'uptime');
     const pill = el('button', 'uptime-pill');
     this.uptimePill = pill;
     pill.setAttribute('aria-label', copy.hud.uptime);
-    pill.addEventListener('click', () => this.uptime.classList.toggle('open'));
-    this.balance = el('span', 'uptime-value', '100%');
+    pill.setAttribute('aria-expanded', 'false');
+    pill.addEventListener('click', () => {
+      this.expandGoals(false);
+      pill.setAttribute('aria-expanded', String(this.uptime.classList.toggle('open')));
+    });
+    this.uptimeValue = el('span', 'uptime-value', '100%');
     const dots = el('span', 'uptime-dots');
     for (const m of METERS) {
       const d = el('i', 'uptime-dot');
@@ -107,7 +113,7 @@ export class Hud {
       dots.append(d);
       this.meterDots.set(m.key, d);
     }
-    pill.append(this.balance, dots);
+    pill.append(icon('pulse'), el('span', 'chip-label', 'Uptime'), this.uptimeValue, dots);
 
     const panel = el('div', 'uptime-panel');
     const meters = el('div', 'meters');
@@ -125,22 +131,54 @@ export class Hud {
     }
     this.speedBtn = el('button', 'chip chip-btn speed-chip', '1×');
     this.speedBtn.addEventListener('click', () => this.cb.cycleSpeed());
-    panel.append(meters, this.speedBtn);
+    this.speedBtn.title = 'Change speed';
+    this.delivery.addEventListener('click', () => this.cb.action('recover'));
+    panel.append(meters, this.meterTip, this.delivery);
     this.uptime.append(pill, panel);
 
     this.fittingsLabel = el('span', 'hw-label', copy.hud.hardwareCount(0));
-    const fittings = el('span', 'chip hardware');
-    fittings.title = copy.hud.hardwareTitle;
-    fittings.append(el('span', 'hw-cube'), this.fittingsLabel);
+    const hardware = el('span', 'chip hardware');
+    hardware.title = copy.hud.hardwareTitle;
+    hardware.append(icon('soft', 18), el('span', 'chip-label', 'Hardware'), this.fittingsLabel);
 
-    top.append(this.uptime, fittings);
-    this.hint = el('div', 'hint');
+    top.append(this.uptime, hardware, this.speedBtn);
+    const detail = el('span', 'goal-detail');
+    detail.append(this.goalText, this.goalTip);
+    this.goal.append(icon('flag'), detail, this.goalAction);
+    this.goal.addEventListener('click', () => {
+      if (this.hint.classList.contains('urgent') && !this.delivery.disabled) this.cb.action('recover');
+      else if (!this.world?.project && this.current?.tool && this.current.tool !== this.tool)
+        this.chooseGoal(this.current);
+      else this.expandGoals(!this.expanded);
+    });
+    const toggle = el('button', 'goal-toggle');
+    toggle.append(icon('down', 16));
+    toggle.setAttribute('aria-label', 'Show objectives');
+    toggle.addEventListener('click', () => this.expandGoals(!this.expanded));
+    this.hint.append(this.goal, toggle, this.goalList);
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.hint.contains(e.target as Node)) this.expandGoals(false);
+      if (!this.uptime.contains(e.target as Node)) this.closeUptime();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        this.expandGoals(false);
+        this.closeUptime();
+      }
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || this.endShown || document.querySelector('dialog[open]'))
+        return;
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
+      if (/^[1-5]$/.test(e.key)) this.toggleGroup(GROUPS[Number(e.key) - 1].id);
+    });
     this.toastEl = el('div', 'toast');
 
+    this.toastEl.setAttribute('role', 'status');
     this.inspect = el('div', 'inspect hidden');
     this.inspect.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('[data-action]') as HTMLElement | null;
-      if (t) this.cb.action(t.dataset.action!);
+      const action = t?.dataset.action;
+      if (action?.startsWith('tool:')) this.cb.selectTool(action.slice(5) as ToolId);
+      else if (action) this.cb.action(action);
     });
 
     const bottom = el('div', 'hud-bottom');
@@ -161,9 +199,12 @@ export class Hud {
     this.groupRow.replaceChildren();
     for (const g of GROUPS) {
       const b = el('button', `group ${this.openGroup === g.id ? 'on' : ''}`);
-      const dot = el('span', 'group-dot');
-      dot.style.background = css(FAMILY_COLORS[g.family]);
-      b.append(dot, document.createTextNode(g.label));
+      b.dataset.family = g.family;
+      b.setAttribute('aria-expanded', String(this.openGroup === g.id));
+      b.title = `${g.label} (${GROUPS.indexOf(g) + 1})`;
+      const mark = el('span', 'group-mark');
+      mark.append(icon(g.id, 19));
+      b.append(mark, document.createTextNode(g.label));
       b.addEventListener('click', () => this.toggleGroup(g.id));
       this.groupRow.append(b);
     }
@@ -179,7 +220,7 @@ export class Hud {
     }
     this.openGroup = id;
     const g = GROUPS.find((x) => x.id === id)!;
-    if (!g.tools.includes(this.tool)) this.cb.selectTool('look');
+    if (![...g.tools, ...(ADVANCED[g.family] ?? [])].includes(this.tool)) this.cb.selectTool('look');
     this.renderGroups();
     this.renderTools();
   }
@@ -192,12 +233,14 @@ export class Hud {
       return;
     }
     this.toolRow.classList.remove('hidden');
-    for (const id of g.tools) {
+    this.toolRow.dataset.family = g.family;
+    const advanced = ADVANCED[g.family] ?? [];
+    for (const id of this.late ? [...g.tools, ...advanced] : g.tools) {
       const info = toolInfo(id);
       const b = el('button', `tool ${this.tool === id ? 'on' : ''}`);
-      const dot = el('span', 'tool-dot');
-      dot.style.background = css(info.color);
-      b.append(dot, el('span', 'tool-name', info.label));
+      b.setAttribute('aria-pressed', String(this.tool === id));
+      b.title = id in BUILDINGS ? BUILDINGS[id as BuildingKind].blurb : info.label;
+      b.append(icon(id, 22), el('span', 'tool-name', info.label));
       if (info.cost) b.append(el('span', 'tool-cost', `◆${info.cost}`));
       b.addEventListener('click', () => this.cb.selectTool(this.tool === id ? 'look' : id));
       this.toolRow.append(b);
@@ -215,7 +258,7 @@ export class Hud {
   setTool(id: ToolId) {
     this.tool = id;
     if (id !== 'look') {
-      const g = GROUPS.find((x) => x.tools.includes(id));
+      const g = GROUPS.find((x) => x.tools.includes(id) || ADVANCED[x.family]?.includes(id));
       if (g) this.openGroup = g.id;
     }
     this.renderGroups();
@@ -228,18 +271,29 @@ export class Hud {
     this.renderTools();
   }
 
-  setMeters(m: Meters, fittings: number) {
+  setMeters(m: Meters, hardware: number) {
     for (const def of METERS) {
       const v = m[def.key];
+      this.meterBoxes.get(def.key)!.firstElementChild!.textContent = `${def.label}  ${Math.round(v * 100)}%`;
       this.meterFills.get(def.key)!.style.width = `${Math.round(v * 100)}%`;
       this.meterBoxes.get(def.key)!.classList.toggle('low', v < 0.4);
       const dot = this.meterDots.get(def.key)!;
       dot.style.opacity = `${0.28 + v * 0.72}`;
       dot.classList.toggle('low', v < 0.4);
     }
-    this.balance.textContent = `${m.balance}%`;
-    this.uptimePill.classList.toggle('riot', m.comfort * 100 < TUNING.riotJoy);
-    this.fittingsLabel.textContent = copy.hud.hardwareCount(fittings);
+    const w = this.world;
+    if (w) {
+      const s = w.stats;
+      this.meterTip.textContent = `Power ${Math.round(s.supply * 10) / 10} generated / ${s.demand} drawn · ${s.staffed}/${s.jobs} jobs filled · ${s.neighbors}/${s.capacity} beds occupied`;
+      this.delivery.disabled = w.recoveryCooldown > 0;
+      this.delivery.textContent = this.delivery.disabled
+        ? `Supplies in ${Math.ceil(w.recoveryCooldown)}s`
+        : 'Request emergency supplies';
+    }
+    this.uptimeValue.textContent = `${m.uptime}%`;
+    this.uptimePill.setAttribute('aria-label', `Uptime ${m.uptime}%`);
+    this.uptimePill.classList.toggle('riot', m.joy * 100 < TUNING.riotJoy);
+    this.fittingsLabel.textContent = copy.hud.hardwareCount(hardware);
   }
 
   showRiot(onRetry: () => void) {
@@ -256,14 +310,114 @@ export class Hud {
     retry.addEventListener('click', onRetry);
     card.append(retry);
     this.endEl.replaceChildren(card);
+    retry.focus();
   }
 
   setSpeed(n: number) {
     this.speedBtn.textContent = `${n}×`;
   }
 
+  setWorld(world: World) {
+    this.world = world;
+    this.goalsKey = '';
+    this.endShown = false;
+    this.celebrated = false;
+    this.endEl.classList.add('hidden');
+  }
+
+  private closeUptime() {
+    this.uptime.classList.remove('open');
+    this.uptimePill.setAttribute('aria-expanded', 'false');
+  }
+
+  private expandGoals(open: boolean) {
+    this.expanded = open;
+    this.hint.classList.toggle('open', open);
+    this.hint.querySelector('.goal-toggle')?.setAttribute('aria-expanded', String(open));
+    if (open) {
+      this.closeUptime();
+      this.goalList.querySelector('.next-goal')?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  private chooseGoal(goal: Objective) {
+    this.expandGoals(false);
+    if (goal.tool) this.cb.selectTool(goal.tool);
+  }
+
   setHint(text: string) {
-    if (this.hint.textContent !== text) this.hint.textContent = text;
+    const w = this.world;
+    if (!w) return;
+    const reached = w.lands.filter((l) => l.reached).length;
+    const late = reached > 1;
+    if (late !== this.late) {
+      this.late = late;
+      this.renderTools();
+    }
+    const key = `${w.version}:${reached}:${reached === w.lands.length && w.meters.uptime >= 90}`;
+    if (key !== this.goalsKey) {
+      this.goalsKey = key;
+      const goals = objectives(w);
+      this.current = goals.find((o) => !o.done);
+      this.goalList.replaceChildren();
+      for (const [i, o] of goals.entries()) {
+        const entry = el('button', o === this.current ? 'next-goal' : '');
+        entry.disabled = o.done || !o.tool;
+        entry.title = o.tip;
+        entry.append(o.done ? icon('check', 16) : el('span', '', String(i + 1)), o.label);
+        if (!entry.disabled) entry.append(icon('next', 14));
+        entry.addEventListener('click', () => this.chooseGoal(o));
+        this.goalList.append(entry);
+      }
+    }
+    const urgent = urgentObjective(w);
+    const next = this.current;
+    const progress = w.project;
+    if (!next && !this.celebrated) {
+      this.celebrated = true;
+      this.toast(`★ Every island is online!`);
+    }
+    this.hint.classList.toggle('complete', !next && !urgent && this.tool === 'look');
+    let label = next?.label ?? '★ Archipelago complete';
+    let tip = next?.tip ?? `All ${reached} islands online · ${w.meters.uptime}% Uptime`;
+    if (next && !next.tool && reached === w.lands.length) {
+      const lowest = METERS.reduce((a, b) => (w.meters[a.key] < w.meters[b.key] ? a : b));
+      tip = {
+        joy: 'Deliver Streams to homes and workplaces.',
+        power: 'Match generation to demand. Check the Power layer.',
+        flow: 'Split busy Links and remove unused routes.',
+        capacity: 'Match available beds to jobs. Check the island report.',
+      }[lowest.key];
+    }
+    if (this.tool === 'look' && next && w.stats.jobs > w.stats.neighbors && !progress) {
+      tip = text === copy.hint.emptyJobs ? text : 'Need more crew? Link another Hotspot.';
+    }
+    if (progress) {
+      const landing = w.tile(progress.to)?.land;
+      label = `Sea Cable to ${w.lands[landing ?? -1]?.name ?? 'new island'}`;
+      tip = `Copper ${progress.copper}/${TUNING.spanCopper} · Hardware ${progress.hardware}/${TUNING.spanHardware} · ${Math.round(progress.progress * 100)}%`;
+    } else if (this.tool !== 'look') {
+      label = toolInfo(this.tool).label;
+      if (this.tool in BUILDINGS) tip = BUILDINGS[this.tool as BuildingKind].blurb + ' Tap a highlighted hex.';
+      else if (this.tool === 'path') tip = next?.tool === 'path' ? next.tip : copy.toast.dragLink;
+      else if (this.tool === 'span') tip = copy.toast.dragSpan;
+      else if (this.tool === 'clear') tip = 'Tap a building, Node or Link to remove it.';
+      else tip = 'Tap a Link to split it or open ground to place a Node.';
+    }
+    this.hint.classList.toggle('urgent', !!urgent);
+    if (urgent) {
+      label = urgent.label;
+      tip = this.delivery.disabled ? `Supply Streams. ${this.delivery.textContent}.` : 'Tap for emergency supplies.';
+    }
+    const action =
+      urgent && !this.delivery.disabled
+        ? 'Relief'
+        : !progress && next?.tool && next.tool !== this.tool
+          ? toolInfo(next.tool).label
+          : '';
+    if (this.goalAction.textContent !== action) this.goalAction.textContent = action;
+    if (this.goalText.textContent !== label) this.goalText.textContent = label;
+    if (this.goalTip.textContent !== tip) this.goalTip.textContent = tip;
   }
 
   toast(text: string) {
@@ -273,15 +427,24 @@ export class Hud {
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 2600);
   }
 
-  showInspect(html: string | null) {
+  showInspect(html: string | null, selection?: Target | null) {
     if (html === null) {
       this.inspect.classList.add('hidden');
       this.lastInspect = '';
       return;
     }
     this.inspect.classList.remove('hidden');
+    if (this.world && selection) {
+      const details = diagnostics(this.world, selection);
+      if (details) html += `<div class="diagnostics">${details}</div>`;
+    }
     if (html !== this.lastInspect) {
+      const focused = this.inspect.contains(document.activeElement)
+        ? (document.activeElement as HTMLElement).dataset.action
+        : undefined;
       this.inspect.innerHTML = html;
+      if (focused)
+        this.inspect.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus({ preventScroll: true });
       this.lastInspect = html;
     }
   }

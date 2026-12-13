@@ -13,12 +13,11 @@ export interface Tile {
   occ: Occ | null;
 }
 
-export type Occ =
-  | { kind: 'building'; id: number }
-  | { kind: 'junction'; id: number }
-  | { kind: 'road'; id: number };
+export type Occ = { kind: 'building'; id: number } | { kind: 'junction'; id: number } | { kind: 'road'; id: number };
 
 export interface Land {
+  name: string;
+  specialty: string;
   id: number;
   center: Hex;
   reached: boolean;
@@ -30,7 +29,7 @@ export interface Land {
 export interface GeneratedMap {
   tiles: Map<number, Tile>;
   lands: Land[];
-  nest: Hex;
+  hub: Hex;
 }
 
 interface LandShape {
@@ -66,9 +65,18 @@ export function generateMap(seed: number): GeneratedMap {
   const farCenter: Hex = { q: 19, r: -3 - Math.floor(rng() * 2) };
   const shapes = [makeShape(rng, homeCenter, 6.0), makeShape(rng, farCenter, 6.6)];
 
+  const outposts = [
+    { center: { q: 13, r: -15 }, name: 'Sunreach', specialty: 'Solar' },
+    { center: { q: 6, r: 11 }, name: 'Mosaic', specialty: 'Content' },
+    { center: { q: 24, r: 8 }, name: 'Cinder', specialty: 'Geothermal' },
+  ];
+  // Keep the original two islands stable for bookmarked seeds.
+  const outerRng = mulberry32(seed ^ 0x64726565);
+  for (const { center } of outposts) shapes.push(makeShape(outerRng, center, 4.4));
+
   const tiles = new Map<number, Tile>();
-  for (let r = -18; r <= 16; r++) {
-    for (let q = -16 - Math.ceil(r / 2); q <= 34 - Math.floor(r / 2); q++) {
+  for (let r = -22; r <= 18; r++) {
+    for (let q = -16 - Math.ceil(r / 2); q <= 36 - Math.floor(r / 2); q++) {
       const w = toWorld({ q, r });
       let land = -1;
       shapes.forEach((s, i) => {
@@ -89,8 +97,27 @@ export function generateMap(seed: number): GeneratedMap {
   }
 
   const lands: Land[] = [
-    { id: 0, center: homeCenter, reached: true, neighborSpots: [], spawned: 0, timer: 0 },
-    { id: 1, center: farCenter, reached: false, neighborSpots: [], spawned: 0, timer: 0 },
+    {
+      name: 'Home',
+      specialty: 'Balanced',
+      id: 0,
+      center: homeCenter,
+      reached: true,
+      neighborSpots: [],
+      spawned: 0,
+      timer: 0,
+    },
+    {
+      name: 'Harbor',
+      specialty: 'Rich deposits',
+      id: 1,
+      center: farCenter,
+      reached: false,
+      neighborSpots: [],
+      spawned: 0,
+      timer: 0,
+    },
+    ...outposts.map((o, i) => ({ ...o, id: i + 2, reached: false, neighborSpots: [], spawned: 0, timer: 0 })),
   ];
 
   const reserved = new Set<number>();
@@ -107,10 +134,7 @@ export function generateMap(seed: number): GeneratedMap {
     shuffle(
       rng,
       [...tiles.values()].filter(
-        (t) =>
-          t.land === land &&
-          distance(t, lands[land].center) >= minDist &&
-          !reserved.has(hkey(t.q, t.r)),
+        (t) => t.land === land && distance(t, lands[land].center) >= minDist && !reserved.has(hkey(t.q, t.r)),
       ),
     );
 
@@ -157,5 +181,11 @@ export function generateMap(seed: number): GeneratedMap {
   placePatches(1, 'grove', false, [0.95, 0.88, 0.7]);
   placePatches(1, 'wellspring', false, [0.98, 0.86, 0.72]);
 
-  return { tiles, lands, nest: homeCenter };
+  placePatches(2, 'spring', false, [1, 1, 0.95]);
+  placePatches(2, 'shell', true, [0.9]);
+  placePatches(3, 'wellspring', false, [1, 1, 0.95]);
+  placePatches(3, 'grove', false, [0.9]);
+  placePatches(4, 'grove', false, [1, 0.95]);
+  placePatches(4, 'shell', true, [1, 0.95]);
+  return { tiles, lands, hub: homeCenter };
 }

@@ -81,7 +81,7 @@ function goodMat(good: Good): THREE.MeshLambertMaterial {
   let m = goodMats.get(good);
   if (!m) {
     m = new THREE.MeshLambertMaterial({ color: GOOD_COLORS[good] });
-    if (good === 'glow' || good === 'ember' || good === 'comfort') {
+    if (good === 'charge' || good === 'battery' || good === 'streams') {
       m.emissive = new THREE.Color(GOOD_COLORS[good]).multiplyScalar(0.25);
     }
     goodMats.set(good, m);
@@ -93,23 +93,23 @@ export function makeGood(good: Good): THREE.Mesh {
   let geo: THREE.BufferGeometry = G.sphere;
   let s: [number, number, number] = [0.11, 0.11, 0.11];
   switch (good) {
-    case 'fiber':
-    case 'murmur':
+    case 'silica':
+    case 'content':
       geo = G.capsule;
       s = [0.16, 0.1, 0.16];
       break;
-    case 'thread':
+    case 'fiber':
       geo = G.torus;
       s = [0.09, 0.09, 0.09];
       break;
-    case 'fittings':
+    case 'hardware':
       geo = G.box;
       s = [0.2, 0.13, 0.17];
       break;
-    case 'ember':
+    case 'battery':
       s = [0.12, 0.09, 0.12];
       break;
-    case 'pearl':
+    case 'copper':
       s = [0.1, 0.1, 0.1];
       break;
   }
@@ -143,11 +143,11 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
     outSlots: [],
   };
   if (kind !== 'neighbor') {
-    const plate = makePlate(family, kind === 'nest' ? 0.95 : 0.7);
+    const plate = makePlate(family, kind === 'hub' ? 0.95 : 0.7);
     plate.name = 'plate';
     glyph.root.add(plate);
   }
-  glyph.root.add(makeShadow(kind === 'nest' ? 1.7 : 1.2, 0.075));
+  glyph.root.add(makeShadow(kind === 'hub' ? 1.7 : 1.2, 0.075));
   glyph.body.name = 'body';
   glyph.body.position.y = kind === 'neighbor' ? 0 : 0.07;
   glyph.root.add(glyph.body);
@@ -155,89 +155,136 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2, input?: Good,
   const C = GOOD_COLORS;
 
   switch (kind) {
-    case 'nest':
-      part(glyph, G.dome, P.clay, [0, 0, 0], [0.68, 0.62, 0.68]);
-      part(glyph, G.torus, P.cream, [0, 0.62, 0], [0.22, 0.22, 0.22], [Math.PI / 2, 0, 0]);
-      part(glyph, G.sphere, P.accent, [0, 0.66, 0], [0.1, 0.1, 0.1]);
-      part(glyph, G.dome, P.ink, [0.28, 0.0, 0.52], [0.16, 0.24, 0.1]);
+    case 'hub':
+      part(glyph, G.cyl, P.cream, [0, 0.17, 0], [0.65, 0.34, 0.65]);
+      part(glyph, G.torus, P.ink, [0, 0.27, 0], [0.59, 0.59, 0.4], [Math.PI / 2, 0, 0]);
+      part(glyph, G.dome, P.clay, [0, 0.29, 0], [0.72, 0.52, 0.72]);
+      part(glyph, G.torus, P.cream, [0, 0.79, 0], [0.21, 0.21, 0.22], [Math.PI / 2, 0, 0]);
+      part(glyph, G.cyl, P.ink, [0, 0.98, 0], [0.045, 0.39, 0.045]);
+      part(glyph, G.sphere, P.accent, [0, 1.21, 0], [0.12, 0.12, 0.12]);
+      part(glyph, G.dome, P.ink, [0.28, 0.0, 0.55], [0.16, 0.28, 0.13]);
+      part(glyph, G.sphere, C.charge, [-0.25, 0.37, 0.61], [0.16, 0.14, 0.1]).name = 'beacon';
       break;
-    case 'store':
+    case 'datacenter':
+      for (let i = 0; i < 4; i++) {
+        part(glyph, G.box, i % 2 ? P.ink : C.content, [0, 0.14 + i * 0.235, 0], [0.79, 0.2, 0.62]);
+        part(glyph, G.sphere, C.streams, [0.25, 0.14 + i * 0.235, 0.315], [0.045, 0.045, 0.04]);
+      }
+      break;
+    case 'cooler':
+      part(glyph, G.cone, P.cream, [0, 0.53, 0], [0.54, 1.06, 0.54]);
+      part(glyph, G.cyl, P.accent, [0, 0.74, 0], [0.32, 0.45, 0.32]);
+      part(glyph, G.torus, P.cream, [0, 0.95, 0], [0.31, 0.31, 0.25], [Math.PI / 2, 0, 0]);
+      part(glyph, G.cyl, P.ink, [0, 0.96, 0], [0.25, 0.03, 0.25]);
+      break;
+    case 'lab':
+      part(glyph, G.cyl, P.cream, [0, 0.16, 0], [0.47, 0.32, 0.47]);
+      part(glyph, G.dome, C.bits, [0, 0.31, 0], [0.49, 0.47, 0.49]);
+      part(glyph, G.torus, P.ink, [0, 0.35, 0], [0.46, 0.46, 0.22], [Math.PI / 2, 0, 0]);
+      part(glyph, G.sphere, P.accent, [0, 1, 0], [0.12, 0.12, 0.12]).name = 'beacon';
+      break;
+    case 'recycler':
+      part(glyph, G.cyl, P.leafDark, [0, 0.22, 0], [0.42, 0.44, 0.42]);
+      part(glyph, G.torus, C.streams, [0, 0.48, 0], [0.44, 0.44, 0.4], [Math.PI / 2, 0, 0]);
+      part(glyph, G.torus, P.cream, [0, 0.64, 0], [0.255, 0.255, 0.25], [0, 0, 0.28]);
+      part(glyph, G.box, C.streams, [0, 0.64, 0], [0.42, 0.09, 0.1]).name = 'wheel';
+      break;
+    case 'fiberworks':
+      part(glyph, G.cyl, P.ink, [0, 0.38, 0], [0.27, 0.76, 0.27]);
+      for (let i = 0; i < 5; i++)
+        part(
+          glyph,
+          G.torus,
+          i === 0 || i === 4 ? C.copper : C.fiber,
+          [0, 0.12 + i * 0.14, 0],
+          [i % 4 === 0 ? 0.44 : 0.33, i % 4 === 0 ? 0.44 : 0.33, 0.29],
+          [Math.PI / 2, 0, 0],
+        );
+      break;
+    case 'satellite':
+      part(glyph, G.cone, P.ink, [0, 0.45, 0], [0.25, 0.9, 0.25]);
+      part(glyph, G.bowl, P.cream, [0, 0.9, 0], [0.6, 0.25, 0.6], [0, 0, -0.6]);
+      part(glyph, G.cyl, P.softInk, [0.09, 1, 0], [0.04, 0.56, 0.04], [0, 0, -0.6]);
+      part(glyph, G.sphere, P.accent, [0.28, 1.28, 0], [0.12, 0.12, 0.12]).name = 'beacon';
+      break;
+    case 'cache':
       part(glyph, G.cyl, P.softInk, [0, 0.25, 0], [0.46, 0.5, 0.46]);
       part(glyph, G.cyl, P.cream, [0, 0.54, 0], [0.52, 0.08, 0.52]);
-      part(glyph, G.sphere, P.cream, [0, 0.62, 0], [0.12, 0.08, 0.12]);
+      part(glyph, G.sphere, C.charge, [0, 0.62, 0], [0.12, 0.08, 0.12]).name = 'beacon';
       break;
-    case 'lodging':
+    case 'hotspot':
       part(glyph, G.dome, P.clay, [0, 0, 0], [0.32, 0.24, 0.32]);
       part(glyph, G.capsule, P.softInk, [0, 0.5, 0], [0.08, 0.6, 0.08]);
-      part(glyph, G.sphere, P.accent, [0, 0.92, 0], [0.1, 0.1, 0.1]);
+      part(glyph, G.sphere, P.accent, [0, 0.92, 0], [0.1, 0.1, 0.1]).name = 'beacon';
       part(glyph, G.thinRing, P.leaf, [0, 0.7, 0], [0.22, 0.22, 0.22], [Math.PI / 2, 0, 0]);
       part(glyph, G.thinRing, P.leaf, [0, 0.82, 0], [0.34, 0.34, 0.34], [Math.PI / 2, 0, 0]);
       break;
-    case 'gatherer':
+    case 'solarPanel':
       part(glyph, G.cyl, P.softInk, [0, 0.2, 0], [0.06, 0.4, 0.06]);
       part(glyph, G.box, 0x4a5f86, [0, 0.46, 0], [0.8, 0.05, 0.56], [-0.5, 0, 0]);
-      part(glyph, G.box, C.glow, [0, 0.47, 0.01], [0.74, 0.03, 0.04], [-0.5, 0, 0]);
-      part(glyph, G.sphere, C.glow, [0.3, 0.75, -0.2], [0.1, 0.1, 0.1]);
+      part(glyph, G.box, C.charge, [0, 0.47, 0.01], [0.74, 0.03, 0.04], [-0.5, 0, 0]);
+      part(glyph, G.sphere, C.charge, [0.3, 0.75, -0.2], [0.1, 0.1, 0.1]);
       break;
-    case 'kiln':
-      part(glyph, G.capsule, C.ember, [-0.2, 0.42, 0], [0.24, 0.5, 0.24]);
+    case 'batteryWorks':
+      part(glyph, G.capsule, C.battery, [-0.2, 0.42, 0], [0.24, 0.5, 0.24]);
       part(glyph, G.capsule, P.clay, [0.2, 0.36, 0], [0.24, 0.38, 0.24]);
       part(glyph, G.cyl, P.ink, [-0.2, 0.84, 0], [0.07, 0.08, 0.07]);
       part(glyph, G.cyl, P.ink, [0.2, 0.68, 0], [0.07, 0.08, 0.07]);
       part(glyph, G.box, P.softInk, [0, 0.06, 0], [0.8, 0.12, 0.45]);
       break;
-    case 'heart': {
+    case 'powerStation': {
       part(glyph, G.cone, P.ink, [0, 0.25, 0], [0.32, 0.5, 0.32]);
       const core = part(glyph, G.sphere, P.accent, [0, 0.72, 0], [0.34, 0.34, 0.34]);
-      core.name = 'heart';
+      core.name = 'powerStation';
       glyph.heartMat = core.material as THREE.MeshLambertMaterial;
-      part(glyph, G.thinRing, C.glow, [0, 0.72, 0], [0.52, 0.52, 0.52], [Math.PI / 2 - 0.4, 0, 0.3]);
+      part(glyph, G.thinRing, C.charge, [0, 0.72, 0], [0.52, 0.52, 0.52], [Math.PI / 2 - 0.4, 0, 0.3]);
       break;
     }
-    case 'picker':
+    case 'sifter':
       part(glyph, G.cone, P.softInk, [0, 0.55, 0], [0.38, 0.5, 0.38], [Math.PI, 0, 0]);
       part(glyph, G.cyl, P.clay, [0, 0.85, 0], [0.4, 0.08, 0.4]);
       part(glyph, G.cyl, P.ink, [0, 0.18, 0], [0.06, 0.2, 0.06]);
-      part(glyph, G.dome, C.fiber, [0, 0, 0], [0.34, 0.12, 0.34]);
+      part(glyph, G.dome, C.silica, [0, 0, 0], [0.34, 0.12, 0.34]);
       break;
-    case 'loom':
+    case 'glassworks':
       part(glyph, G.capsule, P.clay, [-0.32, 0.4, 0], [0.12, 0.5, 0.12]);
       part(glyph, G.capsule, P.clay, [0.32, 0.4, 0], [0.12, 0.5, 0.12]);
-      part(glyph, G.torus, C.thread, [0, 0.5, 0], [0.24, 0.24, 0.5]);
+      part(glyph, G.torus, C.fiber, [0, 0.5, 0], [0.24, 0.24, 0.5]);
+      part(glyph, G.box, P.cream, [0, 0.5, 0], [0.43, 0.06, 0.06]).name = 'wheel';
       break;
-    case 'bench':
+    case 'workshop':
       part(glyph, G.box, P.clay, [0, 0.2, 0], [0.9, 0.24, 0.55]);
       part(glyph, G.capsule, P.softInk, [-0.3, 0.06, 0], [0.1, 0.06, 0.1]);
       part(glyph, G.capsule, P.softInk, [0.3, 0.06, 0], [0.1, 0.06, 0.1]);
-      part(glyph, G.box, C.fittings, [0.1, 0.4, 0], [0.26, 0.16, 0.22]);
-      part(glyph, G.torus, C.thread, [-0.22, 0.38, 0], [0.1, 0.1, 0.1], [Math.PI / 2, 0, 0]);
+      part(glyph, G.box, C.hardware, [0.1, 0.4, 0], [0.26, 0.16, 0.22]);
+      part(glyph, G.torus, C.fiber, [-0.22, 0.38, 0], [0.1, 0.1, 0.1], [Math.PI / 2, 0, 0]);
       break;
-    case 'listener':
+    case 'recorder':
       part(glyph, G.sphere, P.softInk, [0, 0.2, 0], [0.24, 0.2, 0.24]);
-      part(glyph, G.cone, C.whisper, [0, 0.62, 0.05], [0.36, 0.6, 0.36], [Math.PI * 0.85, 0, 0]);
+      part(glyph, G.cone, C.bits, [0, 0.62, 0.05], [0.36, 0.6, 0.36], [Math.PI * 0.85, 0, 0]);
       break;
-    case 'weaver':
+    case 'editor':
       part(glyph, G.cyl, P.softInk, [0, 0.08, 0], [0.32, 0.16, 0.32]);
-      part(glyph, G.knot, C.murmur, [0, 0.6, 0], [1.1, 1.1, 1.1]);
+      part(glyph, G.knot, C.content, [0, 0.6, 0], [1.1, 1.1, 1.1]);
       break;
-    case 'hearth':
+    case 'streamer':
       part(glyph, G.cyl, P.softInk, [0, 0.22, 0], [0.07, 0.44, 0.07]);
       part(glyph, G.bowl, P.cream, [0, 0.62, 0.05], [0.42, 0.22, 0.42], [-0.7, 0, 0]);
       part(glyph, G.capsule, P.softInk, [0, 0.72, 0.2], [0.04, 0.22, 0.04], [-0.7, 0, 0]);
-      part(glyph, G.sphere, C.comfort, [0, 0.84, 0.32], [0.1, 0.1, 0.1]);
+      part(glyph, G.sphere, C.streams, [0, 0.84, 0.32], [0.1, 0.1, 0.1]);
       break;
     case 'diver':
-      part(glyph, G.capsule, C.pearl, [0, 0.5, 0], [0.24, 0.5, 0.24], [0, 0, 0.35]);
+      part(glyph, G.capsule, C.copper, [0, 0.5, 0], [0.24, 0.5, 0.24], [0, 0, 0.35]);
       part(glyph, G.torus, P.ink, [0.04, 0.5, 0], [0.26, 0.26, 0.26], [Math.PI / 2, 0, 0]);
       part(glyph, G.sphere, P.deep, [0, 0.08, 0], [0.3, 0.1, 0.3]);
       break;
-    case 'spanworks':
+    case 'cableYard':
       part(glyph, G.box, P.softInk, [0, 0.1, 0], [0.95, 0.2, 0.6]);
       part(glyph, G.arch, P.accent, [0, 0.2, 0], [0.42, 0.55, 0.42]);
-      part(glyph, G.sphere, C.pearl, [0, 0.82, 0], [0.12, 0.12, 0.12]);
+      part(glyph, G.sphere, C.copper, [0, 0.82, 0], [0.12, 0.12, 0.12]);
       break;
     case 'neighbor':
-      part(glyph, G.sphere, C.comfort, [0, 0.28, 0], [0.3, 0.27, 0.3]);
+      part(glyph, G.sphere, C.streams, [0, 0.28, 0], [0.3, 0.27, 0.3]);
       part(glyph, G.sphere, P.cream, [0, 0.66, 0], [0.17, 0.17, 0.17]);
       part(glyph, G.sphere, P.ink, [0.07, 0.7, 0.14], [0.025, 0.035, 0.02]);
       part(glyph, G.sphere, P.ink, [-0.07, 0.7, 0.14], [0.025, 0.035, 0.02]);
@@ -305,7 +352,7 @@ export function makePatchGlyph(kind: PatchKind, seed: number): THREE.Group {
       const ring = add(G.torus, 0xfff4cc, [0, 0.12, 0], [0.32, 0.32, 0.32]);
       ring.rotation.x = Math.PI / 2;
       ring.userData.ripple = true;
-      const sun = glowing(add(G.sphere, GOOD_COLORS.glow, [0, 0.36, 0], [0.22, 0.22, 0.22]), GOOD_COLORS.glow, 0.5);
+      const sun = glowing(add(G.sphere, GOOD_COLORS.charge, [0, 0.36, 0], [0.22, 0.22, 0.22]), GOOD_COLORS.charge, 0.5);
       sun.name = 'sun';
       sun.userData.bobble = 0;
       sun.userData.baseY = sun.position.y;
@@ -315,7 +362,7 @@ export function makePatchGlyph(kind: PatchKind, seed: number): THREE.Group {
         const a = (i / 8) * Math.PI * 2;
         const ray = add(
           G.capsule,
-          GOOD_COLORS.glow,
+          GOOD_COLORS.charge,
           [Math.cos(a) * 0.38, 0.36, Math.sin(a) * 0.38],
           [0.05, 0.1, 0.05],
           rayMins[i],
@@ -349,7 +396,7 @@ export function makePatchGlyph(kind: PatchKind, seed: number): THREE.Group {
         const a = seed * 0.6 + i * 1.55;
         const d = add(
           G.sphere,
-          i % 2 ? GOOD_COLORS.murmur : GOOD_COLORS.whisper,
+          i % 2 ? GOOD_COLORS.content : GOOD_COLORS.bits,
           [Math.cos(a) * (0.16 + i * 0.03), 0.28 + i * 0.06, Math.sin(a) * (0.16 + i * 0.03)],
           [0.1 + i * 0.008, 0.1 + i * 0.008, 0.1 + i * 0.008],
           mins[i],
@@ -360,17 +407,23 @@ export function makePatchGlyph(kind: PatchKind, seed: number): THREE.Group {
       break;
     }
     case 'shell': {
-      const cones: { pos: [number, number, number]; scale: [number, number, number]; rot: number; color: number; min: number }[] = [
-        { pos: [0, 0.28, 0], scale: [0.2, 0.52, 0.2], rot: 0.15, color: GOOD_COLORS.pearl, min: 0 },
+      const cones: {
+        pos: [number, number, number];
+        scale: [number, number, number];
+        rot: number;
+        color: number;
+        min: number;
+      }[] = [
+        { pos: [0, 0.28, 0], scale: [0.2, 0.52, 0.2], rot: 0.15, color: GOOD_COLORS.copper, min: 0 },
         { pos: [-0.22, 0.24, 0.08], scale: [0.16, 0.4, 0.16], rot: 0.4, color: 0xe8a77a, min: 0.36 },
-        { pos: [0.22, 0.22, 0.1], scale: [0.14, 0.36, 0.14], rot: -0.45, color: GOOD_COLORS.pearl, min: 0.52 },
+        { pos: [0.22, 0.22, 0.1], scale: [0.14, 0.36, 0.14], rot: -0.45, color: GOOD_COLORS.copper, min: 0.52 },
         { pos: [0.06, 0.2, -0.24], scale: [0.12, 0.3, 0.12], rot: -0.15, color: 0xe8a77a, min: 0.7 },
-        { pos: [-0.08, 0.18, 0.26], scale: [0.11, 0.26, 0.11], rot: 0.55, color: GOOD_COLORS.pearl, min: 0.86 },
+        { pos: [-0.08, 0.18, 0.26], scale: [0.11, 0.26, 0.11], rot: 0.55, color: GOOD_COLORS.copper, min: 0.86 },
       ];
       for (const c of cones) {
         const m = add(G.cone, c.color, c.pos, c.scale, c.min);
         m.rotation.z = c.rot;
-        m.userData.glint = Math.random() * 6;
+        m.userData.glint = c.rot * 8 + seed;
       }
       break;
     }
@@ -392,7 +445,9 @@ export function updatePatchGlyph(g: THREE.Group, wealth: number): void {
   });
   const sun = g.userData.sun as THREE.Mesh | undefined;
   if (sun) {
-    (sun.material as THREE.MeshLambertMaterial).emissive.setHex(GOOD_COLORS.glow).multiplyScalar(0.18 + wealth * 0.42);
+    (sun.material as THREE.MeshLambertMaterial).emissive
+      .setHex(GOOD_COLORS.charge)
+      .multiplyScalar(0.18 + wealth * 0.42);
   }
 }
 
@@ -400,17 +455,25 @@ export function makeCrew(): THREE.Group {
   const g = new THREE.Group();
   const body = new THREE.Group();
   body.name = 'body';
-  const add = (geo: THREE.BufferGeometry, color: number, pos: [number, number, number], scale: [number, number, number]) => {
+  const add = (
+    geo: THREE.BufferGeometry,
+    color: number,
+    pos: [number, number, number],
+    scale: [number, number, number],
+  ) => {
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
     mesh.position.set(...pos);
     mesh.scale.set(...scale);
     body.add(mesh);
     return mesh;
   };
-  add(G.sphere, GOOD_COLORS.comfort, [0, 0.28, 0], [0.22, 0.2, 0.22]);
+  add(G.sphere, GOOD_COLORS.streams, [0, 0.28, 0], [0.22, 0.2, 0.22]);
   add(G.sphere, PALETTE.cream, [0, 0.54, 0], [0.13, 0.13, 0.13]);
   add(G.sphere, PALETTE.ink, [0.05, 0.57, 0.11], [0.02, 0.028, 0.016]);
   add(G.sphere, PALETTE.ink, [-0.05, 0.57, 0.11], [0.02, 0.028, 0.016]);
+  add(G.capsule, PALETTE.cream, [0.2, 0.29, 0.07], [0.096, 0.112, 0.096]).name = 'arm';
+  add(G.dome, PALETTE.clay, [0, 0.63, 0], [0.15, 0.08, 0.15]);
+  add(G.cyl, PALETTE.clay, [0, 0.62, 0.04], [0.16, 0.024, 0.16]);
   const phone = new THREE.Mesh(G.box, new THREE.MeshLambertMaterial({ color: PALETTE.ink }));
   phone.name = 'phone';
   phone.scale.set(0.07, 0.12, 0.018);
@@ -418,14 +481,15 @@ export function makeCrew(): THREE.Group {
   phone.rotation.z = -0.4;
   phone.visible = false;
   body.add(phone);
-  const glow = new THREE.Mesh(G.box, new THREE.MeshBasicMaterial({ color: GOOD_COLORS.comfort }));
-  glow.scale.set(0.05, 0.08, 0.01);
-  glow.position.set(0, 0.01, 0.012);
-  phone.add(glow);
+  const charge = new THREE.Mesh(G.box, new THREE.MeshBasicMaterial({ color: GOOD_COLORS.streams }));
+  charge.scale.set(0.75, 0.81, 0.18);
+  charge.position.set(0, 0.01, 0.55);
+  phone.add(charge);
   g.add(body);
   g.add(makeShadow(0.55));
   g.userData.body = body;
   g.userData.phone = phone;
+  g.userData.arm = body.getObjectByName('arm');
   return g;
 }
 
@@ -439,16 +503,15 @@ const junctionCoreMat = new THREE.MeshLambertMaterial({ color: PALETTE.cream });
 export function makeJunction(): THREE.Group {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(G.torus, junctionMat);
-  ring.scale.set(0.18, 0.18, 0.18);
+  ring.scale.set(0.24, 0.24, 0.24);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.06;
   g.add(ring);
   const core = new THREE.Mesh(G.sphere, junctionCoreMat);
-  core.scale.set(0.08, 0.05, 0.08);
+  core.scale.set(0.15, 0.09, 0.15);
   core.position.y = 0.06;
   g.add(core);
   return g;
 }
 
 export const SHARED = G;
-

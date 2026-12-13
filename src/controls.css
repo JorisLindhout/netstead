@@ -1,0 +1,173 @@
+.dock,
+.desk {
+  color: var(--ink);
+  font-family: inherit;
+  line-height: 1.4;
+}
+.dock {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left));
+  top: clamp(125px, 24vh, 220px);
+  display: grid;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid #fff8;
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  background: var(--panel);
+}
+.dock button,
+.desk button {
+  cursor: pointer;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  background: transparent;
+  border-radius: 20px;
+  padding: 9px 13px;
+}
+.dock button {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  padding: 0;
+}
+.dock button:hover,
+.desk button:hover {
+  background: #425b5814;
+}
+.dock svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+}
+.desk {
+  width: min(408px, 94vw);
+  background: #fff8ea;
+  padding: 20px;
+  border: 1px solid #fff;
+  border-radius: 26px;
+  box-shadow: 0 18px 80px #20373940;
+  max-height: 88dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  font-size: 14px;
+}
+.desk::backdrop {
+  background: #17323947;
+  backdrop-filter: blur(3px);
+}
+.desk header,
+.desk section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.desk section {
+  padding: 10px 0;
+  border-top: 1px solid #55665826;
+}
+.desk h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.desk header {
+  margin-bottom: 12px;
+}
+.desk button {
+  background: #eae7d9;
+  font-size: 13px;
+}
+.desk small,
+.desk p {
+  color: #54615f;
+  line-height: 1.5;
+  font-size: 13px;
+}
+.desk small {
+  display: block;
+  font-weight: 500;
+}
+.desk button.active,
+.dock button.active {
+  background: #245856;
+  color: white;
+}
+.desk .row {
+  width: 100%;
+  text-align: left;
+  border-radius: 14px;
+  margin: 2px 0;
+}
+.desk .active small {
+  color: #e6f6ee;
+}
+.desk canvas {
+  width: 100%;
+  border-radius: 16px;
+  cursor: crosshair;
+}
+.desk button:focus-visible,
+.dock button:focus-visible {
+  outline: 3px solid #dc8434;
+}
+@media (max-height: 550px) {
+  .dock {
+    top: 75px;
+    gap: 1px;
+  }
+  .dock button {
+    height: 32px;
+    width: 32px;
+  }
+}
+@media (max-width: 550px) {
+  .dock {
+    left: 6px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .dock button {
+    width: 35px;
+    height: 35px;
+  }
+}
+.dock[hidden] {
+  display: none;
+}
+.land-banner {
+  position: fixed;
+  top: 36%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 14px 26px;
+  background: #22544c;
+  color: #fff3c2;
+  box-shadow: var(--shadow);
+  border-radius: 42px;
+  pointer-events: none;
+  font-size: clamp(16px, 3vw, 28px);
+  font-weight: 800;
+  white-space: nowrap;
+  animation: welcome 3.2s ease-in-out both;
+}
+@keyframes welcome {
+  0%,
+  100% {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  12%,
+  85% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}

@@ -15,7 +15,10 @@ import {
 import { type Hex, adjacent, eq, line, neighbors, toWorld } from './hex';
 import { Input } from './input';
 import { Renderer } from './render/renderer';
-import { World, type Building } from './sim/world';
+import { controls } from './controls';
+import { openIsland } from './persistence';
+import { History, type Command } from './session';
+import { type Building } from './sim/world';
 import { Hud, type ToolId } from './ui/hud';
 
 type Selection =
@@ -25,17 +28,19 @@ type Selection =
   | { kind: 'patch'; q: number; r: number };
 
 const params = new URLSearchParams(location.search);
-const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e9);
+const island = openIsland(params);
 document.title = copy.title;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
-const world = new World(seed);
+const { world } = island;
+const orders = new History(world);
 const { loadModels } = await import('./render/prefabs');
 await loadModels();
 const demo = params.get('demo');
-if (import.meta.env.DEV && (demo === 'home' || demo === 'span' || demo === 'wide')) {
+if (import.meta.env.DEV && (demo === 'home' || demo === 'span' || demo === 'wide' || demo === 'archipelago')) {
   const { autobuild } = await import('./dev/autobuild');
   autobuild(world, demo, (s) => console.info('[demo]', s));
+  world.events.length = 0;
 }
 const renderer = new Renderer(canvas, world);
 
@@ -48,6 +53,7 @@ let highlightKey = '';
 
 const hud = new Hud(document.getElementById('hud')!, {
   selectTool(id) {
+    renderer.setBlueprint(null, null, false);
     tool = id;
     hud.setTool(id);
     if (id !== 'look') select(null);
@@ -59,15 +65,87 @@ const hud = new Hud(document.getElementById('hud')!, {
   },
   action(name) {
     const b = selection?.kind === 'building' ? world.buildings.get(selection.id) : undefined;
+    if (name.startsWith('follow:')) {
+      const id = Number(name.slice(7));
+      if (!world.allItems().some((f) => f.item.id === id)) return hud.toast('Already delivered');
+      select(null);
+      renderer.followItem = id;
+      return hud.toast('Following cargo · pan to stop');
+    }
+    if (name === 'cache' && b) return order({ type: 'cache', id: b.id });
+    if ((name === 'express' || name === 'cargo') && selection?.kind === 'segment')
+      return order({ type: name, id: selection.id });
+    if (name.startsWith('segment:')) return select({ kind: 'segment', id: Number(name.slice(8)) });
+    if (name.startsWith('inspect:')) return inspect(Number(name.slice(8)));
+    if (name === 'recover') return order({ type: 'recover' });
+    if (name === 'priority' && b) return order({ type: 'priority', id: b.id });
     if (name === 'close') return select(null);
-    if (name === 'upgrade' && b) return report(world.upgrade(b));
+    if (name === 'upgrade' && b) return order({ type: 'upgrade', id: b.id });
     if (name === 'clear') {
-      const h = selectionHex();
-      if (h) report(world.demolishAt(h));
+      if (selection?.kind === 'segment') {
+        if (confirm('Remove this Link? Its Nodes will stay in place.')) order({ type: 'unlink', id: selection.id });
+      } else {
+        const h = selectionHex();
+        if (h) clearAt(h);
+      }
       select(null);
     }
   },
 });
+
+hud.setWorld(world);
+const desk = controls(world, renderer, {
+  inspect,
+  priority: (id) => order({ type: 'priority', id }),
+  save: () => hud.toast(island.save() ? 'Island saved' : island.demo ? 'Demos are temporary' : 'Save unavailable'),
+  restart: island.restart,
+  list: island.list,
+  load: island.load,
+  rewind(redo) {
+    if (!orders.rewind(redo)) return hud.toast(redo ? 'Nothing to redo' : 'Nothing to undo');
+    select(null);
+    highlightKey = '';
+    hud.toast(redo ? 'Order restored' : 'Rewound to before your order');
+  },
+});
+
+let saveWarning = island.failed;
+if (island.failed) hud.toast('Local save unavailable. Playing without autosave.');
+function autosave() {
+  if (world.lost || island.demo || saveWarning) return;
+  if (!island.save()) {
+    saveWarning = true;
+    hud.toast('Autosave failed. Check browser storage.');
+  }
+}
+setInterval(autosave, 20000);
+window.addEventListener('pagehide', autosave);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) autosave();
+});
+function inspect(id: number) {
+  const b = world.buildings.get(id);
+  if (!b) return;
+  const p = toWorld(b);
+  renderer.target.set(p.x, 0, p.z);
+  renderer.updateCamera();
+  select({ kind: 'building', id });
+}
+function clearAt(h: Hex) {
+  if (confirm('Clear this structure and its connections?')) order({ type: 'clear', at: h });
+}
+function order(c: Command) {
+  const err = orders.execute(c);
+  desk.audio.cue(err ? 'error' : c.type);
+  report(err);
+}
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || !(tool in BUILDINGS)) return;
+  const h = renderer.hexAt(e.clientX, e.clientY);
+  const kind = tool as BuildingKind;
+  renderer.setBlueprint(kind, h, !!h && !world.canPlace(kind, h));
+});
+canvas.addEventListener('pointerleave', () => renderer.setBlueprint(null, null, false));
 
 function report(err: string | null) {
   if (err) hud.toast(err);
@@ -75,7 +153,9 @@ function report(err: string | null) {
 }
 
 function select(s: Selection | null) {
+  renderer.followItem = null;
   selection = s;
+  renderer.focusBuilding = s?.kind === 'building' ? s.id : null;
   renderer.setSelection(selectionHex());
   refreshInspect();
 }
@@ -113,11 +193,11 @@ new Input(canvas, renderer, {
       case 'span':
         return hud.toast(copy.toast.dragSpan);
       case 'junction':
-        return report(world.placeJunction(h));
+        return order({ type: 'node', at: h });
       case 'clear':
-        return report(world.demolishAt(h));
+        return clearAt(h);
       default:
-        return report(world.placeBuilding(tool, h));
+        return order({ type: 'place', kind: tool, at: h });
     }
   },
 
@@ -152,11 +232,11 @@ new Input(canvas, renderer, {
 
   drawEnd(x, y) {
     if (drawPath) {
-      if (drawPath.length >= 2) report(world.buildPath(drawPath));
+      if (drawPath.length >= 2) order({ type: 'link', path: drawPath });
     } else if (spanFrom) {
       const h = renderer.hexAt(x, y);
       if (h && !eq(h, spanFrom)) {
-        const err = world.commissionSpan(spanFrom, h);
+        const err = orders.execute({ type: 'span', from: spanFrom, to: h });
         report(err);
         if (!err) hud.toast(copy.toast.spanPlanned);
       }
@@ -223,7 +303,9 @@ function extendPath(path: Hex[], h: Hex) {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
+    renderer.setBlueprint(null, null, false);
     tool = 'look';
     hud.setTool('look');
     hud.closeTray();
@@ -264,7 +346,7 @@ function buildingStatus(b: Building): string {
   const t = copy.inspect;
   if (b.state === 'site' || b.state === 'upgrading') {
     const verb = b.state === 'site' ? t.beingBuilt : t.upgrading;
-    if (b.got < b.need) return t.buildNeed(verb, GOOD_NAMES.fittings, b.got, b.need, connected ? '' : t.linkToNetwork);
+    if (b.got < b.need) return t.buildNeed(verb, GOOD_NAMES.hardware, b.got, b.need, connected ? '' : t.linkToNetwork);
     const stage = b.buildProgress < 0.34 ? t.scaffolding : b.buildProgress < 0.67 ? t.raisingWalls : t.fittingOut;
     return t.buildProgress(verb, stage, pct(b.buildProgress));
   }
@@ -277,31 +359,31 @@ function buildingStatus(b: Building): string {
   }
   const crew = world.crewAt(b);
   const slack = crew && crew.sat < 0.55 ? t.crewWantsStreams : '';
-  if (b.kind === 'heart') {
-    const out = b.tier === 2 ? TUNING.heartWarmthT2 : TUNING.heartWarmth;
-    return b.working ? t.heartOnline(out, b.inv.ember, slack) : t.heartOffline;
+  if (b.kind === 'powerStation') {
+    const out = b.tier === 2 ? TUNING.stationPowerT2 : TUNING.stationPower;
+    return b.working ? t.heartOnline(out, b.inv.battery, slack) : t.heartOffline;
   }
   if (def.storeCap) {
     const goods = GOODS.filter((g) => b.inv[g] > 0).map((g) => `${GOOD_NAMES[g]} ${b.inv[g]}`);
     return t.storeStock(goods.join(' · ') || t.empty, Math.round(b.charge));
   }
-  if (b.kind === 'lodging') {
-    const bunks = def.room ?? 0;
+  if (b.kind === 'hotspot') {
+    const bunks = def.capacity ?? 0;
     const here = [...world.workers.values()].filter((w) => w.home === b.id);
     const atHome = here.filter((w) => w.state === 'home').length;
     if (!here.length) return t.lodgingWaiting(bunks);
     if (atHome) return t.lodgingHome(here.length, bunks, atHome);
     return t.lodgingAtWork(here.length, bunks);
   }
-  if (b.kind === 'spanworks') {
+  if (b.kind === 'cableYard') {
     const p = world.project;
     if (!p) return t.spanworksReady;
     return t.spanworksLaying(
       pct(p.progress),
-      p.pearl,
-      TUNING.spanPearl,
-      p.fittings,
-      TUNING.spanFittings,
+      p.copper,
+      TUNING.spanCopper,
+      p.hardware,
+      TUNING.spanHardware,
       b.working && b.warm < 1 ? t.slowedPower : '',
     );
   }
@@ -329,8 +411,13 @@ function inspectHtml(): string | null {
     title = def.name + (b.tier === 2 ? copy.inspect.tier2 : '');
     status = buildingStatus(b);
     blurb = def.blurb;
-    if (world.canUpgrade(b)) actions.push(`<button data-action="upgrade">${copy.hud.upgrade(TUNING.upgradeCost)}</button>`);
-    if (b.kind !== 'nest') actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
+    if (b.state === 'site' || b.state === 'upgrading')
+      actions.push(`<button data-action="priority">${b.priority ? '★ First' : 'Prioritize'}</button>`);
+    if (b.kind === 'cache')
+      actions.push(`<button data-action="cache">Reserve · ${b.cached ? GOOD_NAMES[b.cached] : 'Auto'} ↻</button>`);
+    if (world.canUpgrade(b))
+      actions.push(`<button data-action="upgrade">${copy.hud.upgrade(TUNING.upgradeCost)}</button>`);
+    if (b.kind !== 'hub') actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
   } else if (selection.kind === 'junction') {
     const j = world.junctions.get(selection.id);
     if (!j) return null;
@@ -340,14 +427,18 @@ function inspectHtml(): string | null {
       ? copy.inspect.goodsQueued(j.items.length) + (j.items.length >= 6 ? copy.inspect.congested : '')
       : copy.inspect.nodeClear;
     blurb = copy.inspect.nodeBlurb;
-    if (!door || door.kind !== 'nest') actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
+    for (const id of j.segs) actions.push(`<button data-action="segment:${id}">Link #${id}</button>`);
+    if (!door || door.kind !== 'hub')
+      actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
   } else if (selection.kind === 'segment') {
     const s = world.segments.get(selection.id);
     if (!s) return null;
     const c = s.carrier;
     const t = copy.inspect;
     const load = c.load.map((i) => GOOD_NAMES[i.good]).join(', ') || t.goodsFallback;
-    title = s.span ? t.seaCable : t.link;
+    title = (s.express ? 'Express ' : '') + (s.span ? t.seaCable : t.link) + ' #' + s.id;
+    if (!s.express) actions.push('<button data-action="express">Express · 2 Hardware</button>');
+    actions.push(`<button data-action="cargo">First · ${s.priority ? GOOD_NAMES[s.priority] : 'Auto'} ↻</button>`);
     status =
       c.blocked > 0
         ? t.carrierWaiting
@@ -362,7 +453,7 @@ function inspectHtml(): string | null {
               : c.state === 'fetch'
                 ? t.carrierFetching
                 : t.carrying(load);
-    blurb = s.span ? t.spanBlurb : t.linkBlurb(s.len);
+    blurb = (s.span ? t.spanBlurb : t.linkBlurb(s.len)) + ' Express doubles speed and adds one cargo slot.';
     if (!s.span) actions.push(`<button data-action="clear" class="soft">${t.clear}</button>`);
   } else {
     const tile = world.tile(selection);
@@ -384,9 +475,10 @@ function refreshInspect() {
   const html = inspectHtml();
   if (html === null && selection) {
     selection = null;
+    renderer.focusBuilding = null;
     renderer.setSelection(null);
   }
-  hud.showInspect(html);
+  hud.showInspect(html, selection);
 }
 
 // ------------------------------------------------------------------ hints
@@ -401,25 +493,25 @@ function currentHint(): string {
   const m = world.meters;
   const h = copy.hint;
   if (world.segments.size === 0) return h.firstLink;
-  if (!has('heart')) return h.power;
-  if (!has('bench')) return h.hardware;
-  if (!has('hearth')) return h.streams;
+  if (!has('powerStation')) return h.power;
+  if (!has('workshop')) return h.hardware;
+  if (!has('streamer')) return h.streams;
   if (world.lost) return h.riot;
   if (world.riotAge > 0) return h.riotWarn;
   if (world.stats.jobs > world.stats.neighbors) return h.emptyJobs;
-  if (m.comfort < 0.5) return h.phones;
-  if (m.warmth < 0.35) return h.lowPower;
+  if (m.joy < 0.5) return h.phones;
+  if (m.power < 0.35) return h.lowPower;
   if (m.flow < 0.4) return h.congestion;
   if (!far.reached) {
     const p = world.project;
-    if (p) return h.layingSpan(p.pearl, TUNING.spanPearl, p.fittings, TUNING.spanFittings, pct(p.progress));
-    if (has('spanworks', true)) return h.dragSpan;
-    if (m.balance >= 80) return h.humming;
+    if (p) return h.layingSpan(p.copper, TUNING.spanCopper, p.hardware, TUNING.spanHardware, pct(p.progress));
+    if (has('cableYard', true)) return h.dragSpan;
+    if (m.uptime >= 80) return h.humming;
     return h.readySpan;
   }
   if (world.stats.jobs > world.stats.staffed) return h.farEmpty;
-  if (m.comfort < 0.6) return h.farStreams;
-  if (m.balance >= 80) return h.stable;
+  if (m.joy < 0.6) return h.farStreams;
+  if (m.uptime >= 80) return h.stable;
   return h.watch;
 }
 
@@ -431,17 +523,23 @@ let last = performance.now();
 let uiTimer = 0;
 
 function retryIsland() {
-  location.href = `${location.pathname}?seed=${Math.floor(Math.random() * 1e9)}`;
+  island.restart(true);
 }
 
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (!world.lost) {
+  const simStart = performance.now();
+  if (!world.lost && !desk.paused && !document.hidden) {
     acc += dt * speed;
     let steps = 0;
     while (acc >= STEP && steps < 16) {
       world.tick(STEP);
+      if (world.riotAge > 0 && speed !== 1) hud.setSpeed((speed = 1));
+      if (world.lost) {
+        acc = 0;
+        break;
+      }
       acc -= STEP;
       steps++;
     }
@@ -449,19 +547,29 @@ function frame(now: number) {
   }
 
   for (const e of world.events.splice(0)) {
+    if (e.type === 'landReached') {
+      desk.audio.cue('land');
+      const banner = document.createElement('div');
+      banner.className = 'land-banner';
+      banner.textContent = '✦  ' + world.lands[e.land].name + ' online  ✦';
+      document.body.append(banner);
+      setTimeout(() => banner.remove(), 3200);
+    }
     if (e.type === 'toast') hud.toast(e.text);
-    if (e.type === 'riot') hud.showRiot(retryIsland);
   }
   if (world.lost) hud.showRiot(retryIsland);
 
+  const renderStart = performance.now();
   refreshHighlight();
   renderer.render(dt);
   renderer.draw();
+  desk.measure(renderStart - simStart, performance.now() - renderStart);
 
   uiTimer -= dt;
   if (uiTimer <= 0) {
     uiTimer = 0.25;
-    hud.setMeters(world.meters, world.stock('fittings'));
+    desk.update();
+    hud.setMeters(world.meters, world.stock('hardware'));
     hud.setHint(currentHint());
     refreshInspect();
   }
@@ -470,4 +578,4 @@ function frame(now: number) {
 
 requestAnimationFrame(frame);
 
-Object.assign(window, { netstead: { world, renderer } });
+if (import.meta.env.DEV) Object.assign(window, { netstead: { world, renderer } });
