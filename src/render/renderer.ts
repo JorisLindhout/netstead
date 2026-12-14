@@ -609,6 +609,7 @@ export class Renderer {
       const g = makeCarrier(s.id);
       if (s.span) g.add(this.crewLaunch());
       g.userData.phase = Math.random() * 6;
+      g.userData.lastPos = s.carrier.pos;
       g.userData.baseScale = s.span ? 1.35 : 1;
       g.position.copy(this.segmentPoint(s, s.carrier.pos));
       this.scene.add(g);
@@ -685,9 +686,11 @@ export class Renderer {
       const s = w.segments.get(id)!;
       const c = s.carrier;
       const pos = this.segmentPoint(s, c.pos);
-      const pace = moodPace(c.sat);
+      // Pace the gait by actual travel, including half speed and pause.
+      const travel = Math.abs(c.pos - g.userData.lastPos) * s.len;
+      g.userData.lastPos = c.pos;
       if (c.moving) {
-        g.userData.phase += dt * (s.span ? 6 : 11) * pace;
+        g.userData.phase += travel * (s.express ? 5 : 9);
         const ahead = this.segmentPoint(s, THREE.MathUtils.clamp(c.pos + (c.end ? 0.04 : -0.04), 0, 1));
         const dx = ahead.x - pos.x;
         const dz = ahead.z - pos.z;

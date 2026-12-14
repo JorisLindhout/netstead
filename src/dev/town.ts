@@ -180,6 +180,12 @@ export function townDemo(w: World, name: string): Hex {
     for (let i = 0; i < Math.floor(l.weather!.duration * 0.32); i++) tickIncidents(w);
   }
   serve(w, 0);
+  if (metro || name === 'city') {
+    // Only the backbone needs Express. Keep neighborhood carriers at walking speed.
+    for (const link of w.segments.values()) {
+      link.express = link.span || (l.links.get(link.id)?.load ?? 0) >= 12;
+    }
+  }
   if (branch && name !== 'congestion') {
     damage(w, branch.cut, 'Fiber cut');
     if (name === 'repair') tickIncidents(w);

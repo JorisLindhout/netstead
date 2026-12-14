@@ -35,7 +35,7 @@ The first crossing unlocks the Data Center, Cooling Tower, Research Lab, Recycli
 ## Controls
 
 - Drag open ground to pan, pinch or scroll to zoom. Right or middle drag also pans. Escape cancels a tool. Keys 1–5 toggle the construction groups.
-- Space pauses. The speed chip cycles 1×, 2× and 4×. A riot warning returns the simulation to 1×.
+- Space pauses. The speed chip cycles 1×, 2×, 4× and ½×. City and Metropolis demos start at ½×. A riot warning cancels fast-forward.
 - Inspect a Node to select even a one-hex Link. Express costs two Hardware and doubles speed with one extra cargo slot. Cycle the priority button to favor a good. Set a Warehouse reserve to keep a chosen good nearby.
 - Tap a shipment in an inspector to follow it. Pan to stop. Inspect a supplier to center it.
 - Use the side controls for network layers, the map, production and construction reports, saves, graphics, difficulty and sound. Audio starts on the first interaction. The speaker button remembers your mute preference. The map and reports pause the simulation.

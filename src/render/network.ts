@@ -201,7 +201,7 @@ export class Network {
     for (const s of world.segments.values()) {
       const c = s.carrier;
       if (!c.load.length || !c.moving || s.span) continue;
-      const progress = (world.time * 1.6 + s.id * 0.45) % s.len;
+      const progress = (world.time * 0.78 + s.id * 0.45) % s.len;
       const d = c.end ? progress : s.len - progress;
       const i = Math.min(s.len - 1, Math.floor(d));
       const a = toWorld(s.path[i]),

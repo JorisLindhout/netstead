@@ -69,7 +69,8 @@ if (demoFocus) {
 
 let tool: ToolId = 'look';
 let selection: Selection | null = null;
-let speed = 1;
+// Start busy showcase towns at a pace where Express carriers are easy to follow.
+let speed = demoFocus && (demo === 'city' || demo === 'metropolis') ? 0.5 : 1;
 let drawPath: Hex[] | null = null;
 let spanFrom: Hex | null = null;
 let highlightKey = '';
@@ -83,7 +84,7 @@ const hud = new Hud(document.getElementById('hud')!, {
     highlightKey = '';
   },
   cycleSpeed() {
-    speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
+    speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 0.5 : 1;
     hud.setSpeed(speed);
   },
   action(name) {
@@ -121,6 +122,7 @@ const hud = new Hud(document.getElementById('hud')!, {
 });
 
 hud.setWorld(world);
+hud.setSpeed(speed);
 const desk = controls(world, renderer, {
   inspect,
   client: (id) => focus({ kind: 'client', id }),
@@ -682,7 +684,7 @@ function frame(now: number) {
     let steps = 0;
     while (acc >= STEP && steps < 16) {
       world.tick(STEP);
-      if (world.riotAge > 0 && speed !== 1) hud.setSpeed((speed = 1));
+      if (world.riotAge > 0 && speed > 1) hud.setSpeed((speed = 1));
       if (world.lost) {
         acc = 0;
         break;

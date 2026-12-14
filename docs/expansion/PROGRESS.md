@@ -18,3 +18,6 @@ Steady signal now checks every service second. Stormproof and Five nines pay one
 
 ## Final campus review
 Marked the reserved second tile during construction and added campus wings to demos with room. Verified eight annexes in the isolated seed 7 metropolis. Final typecheck, build, expansion and sim passed. Remaining validation is human campaign pacing across seeds and frame rates on physical low-end phones. No deployment.
+
+## Compact HUD and pacing
+Reproduced a 12px overlap in landscape. The toolbar now clears the counter by 10px at 680×390. Checked 11 Chromium sizes and speed cycling. City and Metropolis open at half speed with Express reserved for busy routes and sea crossings. Slower, sparser traffic lights and calmer resident movement apply to all maps. Regular saves still start at 1×. Typecheck, build, sim and expansion passed. Physical devices with display cutouts remain untested.

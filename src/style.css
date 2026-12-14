@@ -691,12 +691,14 @@ body {
     padding: 6px 2px;
   }
 }
-@media (max-height: 500px) {
+@media (max-height: 500px) and (min-width: 600px) {
   .hint {
     width: 45%;
     top: 8px;
     right: 23%;
   }
+}
+@media (max-height: 500px) {
   .chip-label,
   .uptime-dots {
     display: none;
@@ -899,7 +901,7 @@ body.riot .end {
     padding: 6px;
   }
 }
-@media (max-height: 500px) and (max-width: 800px) {
+@media (max-height: 500px) and (min-width: 600px) and (max-width: 800px) {
   .service-chip {
     position: absolute;
     left: calc(env(safe-area-inset-left) + 10px);
@@ -917,12 +919,6 @@ body.riot .end {
   }
   .tool-row:has(:nth-child(7)) .tool {
     font-size: 10px;
-  }
-  .dock {
-    top: 94px;
-    max-height: calc(100dvh - 102px);
-    overflow-y: auto;
-    touch-action: pan-y;
   }
 }
 @media (max-width: 490px) {

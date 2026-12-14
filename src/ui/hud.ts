@@ -320,7 +320,8 @@ export class Hud {
   }
 
   setSpeed(n: number) {
-    this.speedBtn.textContent = `${n}×`;
+    this.speedBtn.textContent = n === 0.5 ? '½×' : `${n}×`;
+    this.speedBtn.setAttribute('aria-label', `Change speed, currently ${n}×`);
   }
 
   setWorld(world: World) {

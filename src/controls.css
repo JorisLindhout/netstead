@@ -121,12 +121,23 @@
 }
 @media (max-height: 550px) {
   .dock {
-    top: 75px;
+    --dock-offset: calc(env(safe-area-inset-top) + 75px);
+    top: var(--dock-offset);
+    max-height: calc(100dvh - var(--dock-offset) - env(safe-area-inset-bottom) - 54px);
+    overflow-y: auto;
+    touch-action: pan-y;
+    scrollbar-width: none;
     gap: 1px;
   }
   .dock button {
     height: 32px;
     width: 32px;
+  }
+}
+/* On short landscape screens the residents counter sits below Health. */
+@media (max-height: 500px) and (min-width: 600px) and (max-width: 800px) {
+  .dock {
+    --dock-offset: calc(env(safe-area-inset-top) + 97px);
   }
 }
 @media (max-width: 550px) {

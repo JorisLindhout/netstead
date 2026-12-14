@@ -210,11 +210,11 @@ export class LivingScene {
       const s = w.segments.get(id);
       if (!s || !(stats.load > 0) || s.foul > 0 || l.faults.has(id)) continue;
       const load = stats.load / stats.capacity;
-      const count = Math.max(1, Math.ceil(s.len * (0.28 + load * 0.76)));
+      const count = Math.max(1, Math.round(s.len * (0.16 + load * 0.36)));
       const tint = load > 0.93 ? 0xff923e : load > 0.76 ? 0xffe576 : 0x4bfff0;
       const dir = this.direction.get(id) ?? 1;
       for (let k = 0; k < count; k++) {
-        const f = ((t * (s.express ? 3.6 : 2.2)) / s.len + k / count + id * 0.382) % 1;
+        const f = ((t * (s.express ? 1.15 : 0.82)) / s.len + k / count + id * 0.382) % 1;
         const { x, z } = onLink(s, dir === 1 ? f : 1 - f);
         this.lights.add(tint, x, 0.208, z, 0.068, 0.068, 0.068);
       }
@@ -250,7 +250,7 @@ export class LivingScene {
         -Math.atan2(dz, dx),
       );
     }
-    const f = ((t * 1.74) / d + c.id * 0.117) % 1;
+    const f = ((t * 0.72) / d + c.id * 0.117) % 1;
     this.lights.add(color, a.x + dx * f, 0.145, a.z + dz * f, 0.068, 0.066, 0.068);
     this.directionOf(c, w);
   }
@@ -270,7 +270,7 @@ export class LivingScene {
   private resident(c: Client, t: number, k: number, builder: boolean) {
     const i = (c.id + k) % 4;
     const home = toWorld(c);
-    const phase = t * (0.52 + c.satisfaction * 0.33) + c.id * 1.73 + k * Math.PI;
+    const phase = t * (0.36 + c.satisfaction * 0.24) + c.id * 1.73 + k * Math.PI;
     const x = home.x + (builder ? 0.58 : Math.sin(phase) * 0.49);
     const z = home.z + (builder ? 0.64 : 0.606 + 0.112 * k);
     const stride = Math.sin(phase * 11) * Math.cos(phase);
