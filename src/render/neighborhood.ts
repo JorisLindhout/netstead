@@ -216,13 +216,14 @@ function annex(kind: ClientKind) {
   template = new T.Group();
   box(template, 0xe6d3a3, 0, 0.045, 0, 1.14, 0.089, 0.952);
   if (kind === 'hospital') {
-    // Rooftop ambulance landing pad.
+    // Rooftop ambulance landing pad — soft pad with a raised teal H.
     box(template, milk, 0, 0.23, 0, 1, 0.34, 0.79);
     paneBox(template, teal, 0, 0.24, 0.403, 0.83, 0.147, 0.028);
-    drum(template, ink, 0, 0.445, 0, 0.523, 0.102);
-    for (const x of [-0.141, 0.141]) paneBox(template, milk, x, 0.501, 0, 0.082, 0.024, 0.443);
-    paneBox(template, milk, 0, 0.501, 0, 0.3, 0.024, 0.086);
-    for (const s of sides) ball(template, coral, s * 0.445, 0.523, 0, 0.041);
+    drum(template, 0x3d6f78, 0, 0.445, 0, 0.523, 0.102);
+    drum(template, 0x7ec9c4, 0, 0.492, 0, 0.455, 0.036);
+    for (const x of [-0.141, 0.141]) paneBox(template, milk, x, 0.525, 0, 0.082, 0.04, 0.443);
+    paneBox(template, milk, 0, 0.525, 0, 0.3, 0.04, 0.086);
+    for (const s of sides) ball(template, coral, s * 0.445, 0.545, 0, 0.041);
   } else {
     // University observatory and sky-facing telescope.
     drum(template, paint.university, 0, 0.318, 0, 0.415, 0.475);

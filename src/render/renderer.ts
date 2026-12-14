@@ -131,7 +131,12 @@ export class Renderer {
   private readonly sun = new THREE.DirectionalLight(0xfff2d7, 1.65);
   private readonly sky = new THREE.HemisphereLight(0xfff9ee, 0xd8afa4, 1.75);
   private readonly daylight = new THREE.Color(0xfff9ee);
-  private readonly twilight = new THREE.Color(0x9da5ff);
+  private readonly twilight = new THREE.Color(0x6b75c4);
+  private readonly daySky = new THREE.Color(0xefe8d6);
+  private readonly nightSky = new THREE.Color(0x1a2438);
+  private readonly dayFog = new THREE.Color(0x89c7d6);
+  private readonly nightFog = new THREE.Color(0x24314a);
+  private readonly skyBackdrop = new THREE.Color(0xefe8d6);
   private readonly ghosts = new Map<BuildingKind, Glyph>();
   private readonly ghostDoor = makeJunction();
   private readonly previewMat = new THREE.MeshBasicMaterial({ transparent: true });
@@ -167,11 +172,11 @@ export class Renderer {
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.world = world;
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.gl.setClearColor(0xefe8d6, 0);
-    this.scene.background = null;
-    this.scene.fog = new THREE.Fog(0x89c7d6, 99, 160);
+    this.gl.setClearColor(this.daySky, 1);
+    this.scene.background = this.skyBackdrop;
+    this.scene.fog = new THREE.Fog(this.dayFog.getHex(), 99, 160);
 
     this.sun.position.set(-6, 12, 8);
     this.scene.add(this.sky, this.sun);
@@ -461,10 +466,12 @@ export class Renderer {
       mesh.setMatrixAt(mesh.count, stamp.matrix);
       mesh.setColorAt(mesh.count++, color);
     };
+    // Quiet ordinary Links so dense towns keep buildings readable; Express stays bold.
+    const dense = w.segments.size > 40;
     for (const s of w.segments.values()) {
       if (s.span) continue;
-      color.setHex(s.express ? PALETTE.accent : PALETTE.clayLight);
-      const width = s.express ? 0.48 : 0.36;
+      color.setHex(s.express ? PALETTE.accent : dense ? 0xe8c8a0 : PALETTE.clayLight);
+      const width = s.express ? 0.48 : dense ? 0.28 : 0.34;
       for (let i = 1; i < s.path.length; i++) {
         const p = worldVec(s.path[i], 0.03);
         if (i < s.path.length - 1) {
@@ -482,20 +489,22 @@ export class Renderer {
         const along = p.clone().sub(a).normalize();
         const shoulder = new THREE.Vector3(-along.z, 0, along.x);
         for (const side of s.express ? [-1, 1] : [1]) {
-          color.setHex(s.express ? 0x95ffed : 0x23788d);
+          color.setHex(s.express ? 0x95ffed : dense ? 0x4a8a96 : 0x3a8a9a);
           stamp.position.copy(center).addScaledVector(shoulder, side * (width / 2 - 0.027));
           stamp.position.y = 0.089;
-          stamp.scale.set(SQRT3, 0.072, s.express ? 0.097 : 0.072);
+          stamp.scale.set(SQRT3, dense && !s.express ? 0.05 : 0.072, s.express ? 0.097 : dense ? 0.05 : 0.065);
           place(this.roads);
-          for (const sign of [-1, 1]) {
-            color.setHex(0x203b48);
-            stamp.position.addScaledVector(along, sign * 0.615);
-            stamp.scale.set(0.14, 0.117, 0.13);
-            place(this.roads);
-            stamp.position.addScaledVector(along, -sign * 0.615);
+          if (s.express || !dense) {
+            for (const sign of [-1, 1]) {
+              color.setHex(0x203b48);
+              stamp.position.addScaledVector(along, sign * 0.615);
+              stamp.scale.set(0.14, 0.117, 0.13);
+              place(this.roads);
+              stamp.position.addScaledVector(along, -sign * 0.615);
+            }
           }
         }
-        color.setHex(s.express ? PALETTE.accent : PALETTE.clayLight);
+        color.setHex(s.express ? PALETTE.accent : dense ? 0xe8c8a0 : PALETTE.clayLight);
       }
     }
     // Each lower-right entrance plugs into its own door Node.
@@ -657,8 +666,13 @@ export class Renderer {
     const angle = (t * Math.PI) / 150;
     const dusk = Math.max(0, -Math.cos(angle));
     this.sun.position.x = Math.sin(angle - 0.6) * 11;
-    this.sun.intensity = 1.65 - dusk;
+    this.sun.intensity = 1.65 - dusk * 1.35;
+    this.sky.intensity = 1.75 - dusk * 0.95;
     this.sky.color.copy(this.daylight).lerp(this.twilight, dusk);
+    this.skyBackdrop.copy(this.daySky).lerp(this.nightSky, dusk);
+    this.gl.setClearColor(this.skyBackdrop, 1);
+    this.scene.fog!.color.copy(this.dayFog).lerp(this.nightFog, dusk);
+    document.documentElement.style.setProperty('--dusk', dusk.toFixed(3));
     this.coast.update(t, w.living.weather);
     this.town.update(w, t + substep, this.camera);
     this.network.update(w, this.overlay, this.focusBuilding, this.followItem, this.focusClient);
