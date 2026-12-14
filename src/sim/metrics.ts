@@ -75,7 +75,8 @@ export function tickMeters(world: World, dt: number): void {
 
   const joyRaw = crewN ? Math.min(1, satSum / crewN / TUNING.joySatFull) : jobs ? 0.35 : 1;
   const emptyJobs = jobs ? 1 - staffed / jobs : 0;
-  const idleCrew = crewN ? idleHome / crewN : 0;
+  // Before workplaces exist, idle crew at the Hub are waiting — not understaffed.
+  const idleCrew = jobs && crewN ? idleHome / crewN : 0;
   const emptyBunks = bunks > 0 ? Math.max(0, (bunks - crewN) / bunks) : 0;
   const capacityRaw = Math.max(0, 1 - 0.45 * emptyJobs - 0.35 * idleCrew - 0.2 * emptyBunks);
 
