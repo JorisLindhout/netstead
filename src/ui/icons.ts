@@ -2,7 +2,8 @@
 const marks: Record<string, string> = {
   ways: 'M6 7h12M6 9l5 9M18 9l-5 9M8 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M15 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   power: 'M14 2 4 14h7l-1 8 10-13h-7z',
-  soft: 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4.5l9 5v4',
+  // Two sealed cartons on a three-runner pallet — Hardware stock / parts group.
+  soft: 'M3.5 5.5h7.5v8H3.5zM5.5 5.5V4h3.5v1.5M13 5.5h7.5v8H13zM15 5.5V4h3.5v1.5M2.5 14.5h19M4 14.5v3.5h3V14.5M10.5 14.5v3.5h3V14.5M17 14.5v3.5h3V14.5',
   neighbors: 'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M1 20a7 6 0 0 1 14 0M16 5a3 3 0 1 1 0 6M17 14q5 0 5 6',
   span: 'M2 15q3-3 6 0t6 0t7 0M2 20q3-3 6 0t6 0t7 0M3 10V3q9 13 18 0v7',
   path: 'M10 7l3-3a5 5 0 0 1 7 7l-3 3M14 17l-3 3a5 5 0 0 1-7-7l3-3M8 16l8-8',
