@@ -52,6 +52,7 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
       return;
     case 'neighbor':
       return;
+    case 'depot':
     case 'cooler':
     case 'satellite':
     case 'recycler':

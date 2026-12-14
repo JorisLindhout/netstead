@@ -1,3 +1,5 @@
+import { newLiving } from './living';
+import { tickTown, reclaim } from './growth';
 import { mulberry32 } from '../rng';
 import { components, distances, route, junctionPath } from './routing';
 import { tickBuilding } from './production';
@@ -184,6 +186,7 @@ export class World {
   produced = emptyGoods();
   time = 0;
   /** Bumped on every structural change so views can resync static meshes. */
+  living = newLiving();
   version = 0;
   meters: Meters = { joy: 1, power: 1, flow: 1, capacity: 1, uptime: 100 };
   workers = new Map<number, Worker>();
@@ -347,7 +350,7 @@ export class World {
     const doorHex = add(h, DOOR_DIR);
     const door = this.tile(doorHex);
     if (!door || door.land !== t.land || door.patch) return copy.place.needDoorLand;
-    if (door.occ?.kind === 'building') return copy.place.needDoorLand;
+    if (door.occ?.kind === 'client' || door.occ?.kind === 'building') return copy.place.needDoorLand;
     if (door.occ?.kind === 'junction' && this.junctions.get(door.occ.id)?.door != null) return copy.place.doorTaken;
     if (door.occ?.kind === 'road' && this.segments.get(door.occ.id)?.span) return copy.place.doorOnSpan;
     if (def.patch) {
@@ -612,6 +615,7 @@ export class World {
   demolishAt(h: Hex): string | null {
     const t = this.tile(h);
     if (!t?.occ) return copy.place.nothingToClear;
+    if (t.occ.kind === 'client') return reclaim(this, t);
     if (t.occ.kind === 'building') {
       const b = this.buildings.get(t.occ.id)!;
       if (b.kind === 'hub') return copy.place.hubStays(BUILDINGS[b.kind].name);
@@ -964,6 +968,7 @@ export class World {
         if (good === 'hardware') return hardwareNeed - p.hardware - b.incoming.hardware;
       }
     }
+    if (b.kind === 'depot' && good === 'hardware') return 2 - b.inv.hardware - b.incoming.hardware;
     if (b.kind === 'cache' && b.cached === good) {
       return Math.min(this.storeSpace(b), 12 - b.inv[good] - b.incoming[good]);
     }
@@ -1124,6 +1129,7 @@ export class World {
     this.tickCrew(dt);
     this.tickProject(dt);
     tickMeters(this, dt);
+    if (!this.lost) tickTown(this, dt);
   }
 
   // All carriers in a component share its crew mood and lab boost.

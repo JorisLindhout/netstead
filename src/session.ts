@@ -1,3 +1,4 @@
+import { newLiving, type ClientKind } from './sim/living';
 import { World } from './sim/world';
 import type { BuildingKind } from './defs';
 import type { Hex } from './hex';
@@ -8,10 +9,34 @@ export type Command =
   | { type: 'link'; path: Hex[] }
   | { type: 'span'; from: Hex; to: Hex }
   | { type: 'unlink' | 'upgrade' | 'priority' | 'cache' | 'express' | 'cargo'; id: number }
+  | { type: 'classPriority'; kind: ClientKind | null }
+  | { type: 'clientPriority' | 'faultPriority'; id: number }
+  | { type: 'preventive' }
   | { type: 'recover' };
 
 function apply(w: World, c: Command): string | null {
   switch (c.type) {
+    case 'preventive':
+      if (w.living.protectedUntil > w.time) return 'Maintenance already active.';
+      if (w.living.balance < 120) return 'Need 120 credits for preventive maintenance.';
+      w.living.balance -= 120;
+      w.living.protectedUntil = w.time + 180;
+      return null;
+    case 'classPriority':
+      w.living.priority = c.kind;
+      return null;
+    case 'clientPriority': {
+      const client = w.living.clients.get(c.id);
+      if (!client) return 'Client unavailable';
+      client.priority = !client.priority;
+      return null;
+    }
+    case 'faultPriority': {
+      const fault = w.living.faults.get(c.id);
+      if (!fault) return 'Repair complete';
+      fault.priority = !fault.priority;
+      return null;
+    }
     case 'place':
       return w.placeBuilding(c.kind, c.at);
     case 'node':
@@ -66,6 +91,15 @@ export function restore(world: World, data: string) {
     throw Error('Invalid settlement');
   const version = Math.max(world.version, state.version) + 1;
   Object.assign(world, state, {
+    living: state.living
+      ? { ...newLiving(), ...state.living }
+      : {
+          ...newLiving(),
+          nextGrowth: state.time + 25,
+          nextWeather: state.time + 200,
+          nextFault: state.time + 155,
+          nextReport: state.time + 10,
+        },
     events: [],
     patchTiles: [...state.tiles.values()].filter((t) => t.patch),
     version,

@@ -13,7 +13,11 @@ export interface Tile {
   occ: Occ | null;
 }
 
-export type Occ = { kind: 'building'; id: number } | { kind: 'junction'; id: number } | { kind: 'road'; id: number };
+export type Occ =
+  | { kind: 'client'; id: number }
+  | { kind: 'building'; id: number }
+  | { kind: 'junction'; id: number }
+  | { kind: 'road'; id: number };
 
 export interface Land {
   name: string;
@@ -74,7 +78,7 @@ export function generateMap(seed: number): GeneratedMap {
   ];
   // Keep the original two islands stable for bookmarked seeds.
   const outerRng = mulberry32(seed ^ 0x64726565);
-  for (const { center } of outposts) shapes.push(makeShape(outerRng, center, 4.4));
+  for (const { center } of outposts) shapes.push(makeShape(outerRng, center, 5.6));
 
   const tiles = new Map<number, Tile>();
   for (let r = -36; r <= 30; r++) {

@@ -51,7 +51,13 @@ export function tickMeters(world: World, dt: number): void {
     if (s.span) continue;
     roadN++;
     roadLen += s.len;
-    if (s.carrier.state === 'idle' && s.carrier.load.length === 0) idleRoads++;
+    if (
+      !world.living.links.get(s.id)?.redundant &&
+      !world.living.links.get(s.id)?.load &&
+      s.carrier.state === 'idle' &&
+      s.carrier.load.length === 0
+    )
+      idleRoads++;
   }
   const busyNetwork = processors > 0 || staffed > 0 || world.allItems().length > 0;
   const unusedRoads = busyNetwork && roadN > 0 ? idleRoads / roadN : 0;

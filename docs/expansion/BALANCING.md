@@ -1,1 +1,2 @@
 # Balance log
+First survey after 25s, checks every 20s thereafter. Homes require open land within two hexes of a Node with residual service. New construction takes 16 seconds. After 150s of poor service a client can leave, and after 20s of sufficient spare capacity it can return. Regular and express land links carry 16 and 40 Mbps. Sea cables carry 32 and 80. Hub provides 36, broadcast studios 24, data centers 80. A satellite adds 12 with high latency. Prices and minimum service vary by client in src/sim/service.ts.

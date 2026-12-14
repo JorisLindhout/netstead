@@ -84,17 +84,21 @@ export const copy = {
       name: 'Broadcast Studio',
       blurb: 'Broadcasts Content as Streams for crew on break.',
     },
+    depot: {
+      name: 'Maintenance Depot',
+      blurb: 'Dispatches a repair truck to damaged Links. Each repair uses 1 Hardware.',
+    },
     diver: {
       name: 'Copper Mine',
       blurb: 'Drills into a nearby Copper Reef. Send the Copper to a Cable Yard or Fiber Factory.',
     },
     cableYard: {
       name: 'Cable Yard',
-      blurb: 'Uses Copper, Hardware and 6 Power to lay a Sea Cable between islands.',
+      blurb: 'Lays Sea Cables with Copper, Hardware and 6 Power. Dispatches repair boats for 5 credits.',
     },
     datacenter: {
       name: 'Data Center',
-      blurb: 'Turns one Content into three Streams. Uses 4 Power.',
+      blurb: 'Produces three Streams per Content and provides local bandwidth. Uses 4 Power.',
     },
     cooler: {
       name: 'Cooling Tower',
@@ -110,7 +114,7 @@ export const copy = {
     },
     satellite: {
       name: 'Satellite Station',
-      blurb: 'Steadies long Sea Cables while powered — fewer fouls on the crossing.',
+      blurb: 'Reduces cable delays and supplies emergency wireless service.',
     },
     fiberworks: {
       name: 'Fiber Factory',

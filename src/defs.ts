@@ -33,6 +33,7 @@ export type BuildingKind =
   | 'recorder'
   | 'editor'
   | 'streamer'
+  | 'depot'
   | 'diver'
   | 'cableYard'
   | 'datacenter'
@@ -95,6 +96,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   recorder: named('recorder', { cost: 2, output: 'bits', time: 5, patch: 'wellspring', power: 1, placeable: true }),
   editor: named('editor', { cost: 2, input: 'bits', output: 'content', time: 6, power: 1, placeable: true }),
   streamer: named('streamer', { cost: 2, input: 'content', output: 'streams', time: 6, power: 1, placeable: true }),
+  depot: named('depot', { cost: 3, power: 1, placeable: true }),
   diver: named('diver', { cost: 2, output: 'copper', time: 10, patch: 'shell', power: 1, placeable: true }),
   cableYard: named('cableYard', { cost: 5, power: 6, placeable: true }),
   datacenter: named('datacenter', {
@@ -145,6 +147,7 @@ export const BUILDING_FAMILY: Record<BuildingKind, Family> = {
   recorder: 'content',
   editor: 'content',
   streamer: 'content',
+  depot: 'network',
   diver: 'cable',
   cableYard: 'cable',
 };
