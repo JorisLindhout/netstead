@@ -1,5 +1,5 @@
 import { DOOR_DIR, add, distance, keyOf, neighbors, type Hex } from '../hex';
-import { settlePlot } from '../sim/growth';
+import { reserveAnnex, settlePlot } from '../sim/growth';
 import { damage, startWeather, tickIncidents } from '../sim/incidents';
 import { newLiving, type ClientKind } from '../sim/living';
 import { serve } from '../sim/service';
@@ -132,6 +132,15 @@ function populate(w: World, land: number, count: number, name: string) {
     c.satisfaction = 0.92;
     if (name === 'village' && i >= 4) c.age = (i - 4) * 5 + 2;
   });
+  // Reserve wings after selecting all main plots so a campus never displaces
+  // the clients used in the paired outage demos.
+  for (const c of w.living.clients.values()) {
+    if (c.land !== land || (c.kind !== 'hospital' && c.kind !== 'university')) continue;
+    const wing = neighbors(c)
+      .map((h) => w.tile(h))
+      .find((t) => t && !t.occ && !t.patch && t.land === land);
+    if (wing) reserveAnnex(c, wing);
+  }
 }
 
 export function townDemo(w: World, name: string): Hex {

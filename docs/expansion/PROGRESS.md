@@ -15,3 +15,6 @@ Weather now affects local solar, uncooled processing and marine travel and repai
 
 ## Reliability goals
 Steady signal now checks every service second. Stormproof and Five nines pay one-time bonuses and show progress in Goals. Tested dropped service between chart samples, repeat rewards, contract spend and undo, and mid-window reload. The standard campaign still met all objectives for 399 of 900 seconds. Typecheck, sim, expansion and build passed. Confirmed the Goals report at phone width.
+
+## Final campus review
+Marked the reserved second tile during construction and added campus wings to demos with room. Verified eight annexes in the isolated seed 7 metropolis. Final typecheck, build, expansion and sim passed. Remaining validation is human campaign pacing across seeds and frame rates on physical low-end phones. No deployment.

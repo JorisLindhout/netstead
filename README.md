@@ -47,7 +47,15 @@ Leave open land within two hexes of connected Nodes. Clients choose plots with s
 
 Open the residents counter to see Clients and Incidents. Service measures current demand met with a latency penalty. Client uptime tracks the share of resident time online since tracking began, including slow connections. Give a struggling client priority, add capacity or connect a second route. Digital cuts leave roads open to carriers. Maintenance Depots speed up land repairs and Cable Yards help at sea. Without funding, repairs take longer.
 
-Compare [a single route](http://127.0.0.1:5287/?seed=7&demo=outage) with [a backup route](http://127.0.0.1:5287/?seed=7&demo=redundancy) during the same cut. Watch [a storm](http://127.0.0.1:5287/?seed=7&demo=storm) or explore [a metropolis](http://127.0.0.1:5287/?seed=7&demo=metropolis). Other development demos include village, city, congestion, repair and night.
+New clients check their peak demand against spare capacity along a route to a provider. Keep quiet land near homes for hospitals and universities, which need two adjacent tiles. Look for helipads and observatories. Clearing either tile removes the whole campus.
+
+Rain, fog and storms reduce local solar production. Fog slows boats and marine repairs. During heat waves a working Cooler within three hexes on the same network protects Data Centers and streaming facilities. In Incidents, spend 180 credits on Weather Station research at a working Maintenance Depot connected to the Hub. Normal warnings increase from 45 to 100 seconds while the station operates. The first crossing still triggers a short warning.
+
+Try [the repair demo](http://127.0.0.1:5287/?seed=7&demo=repair) to buy research and protection. Preventive maintenance lasts three minutes and costs 30 credits per 20 residents with a 120-credit minimum. Use Emergency only to reserve satellite service for clients cut off from terrestrial providers. Standby costs 0.5 credits per minute and transmission costs 2.
+
+Open Goals for reliability rewards. Stormproof pays 180 credits for keeping everyone connected through a damaging storm on a populated island with at least 10 residents across the network. Five nines pays 300 credits for ten minutes of 99.999% client uptime with at least 50 residents. Each reward pays once.
+
+Compare [a single route](http://127.0.0.1:5287/?seed=7&demo=outage) with [a backup route](http://127.0.0.1:5287/?seed=7&demo=redundancy) during the same cut. Watch [a storm](http://127.0.0.1:5287/?seed=7&demo=storm) or explore [a metropolis](http://127.0.0.1:5287/?seed=7&demo=metropolis). Other development demos include village, city, congestion and night.
 
 ## Settlement health and recovery
 
@@ -58,7 +66,7 @@ Cozy has no riots. Standard gives 90 seconds below 50% Joy. Challenge consumes s
 ## Engineering
 
 - `npm run build` checks types and builds into dist. `npm run preview` serves the production build on port 5288.
-- `npm run expansion` checks town growth, service allocation, outages, repairs, campaign requirements and save replay.
+- `npm run expansion` checks town growth, service allocation, outages, repairs, weather, reliability rewards, save replay and a seed 7 Standard campaign with ordinary construction and deliveries.
 - `npm run sim` checks 100 generated maps, ordinary openings, accelerated expansions, recovery, routing, demolition, history, serialization and the five-island objective. `NETSTEAD_STRESS=1 npm run sim` adds a synthetic 220-worker simulation benchmark.
 - `npm run balance -- 24` writes a filterable report to reports/balance.html for sequential map seeds. It observes accelerated scenarios, so milestone times differ from normal play.
 - `npm run export-models` regenerates the GLBs from procedural geometry. Preserve any hand edits before running.

@@ -36,6 +36,12 @@ export function settlePlot(w: World, t: Tile, kind: ClientKind): Client {
   return c;
 }
 
+export function reserveAnnex(c: Client, tile: Tile) {
+  if (tile.occ || tile.patch || tile.land !== c.land || distance(c, tile) !== 1) throw Error('Invalid campus site');
+  c.annex = { q: tile.q, r: tile.r };
+  tile.occ = { kind: 'client', id: c.id };
+}
+
 export function acquisition(c: Client) {
   return c.status === 'abandoned' || c.age < 16 ? 0 : 5 * c.level;
 }
@@ -175,10 +181,7 @@ function develop(w: World) {
   const { tile: plot, kind, annex } = choice;
   const n = districts[plot.land].length;
   const client = settlePlot(w, plot, kind);
-  if (annex) {
-    client.annex = { q: annex.q, r: annex.r };
-    annex.occ = { kind: 'client', id: client.id };
-  }
+  if (annex) reserveAnnex(client, annex);
   if (l.clients.size === 1 || n === 0)
     w.events.push({
       type: 'toast',

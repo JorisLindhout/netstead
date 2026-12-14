@@ -122,10 +122,20 @@ export class LivingScene {
         this.scene.add(plot.root);
         this.plots.set(c.id, plot);
       }
-      if (c.annex && c.age >= 16) {
+      if (c.annex) {
         const annex = toWorld(c.annex);
         this.bounds.center.set(annex.x, 0.7, annex.z);
-        if (!camera || this.frustum.intersectsSphere(this.bounds)) this.neighborhood.campus(c, annex.x, annex.z);
+        if (!camera || this.frustum.intersectsSphere(this.bounds)) {
+          if (c.age >= 16) this.neighborhood.campus(c, annex.x, annex.z);
+          else {
+            // Corner stakes mark the reserved wing even during the survey.
+            for (const dx of [-0.48, 0.48])
+              for (const dz of [-0.42, 0.42]) {
+                this.cables.add(brass, annex.x + dx, 0.18, annex.z + dz, 0.08, 0.36, 0.08);
+                this.cables.add(milk, annex.x + dx, 0.33, annex.z + dz, 0.09, 0.08, 0.09);
+              }
+          }
+        }
       }
       const pos = toWorld(c);
       this.bounds.center.set(pos.x, 0.7, pos.z);
