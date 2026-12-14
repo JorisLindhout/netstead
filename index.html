@@ -2,10 +2,90 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#e7e1d3" />
-    <link rel="icon" href="/icon.svg" />
+    <!-- Google tag (gtag.js) — skipped on localhost or when id is empty -->
+    <script>
+      (function () {
+        var host = location.hostname;
+        if (host === 'localhost' || host === '127.0.0.1') return;
+        var id = '';
+        if (!id) return;
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          dataLayer.push(arguments);
+        }
+        window.gtag = gtag;
+        gtag('js', new Date());
+        gtag('config', id);
+        var el = document.createElement('script');
+        el.async = true;
+        el.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+        document.head.appendChild(el);
+      })();
+    </script>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1f6f68" />
+    <meta name="application-name" content="Netstead" />
+    <meta name="author" content="Joris Lindhout" />
+    <meta
+      name="description"
+      content="Build an internet settlement across islands. Connect nodes, run carriers, and lay sea cables to keep Health and Service up."
+    />
     <title>Netstead</title>
+
+    <link rel="author" href="https://joris.wtf/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Netstead" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Netstead" />
+    <meta property="og:url" content="https://netstead.joris.wtf/" />
+    <meta property="og:title" content="Netstead" />
+    <meta
+      property="og:description"
+      content="Build an internet settlement across islands. Connect nodes, run carriers, and lay sea cables to keep Health and Service up."
+    />
+    <meta property="og:image" content="https://netstead.joris.wtf/web-app-manifest-512x512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="Netstead game icon" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Netstead" />
+    <meta
+      name="twitter:description"
+      content="Build an internet settlement across islands. Connect nodes, run carriers, and lay sea cables to keep Health and Service up."
+    />
+    <meta name="twitter:image" content="https://netstead.joris.wtf/web-app-manifest-512x512.png" />
+    <meta name="twitter:image:alt" content="Netstead game icon" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Netstead",
+        "description": "Build an internet settlement across islands. Connect nodes, run carriers, and lay sea cables to keep Health and Service up.",
+        "url": "https://netstead.joris.wtf/",
+        "author": {
+          "@type": "Person",
+          "name": "Joris Lindhout",
+          "url": "https://joris.wtf/"
+        },
+        "genre": "Strategy",
+        "playMode": "SinglePlayer",
+        "applicationCategory": "Game"
+      }
+    </script>
   </head>
   <body>
     <canvas id="game"></canvas>

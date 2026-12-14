@@ -27,7 +27,7 @@ import { box, ball, ink, brass, mint, teal } from './render/kit';
 import { CREW_SCALE, roles, pose } from './render/props';
 
 document.title = 'Netstead · Model gallery';
-document.body.innerHTML = `<canvas></canvas><header><div class="brand"><img src="/icon.svg" alt="">Netstead <span>Model gallery</span></div>
+document.body.innerHTML = `<canvas></canvas><header><div class="brand"><img src="/favicon.svg" alt="">Netstead <span>Model gallery</span></div>
 <a href="/">Return to game</a></header>
 <section><nav></nav><aside>
 <select aria-label="Building activity">${['Working', 'Idle', 'Pit', 'Frame', 'Upgrade', 'Offline', 'Starved', 'Full', 'Congested'].map((s) => '<option>' + s + '</option>').join('')}</select>
