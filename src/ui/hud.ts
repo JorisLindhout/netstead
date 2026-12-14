@@ -8,10 +8,14 @@ import type { Meters, World } from '../sim/world';
 
 export type ToolId = 'look' | 'path' | 'junction' | 'clear' | 'span' | BuildingKind;
 
+const TRAY_LABEL: Partial<Record<BuildingKind, string>> = {
+  depot: 'Depot',
+};
+
 export function toolInfo(id: ToolId): { label: string; cost?: number } {
   if (id in copy.tools) return { label: copy.tools[id as keyof typeof copy.tools] };
   const def = BUILDINGS[id as BuildingKind];
-  return { label: def.name, cost: def.cost };
+  return { label: TRAY_LABEL[id as BuildingKind] ?? def.name, cost: def.cost };
 }
 
 const GROUPS: { id: keyof typeof copy.groups; label: string; family: Family; tools: ToolId[] }[] = [
@@ -114,7 +118,7 @@ export class Hud {
       dots.append(d);
       this.meterDots.set(m.key, d);
     }
-    pill.append(icon('pulse'), el('span', 'chip-label', 'Health'), this.uptimeValue, dots);
+    pill.append(icon('pulse'), el('span', 'chip-label', 'Settlement'), this.uptimeValue, dots);
 
     const panel = el('div', 'uptime-panel');
     const meters = el('div', 'meters');
@@ -290,14 +294,14 @@ export class Hud {
     const w = this.world;
     if (w) {
       const s = w.stats;
-      this.meterTip.textContent = `Power ${Math.round(s.supply * 10) / 10} generated / ${s.demand} drawn · ${s.staffed}/${s.jobs} jobs filled · ${s.neighbors}/${s.capacity} beds occupied`;
+      this.meterTip.textContent = `Power ${Math.round(s.supply * 10) / 10} generated / ${s.demand} drawn · ${s.staffed}/${s.jobs} jobs filled · ${s.neighbors}/${s.capacity} crew bunks filled`;
       this.delivery.disabled = w.recoveryCooldown > 0;
       this.delivery.textContent = this.delivery.disabled
         ? `Supplies in ${Math.ceil(w.recoveryCooldown)}s`
         : 'Request emergency supplies';
     }
     this.uptimeValue.textContent = `${m.uptime}%`;
-    this.uptimePill.setAttribute('aria-label', `Health ${m.uptime}%`);
+    this.uptimePill.setAttribute('aria-label', `Settlement Health ${m.uptime}%`);
     this.uptimePill.classList.toggle('riot', m.joy * 100 < TUNING.riotJoy);
     this.fittingsLabel.textContent = copy.hud.hardwareCount(hardware);
   }
@@ -410,14 +414,14 @@ export class Hud {
     }
     this.hint.classList.toggle('complete', !next && !urgent && this.tool === 'look');
     let label = next?.label ?? '★ Archipelago complete';
-    let tip = next?.tip ?? `All ${reached} islands online · ${w.meters.uptime}% Health`;
+    let tip = next?.tip ?? `All ${reached} islands online · ${w.meters.uptime}% settlement Health`;
     if (next && !next.tool && reached === w.lands.length) {
       const lowest = METERS.reduce((a, b) => (w.meters[a.key] < w.meters[b.key] ? a : b));
       tip = {
         joy: 'Deliver Streams to homes and workplaces.',
         power: 'Match generation to demand. Check the Power layer.',
         flow: 'Split busy Links and remove unused routes.',
-        capacity: 'Match available beds to jobs. Check the island report.',
+        capacity: 'Match crew bunks to jobs. Check the island report.',
       }[lowest.key];
     }
     if (this.tool === 'look' && next && w.stats.jobs > w.stats.neighbors && !progress) {
@@ -443,7 +447,7 @@ export class Hud {
       tip = `Copper ${progress.copper}/${progress.copperNeed ?? TUNING.spanCopper} · Hardware ${progress.hardware}/${progress.hardwareNeed ?? TUNING.spanHardware} · ${Math.round(progress.progress * 100)}%`;
     } else if (this.tool !== 'look') {
       label = toolInfo(this.tool).label;
-      if (this.tool in BUILDINGS) tip = BUILDINGS[this.tool as BuildingKind].blurb + ' Tap a highlighted hex.';
+      if (this.tool in BUILDINGS) tip = BUILDINGS[this.tool as BuildingKind].blurb + ' Tap a highlighted tile.';
       else if (this.tool === 'path') tip = next?.tool === 'path' ? next.tip : copy.toast.dragLink;
       else if (this.tool === 'span') tip = copy.toast.dragSpan;
       else if (this.tool === 'clear') tip = 'Tap a building, Node or Link to remove it.';

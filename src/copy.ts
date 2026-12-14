@@ -102,7 +102,7 @@ export const copy = {
     },
     cooler: {
       name: 'Cooling Tower',
-      blurb: 'Speeds up processors within three hexes by 35%.',
+      blurb: 'Speeds up nearby processors by 35%.',
     },
     lab: {
       name: 'Research Lab',
@@ -150,7 +150,7 @@ export const copy = {
   },
 
   hud: {
-    uptime: 'Health',
+    uptime: 'Settlement Health',
     hardwareTitle: 'Hardware in your Hub and Warehouses',
     hardwareCount: (n: number) => String(n),
     done: 'Done',
@@ -160,13 +160,13 @@ export const copy = {
 
   end: {
     kicker: 'Joy collapsed',
-    title: 'The crew riot',
+    title: 'Crew riot',
     blurb: 'Joy stayed under 50%. The crew walked out and set the settlement ablaze.',
     retry: 'Retry this island',
   },
 
   toast: {
-    dragLink: 'Drag from a Node (or a building) to lay a Link.',
+    dragLink: 'Drag from the Hub’s Node (lower-right) onto open ground.',
     dragSpan: 'Drag from a shore Node across the sea to the far island.',
     spanPlanned: 'Sea Cable planned. Feed the Cable Yard Copper and Hardware.',
     crewMovedIn: (n: number) => `${n} crew moved in.`,
@@ -179,18 +179,19 @@ export const copy = {
     cantPlace: 'That can’t be placed.',
     needLand: 'Buildings need land.',
     islandOffline: 'That island is offline — lay a Sea Cable to it first.',
-    patchHex: (patch: string) => `That hex is a ${patch}.`,
-    hexTaken: 'That hex is taken.',
-    tooClose: 'Leave a hex of space between buildings.',
+    patchHex: (patch: string) => `That tile is a ${patch}.`,
+    hexTaken: 'That tile is taken.',
+    tooClose: 'Leave one tile of space between buildings.',
     needDoorLand: 'Needs open land on its lower-right for a door.',
     doorTaken: 'That door Node already serves a building.',
     doorOnSpan: 'Can’t put a door on a Sea Cable.',
-    needPatch: (patch: string, reach: number) => `Needs a ${patch} within ${reach} hexes.`,
+    needPatch: (patch: string, reach: number) =>
+      `Needs a ${patch} within ${reach} tile${reach === 1 ? '' : 's'}.`,
     nodesNeedLand: 'Nodes go on land that’s online.',
     nodeExists: 'There’s already a Node here.',
     cantSplitSpan: 'Can’t split a Sea Cable.',
     dragFurther: 'Drag a little further.',
-    linksStep: 'Links step hex by hex.',
+    linksStep: 'Links step tile by tile.',
     linksNoLoop: 'Links can’t cross themselves.',
     linksNeedEnds: 'Links must end on a Node or open land.',
     linkBlocked: 'Link is blocked.',
@@ -266,17 +267,18 @@ export const copy = {
     carrierFetching: 'Carrier fetching',
     carrying: (goods: string) => `Carrying ${goods}`,
     spanBlurb: 'A big cable under the sea. Longer ones foul more often.',
-    linkBlurb: (len: number) => `${len} ${len === 1 ? 'hex' : 'hexes'}, one carrier.`,
+    linkBlurb: (len: number) => `${len} ${len === 1 ? 'tile' : 'tiles'}, one carrier.`,
     patchStatus: (grade: string, flow: string, good: string) => `${grade} — a ${flow} of ${good}`,
-    patchBlurb: (building: string, reach: number) => `Place a ${building} within ${reach} hexes.`,
+    patchBlurb: (building: string, reach: number) =>
+      `Place a ${building} within ${reach} tile${reach === 1 ? '' : 's'}.`,
   },
 
   hint: {
-    firstLink: 'Network → Link, then drag from the Hub’s Node (just below-right of it).',
+    firstLink: 'Network → Link, then drag from the Hub’s Node (lower-right) onto open ground.',
     power: 'Power: Solar Panel by a Sunspot → Battery Works → Power Station. Link their Nodes.',
     hardware: 'Place a Sand Sifter near a Sand Dune. Link it to Glassworks and a Hardware Factory.',
     streams: 'Link a Recording Studio near an Idea Pool to an Editing Suite and a Broadcast Studio.',
-    riot: 'The crew riot. Joy stayed under 50%.',
+    riot: 'Crew riot. Joy stayed under 50%.',
     riotWarn: 'Joy is under 50%. Get Streams to the whole crew or they will riot.',
     emptyJobs: 'Buildings are sitting empty. A Crew House adds room for 3 crew.',
     phones: 'Crew are glued to empty tablets. Get Streams moving.',

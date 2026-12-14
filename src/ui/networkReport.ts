@@ -98,7 +98,7 @@ export function clientReport(w: World) {
     </label>
     <small>Favor a type or star a client to double its share of scarce bandwidth. Both together give four times the weight.</small>
     <h3>${all.length} clients · least satisfied first</h3>
-    ${rows || '<p>Keep land open within two hexes of connected Nodes so new clients can move in.</p>'}
+    ${rows || '<p>Keep open lots near connected Nodes so new clients can move in.</p>'}
     <button data-id="development" class="row">Show development opportunities →</button>`;
 }
 
@@ -151,6 +151,7 @@ export function incidentReport(w: World) {
         .join('') || '<p>All Links are clear.</p>'
     }
     <small>Prioritize a repair to speed up dispatch. Depots handle land routes and Cable Yards support sea crossings.</small>
+    <div class="incident-actions">
     <div class="protection" tabindex="-1" role="status">
       <strong>Preventive maintenance</strong>
       <small>Halves fault risk and storm repair times for 3 minutes across the network. Costs 30 credits per 20 residents, minimum 120.</small>
@@ -176,6 +177,7 @@ export function incidentReport(w: World) {
       <small>${satellites} powered. Emergency mode connects clients only when no land or cable route reaches a provider. Turn it off to share excess demand too.</small>
       <button data-id="satelliteMode" aria-pressed="${!!l.emergencyOnly}">Emergency only · ${l.emergencyOnly ? 'On' : 'Off'}</button>
       <small>Each station costs 2 credits/min active, or 0.5 on standby.</small>
+    </div>
     </div>
     <h3>Maintenance · ${depots.length} sites</h3>
     ${
@@ -322,7 +324,12 @@ export function serviceChip(top: HTMLElement, w: World, open: (tab: ReportTab) =
           : near
             ? 'Weather approaching'
             : 'Clear skies';
-    button.title = `${count} residents online · ${change} credits/min · ${event}`;
-    button.ariaLabel = button.title;
+    button.title = `${count} residents online · ${change} credits/min`;
+    button.ariaLabel = risk
+      ? `${count} residents online, ${change} credits per minute, ${event}`
+      : surge || weather || near
+        ? `${count} residents online, ${change} credits per minute. ${event}.`
+        : `${count} residents online, ${change} credits per minute`;
+    conditions.setAttribute('aria-label', event);
   };
 }

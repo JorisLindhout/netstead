@@ -43,7 +43,7 @@ The first crossing unlocks the Data Center, Cooling Tower, Research Lab, Recycli
 
 ## Living Archipelago
 
-Leave open land within two hexes of connected Nodes. Clients choose plots with spare bandwidth and satisfied neighbors. They build on real tiles, pay subscriptions, grow and may leave after prolonged poor service. Clear a site early for free, or pay to relocate an occupied client. Relocation upsets neighbors.
+Leave open lots near connected Nodes. Clients choose plots with spare bandwidth and satisfied neighbors. They build on real tiles, pay subscriptions, grow and may leave after prolonged poor service. Clear a site early for free, or pay to relocate an occupied client. Relocation upsets neighbors.
 
 Open the residents counter to see Clients and Incidents. Service measures current demand met with a latency penalty. Client uptime tracks the share of resident time online since tracking began, including slow connections. Give a struggling client priority, add capacity or connect a second route. Digital cuts leave roads open to carriers. Maintenance Depots speed up land repairs and Cable Yards help at sea. Without funding, repairs take longer.
 

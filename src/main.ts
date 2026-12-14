@@ -502,7 +502,7 @@ function inspectHtml(): string | null {
             : c.population + ' clients · ' + c.status + ' · ' + Math.round(c.satisfaction * 100) + '% happy';
     blurb =
       c.age < 16
-        ? 'Clients move in automatically. Keep a Node within two hexes.'
+        ? 'Clients move in automatically. Keep a Node nearby on open land.'
         : c.served
           ? c.served.toFixed(1) +
             ' / ' +

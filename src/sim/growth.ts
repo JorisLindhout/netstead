@@ -102,7 +102,7 @@ export function plotInfo(w: World, t: Tile): [number, string] {
     }
   }
   if (!score)
-    return [0, nearby ? 'Needs spare bandwidth and a low-latency route' : 'Needs a connected Node within two hexes'];
+    return [0, nearby ? 'Needs spare bandwidth and a low-latency route' : 'Needs a connected Node nearby'];
   const noisy = industry(w, t);
   const local = [...l.clients.values()].filter((c) => distance(c, t) <= 2 && c.age >= 16);
   if (local.some((c) => c.satisfaction < 0.45)) return [0, 'Nearby clients need better service'];

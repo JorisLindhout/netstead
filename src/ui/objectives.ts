@@ -46,7 +46,7 @@ export function objectives(w: World): Objective[] {
   const result: Objective[] = [
     {
       label: 'Make your first Link',
-      tip: 'Drag from the Hub to open ground.',
+      tip: 'Drag from the Hub’s Node (lower-right) onto open ground.',
       tool: 'path',
       done: !!w.junctions.get(hub.door)?.segs.length,
     },
@@ -82,8 +82,8 @@ export function objectives(w: World): Objective[] {
     },
     {
       label: 'Serve three islands',
-      tip: 'Leave room for clients within two hexes of Nodes with spare bandwidth on three islands.',
-      tool: 'junction',
+      tip: 'Leave open lots near Nodes and keep spare bandwidth so clients settle on three islands.',
+      tool: 'path',
       done: 'regional' in w.living.achievements,
     },
     {
@@ -96,7 +96,7 @@ export function objectives(w: World): Objective[] {
     },
     {
       label: 'Reach 90% Health and Service',
-      tip: 'Bring 50 residents online. Keep buildings staffed and add bandwidth where service is slow.',
+      tip: 'Bring 50 residents online. Keep settlement Health and Service at 90% or higher.',
       done: campaignReady(w),
     },
   );
@@ -110,7 +110,7 @@ export function serviceObjectives(w: World): Objective[] {
     settlers: 'junction',
     growth: 'path',
     metropolis: 'junction',
-    regional: 'span',
+    regional: 'path',
     loop: 'path',
     recovery: depot ? 'path' : 'depot',
     profitable: 'junction',
