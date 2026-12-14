@@ -267,11 +267,11 @@ export function awardReport(w: World) {
 export function serviceChip(top: HTMLElement, w: World, open: (tab: ReportTab) => void) {
   const button = document.createElement('button');
   button.className = 'service-chip';
-  const population = document.createElement('span'),
-    income = document.createElement('span');
+  const population = document.createElement('span');
+  const income = document.createElement('span');
   const conditions = document.createElement('span');
   conditions.className = 'weather-mark';
-  button.append(icon('signal', 16), population, income, conditions);
+  button.append(icon('neighbors', 16), population, income, conditions);
   top.insertBefore(button, top.querySelector('.hardware'));
   let last = '';
   function incident() {
@@ -292,28 +292,36 @@ export function serviceChip(top: HTMLElement, w: World, open: (tab: ReportTab) =
     const weather = l.weather?.kind;
     const near = !!l.warning || l.nextWeather - w.time < 30;
     const surge = w.time < (l.demandEvent?.until ?? l.surgeUntil);
-    const count =
-      l.online < l.population && compact(l.online) === compact(l.population)
-        ? l.population - l.online + ' offline'
-        : `${compact(l.online)}/${compact(l.population)}`;
+    const alert = !!(risk || surge || weather || near);
+    const offline = Math.max(0, l.population - l.online);
+    const count = !l.population
+      ? 'No residents'
+      : offline
+        ? `${compact(offline)} offline`
+        : `${compact(l.population)} residents`;
+    const losing = l.income < -0.05;
     const change = netIncome(l.income);
-    const key = [count, change, risk, weather, near, surge, !risk && incident() ? Math.floor(w.time) : ''].join(':');
+    const key = [count, losing ? change : '', risk, weather, near, surge, alert ? Math.floor(w.time) : ''].join(':');
     if (key === last) return;
     last = key;
     population.textContent = count;
-    income.textContent = change + '/m';
-    income.className = l.income < 0 ? 'declining' : '';
-    conditions.replaceChildren(icon(risk || surge ? 'alert' : weather || (near ? 'fog' : 'heat'), 17));
-    conditions.classList.toggle('warning', !!incident());
-    conditions.title = 'Weather and repairs';
-    if (risk) conditions.append(String(risk));
-    if (!risk && (near || surge || weather)) {
-      const timer = document.createElement('span');
-      timer.className = 'forecast-time';
-      timer.textContent = countdown(
-        l.weather?.remaining ?? (surge ? (l.demandEvent?.until ?? l.surgeUntil) : l.nextWeather) - w.time,
-      );
-      conditions.append(timer);
+    income.textContent = losing ? change + '/m' : '';
+    income.className = losing ? 'declining' : 'quiet';
+    income.hidden = !losing;
+    conditions.hidden = !alert;
+    conditions.replaceChildren();
+    if (alert) {
+      conditions.append(icon(risk || surge ? 'alert' : weather || (near ? 'fog' : 'heat'), 17));
+      conditions.classList.toggle('warning', !!risk || surge);
+      if (risk) conditions.append(String(risk));
+      else if (near || surge || weather) {
+        const timer = document.createElement('span');
+        timer.className = 'forecast-time';
+        timer.textContent = countdown(
+          l.weather?.remaining ?? (surge ? (l.demandEvent?.until ?? l.surgeUntil) : l.nextWeather) - w.time,
+        );
+        conditions.append(timer);
+      }
     }
     const event = risk
       ? risk + (risk === 1 ? ' incident' : ' incidents')
@@ -323,13 +331,9 @@ export function serviceChip(top: HTMLElement, w: World, open: (tab: ReportTab) =
           ? weatherNames[weather]
           : near
             ? 'Weather approaching'
-            : 'Clear skies';
-    button.title = `${count} residents online · ${change} credits/min`;
-    button.ariaLabel = risk
-      ? `${count} residents online, ${change} credits per minute, ${event}`
-      : surge || weather || near
-        ? `${count} residents online, ${change} credits per minute. ${event}.`
-        : `${count} residents online, ${change} credits per minute`;
-    conditions.setAttribute('aria-label', event);
+            : '';
+    button.title = losing ? `${count} · ${change} credits/min` : count;
+    button.ariaLabel = event ? `${count}. ${event}.` : count;
+    conditions.setAttribute('aria-label', event || 'All clear');
   };
 }

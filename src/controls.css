@@ -7,7 +7,7 @@
 .dock {
   position: fixed;
   left: calc(12px + env(safe-area-inset-left));
-  top: clamp(125px, 24vh, 220px);
+  top: clamp(88px, 18vh, 160px);
   display: grid;
   gap: 5px;
   padding: 5px;
@@ -136,10 +136,9 @@
     width: 32px;
   }
 }
-/* On short landscape screens the residents counter sits below Health. */
 @media (max-height: 500px) and (min-width: 600px) and (max-width: 800px) {
   .dock {
-    --dock-offset: calc(env(safe-area-inset-top) + 97px);
+    --dock-offset: calc(env(safe-area-inset-top) + 72px);
   }
 }
 @media (max-width: 550px) {
@@ -361,4 +360,49 @@
   border-radius: 12px;
   background: #ffe6d4;
   padding: 10px;
+}
+.desk .menu-play {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.desk .menu-play .row {
+  grid-column: 1 / -1;
+}
+.desk .health-card {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 14px;
+  padding: 14px;
+  background: #e3efdf;
+  border-radius: 16px;
+}
+.desk .health-meters {
+  display: grid;
+  gap: 8px;
+}
+.desk .health-meter {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #3d554f;
+}
+.desk .health-meter i {
+  display: block;
+  height: 8px;
+  border-radius: 99px;
+  background: #228269;
+}
+.desk .health-meter.low i {
+  background: #c45a2d;
+}
+.desk .health-card > button {
+  background: #22544c;
+  color: white;
+  min-height: 44px;
+}
+.desk .health-card > button:disabled {
+  background: #d0dbcd;
+  color: #45534b;
 }

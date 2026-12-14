@@ -67,7 +67,29 @@ body {
   display: flex;
   gap: 8px;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
+}
+
+.hud-top .service-chip {
+  margin-right: auto;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.health-warn-chip.riot {
+  color: var(--clay);
+  animation: breathe 1.2s ease-in-out infinite;
+}
+
+.menu-chip {
+  min-width: 40px;
+  padding: 8px 10px;
+}
+
+.menu-chip svg {
+  display: block;
 }
 
 .uptime {
@@ -627,15 +649,18 @@ body {
 
 @media (max-width: 800px) {
   .toast {
-    top: calc(env(safe-area-inset-top) + 118px);
+    top: calc(env(safe-area-inset-top) + 108px);
     max-width: 76vw;
   }
   .hint {
     top: calc(env(safe-area-inset-top) + 56px);
-    width: min(340px, 100% - 86px);
+    width: min(300px, 100% - 86px);
     left: auto;
     right: calc(env(safe-area-inset-right) + 10px);
     transform: none;
+  }
+  .hint.compact {
+    width: min(220px, 100% - 86px);
   }
   .goal {
     padding: 8px 0 8px 12px;
@@ -793,7 +818,7 @@ body {
 .hint.complete .goal svg {
   color: #854711;
 }
-#hud:has(.uptime.open, .end:not(.hidden)) ~ .dock {
+#hud:has(.end:not(.hidden)) ~ .dock {
   visibility: hidden;
 }
 @media (max-width: 590px) {
@@ -825,14 +850,14 @@ body.riot .end {
   background: linear-gradient(transparent 35%, #30190d80);
 }
 
-/* The service summary opens client management, or dispatch during an incident. */
+/* Residents status opens Clients, or Incidents when something is wrong. */
 .service-chip {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 40px;
-  padding: 5px 8px 5px 12px;
+  padding: 5px 10px 5px 12px;
   border-radius: 99px;
   background: var(--panel);
   box-shadow: var(--shadow);
@@ -842,13 +867,16 @@ body.riot .end {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.service-chip > svg,
-.service-chip span:nth-child(3) {
+.service-chip > svg {
   color: #186853;
+  flex: none;
 }
 .service-chip span.declining,
 .service-chip .warning {
   color: #99371c;
+}
+.service-chip span.quiet:empty {
+  display: none;
 }
 .weather-mark {
   display: flex;
@@ -862,19 +890,14 @@ body.riot .end {
 .weather-mark.warning {
   background: #ffddc2;
 }
-@media (min-width: 801px) and (max-width: 1320px) {
-  .service-chip {
-    position: absolute;
-    top: calc(env(safe-area-inset-top) + 58px);
-    right: calc(env(safe-area-inset-right) + 10px);
-    max-width: 220px;
-  }
+.weather-mark[hidden] {
+  display: none;
 }
 @media (max-width: 550px) {
   .service-chip {
-    font-size: 11px;
+    font-size: 12px;
     gap: 5px;
-    padding: 4px 6px 4px 9px;
+    padding: 4px 8px 4px 10px;
   }
   .service-chip > svg,
   .chip-label {
@@ -883,10 +906,6 @@ body.riot .end {
   .hud-top {
     gap: 4px;
   }
-  .uptime-pill {
-    padding: 6px 9px;
-    gap: 5px;
-  }
   .chip.hardware {
     gap: 5px;
     padding: 6px 8px;
@@ -894,47 +913,35 @@ body.riot .end {
   .weather-mark {
     padding: 4px;
   }
-}
-@media (max-width: 400px) {
-  .service-chip {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-rows: 1fr 1fr;
-    gap: 0 3px;
-    line-height: 1.05;
-  }
-  .weather-mark {
-    grid-column: 2;
-    grid-row: 1 / 3;
+  .menu-chip {
+    min-width: 36px;
+    padding: 6px 8px;
   }
 }
 @media (max-width: 355px) {
-  .uptime-pill svg {
-    display: none;
-  }
   .chip.hardware {
     padding: 6px;
   }
 }
 @media (max-height: 500px) and (min-width: 600px) and (max-width: 800px) {
   .service-chip {
-    position: absolute;
-    left: calc(env(safe-area-inset-left) + 10px);
-    top: calc(env(safe-area-inset-top) + 55px);
-    gap: 4px;
-    font-size: 11px;
-    padding: 4px 6px;
+    font-size: 12px;
     min-height: 32px;
-  }
-  .service-chip > svg {
-    display: none;
-  }
-  .service-chip .weather-mark {
-    padding: 3px;
+    padding: 4px 8px;
   }
   .tool-row:has(:nth-child(7)) .tool {
     font-size: 10px;
   }
+}
+.hint.compact {
+  width: min(280px, 100% - 120px);
+}
+.hint.compact .goal-tip {
+  display: none;
+}
+.hint.compact .goal {
+  padding: 8px 0 8px 12px;
+  gap: 8px;
 }
 @media (max-width: 490px) {
   .tool-row:has(:nth-child(7)) {

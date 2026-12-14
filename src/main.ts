@@ -75,6 +75,7 @@ let drawPath: Hex[] | null = null;
 let spanFrom: Hex | null = null;
 let highlightKey = '';
 
+let desk: ReturnType<typeof controls>;
 const hud = new Hud(document.getElementById('hud')!, {
   selectTool(id) {
     renderer.setBlueprint(null, null, false);
@@ -106,6 +107,7 @@ const hud = new Hud(document.getElementById('hud')!, {
     if (name.startsWith('segment:')) return select({ kind: 'segment', id: Number(name.slice(8)) });
     if (name.startsWith('inspect:')) return inspect(Number(name.slice(8)));
     if (name === 'recover') return order({ type: 'recover' });
+    if (name === 'openHealth') return desk.openReport('report');
     if (name === 'priority' && b) return order({ type: 'priority', id: b.id });
     if (name === 'close') return select(null);
     if (name === 'upgrade' && b) return order({ type: 'upgrade', id: b.id });
@@ -123,7 +125,7 @@ const hud = new Hud(document.getElementById('hud')!, {
 
 hud.setWorld(world);
 hud.setSpeed(speed);
-const desk = controls(world, renderer, {
+desk = controls(world, renderer, {
   inspect,
   client: (id) => focus({ kind: 'client', id }),
   segment: (id) => focus({ kind: 'segment', id }),
@@ -134,6 +136,12 @@ const desk = controls(world, renderer, {
   faultPriority: (id) => order({ type: 'faultPriority', id }),
   classPriority: (kind) => order({ type: 'classPriority', kind }),
   priority: (id) => order({ type: 'priority', id }),
+  cycleSpeed() {
+    speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 0.5 : 1;
+    hud.setSpeed(speed);
+  },
+  speedLabel: () => hud.speedLabel(),
+  recover: () => order({ type: 'recover' }),
   save: () => hud.toast(island.save() ? 'Island saved' : island.demo ? 'Demos are temporary' : 'Save unavailable'),
   restart: island.restart,
   list: island.list,

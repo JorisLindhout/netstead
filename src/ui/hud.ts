@@ -1,6 +1,5 @@
 import { copy } from '../copy';
 import { BUILDINGS, type BuildingKind, type Family, TUNING } from '../defs';
-import { PALETTE, css } from '../palette';
 import { icon } from './icons';
 import { campaignReady, objectives, serviceObjectives, urgentObjective, type Objective } from './objectives';
 import { diagnostics, type Target } from './diagnostics';
@@ -39,12 +38,7 @@ const ADVANCED: Partial<Record<Family, ToolId[]>> = {
   cable: ['satellite'],
 };
 
-const METERS: { key: keyof Omit<Meters, 'uptime'>; label: string; color: number }[] = [
-  { key: 'joy', label: copy.meters.joy, color: 0x4f9972 },
-  { key: 'power', label: copy.meters.power, color: 0xdfa52a },
-  { key: 'flow', label: copy.meters.flow, color: PALETTE.clay },
-  { key: 'capacity', label: copy.meters.capacity, color: PALETTE.leaf },
-];
+const METER_KEYS: (keyof Omit<Meters, 'uptime'>)[] = ['joy', 'power', 'flow', 'capacity'];
 
 export interface HudCallbacks {
   selectTool(id: ToolId): void;
@@ -60,14 +54,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 }
 
 export class Hud {
-  private meterFills = new Map<string, HTMLElement>();
-  private meterBoxes = new Map<string, HTMLElement>();
-  private meterDots = new Map<string, HTMLElement>();
-  private uptime: HTMLElement;
   private fittingsLabel: HTMLElement;
-  private speedBtn: HTMLButtonElement;
-  private uptimeValue: HTMLElement;
-  private uptimePill: HTMLButtonElement;
+  private healthWarn: HTMLButtonElement;
   private hint = el('div', 'hint');
   private goal = el('button', 'goal');
   private goalList = el('div', 'goal-list');
@@ -75,7 +63,6 @@ export class Hud {
   private goalTip = el('span', 'goal-tip');
   private goalAction = el('span', 'goal-action');
   private delivery = el('button', 'delivery');
-  private meterTip = el('span', 'meter-tip');
   private expanded = false;
   private world?: World;
   private goalsKey = '';
@@ -93,6 +80,8 @@ export class Hud {
   private openGroup: string | null = null;
   private tool: ToolId = 'look';
   private lastInspect = '';
+  private speed = 1;
+  private reliefReady = true;
 
   constructor(
     root: HTMLElement,
@@ -100,58 +89,24 @@ export class Hud {
   ) {
     const top = el('div', 'hud-top');
 
-    this.uptime = el('div', 'uptime');
-    const pill = el('button', 'uptime-pill');
-    this.uptimePill = pill;
-    pill.setAttribute('aria-label', copy.hud.uptime);
-    pill.setAttribute('aria-expanded', 'false');
-    pill.addEventListener('click', () => {
-      this.expandGoals(false);
-      pill.setAttribute('aria-expanded', String(this.uptime.classList.toggle('open')));
-    });
-    this.uptimeValue = el('span', 'uptime-value', '100%');
-    const dots = el('span', 'uptime-dots');
-    for (const m of METERS) {
-      const d = el('i', 'uptime-dot');
-      d.style.setProperty('--c', css(m.color));
-      d.title = m.label;
-      dots.append(d);
-      this.meterDots.set(m.key, d);
-    }
-    pill.append(icon('pulse'), el('span', 'chip-label', 'Settlement'), this.uptimeValue, dots);
-
-    const panel = el('div', 'uptime-panel');
-    const meters = el('div', 'meters');
-    for (const m of METERS) {
-      const box = el('div', 'meter');
-      box.style.setProperty('--c', css(m.color));
-      const label = el('span', 'meter-label', m.label);
-      const bar = el('span', 'meter-bar');
-      const fill = el('span', 'meter-fill');
-      bar.append(fill);
-      box.append(label, bar);
-      meters.append(box);
-      this.meterFills.set(m.key, fill);
-      this.meterBoxes.set(m.key, box);
-    }
-    this.speedBtn = el('button', 'chip chip-btn speed-chip', '1×');
-    this.speedBtn.addEventListener('click', () => this.cb.cycleSpeed());
-    this.speedBtn.title = 'Change speed';
-    this.delivery.addEventListener('click', () => this.cb.action('recover'));
-    panel.append(meters, this.meterTip, this.delivery);
-    this.uptime.append(pill, panel);
+    // Warning-only Health chip; full meters live in the Island report.
+    this.healthWarn = el('button', 'chip chip-btn health-warn-chip hidden');
+    this.healthWarn.type = 'button';
+    this.healthWarn.append(icon('pulse', 18), el('span', '', 'Joy low'));
+    this.healthWarn.title = 'Settlement Health is at risk. Tap for details.';
+    this.healthWarn.addEventListener('click', () => this.cb.action('openHealth'));
 
     this.fittingsLabel = el('span', 'hw-label', copy.hud.hardwareCount(0));
     const hardware = el('span', 'chip hardware');
     hardware.title = copy.hud.hardwareTitle;
     hardware.append(icon('soft', 18), el('span', 'chip-label', 'Hardware'), this.fittingsLabel);
 
-    top.append(this.uptime, hardware, this.speedBtn);
+    top.append(hardware, this.healthWarn);
     const detail = el('span', 'goal-detail');
     detail.append(this.goalText, this.goalTip);
     this.goal.append(icon('flag'), detail, this.goalAction);
     this.goal.addEventListener('click', () => {
-      if (this.hint.classList.contains('urgent') && !this.delivery.disabled) this.cb.action('recover');
+      if (this.hint.classList.contains('urgent') && this.reliefReady) this.cb.action('recover');
       else if (
         !this.world?.project &&
         this.current?.tool &&
@@ -168,13 +123,9 @@ export class Hud {
     this.hint.append(this.goal, toggle, this.goalList);
     document.addEventListener('pointerdown', (e) => {
       if (!this.hint.contains(e.target as Node)) this.expandGoals(false);
-      if (!this.uptime.contains(e.target as Node)) this.closeUptime();
     });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        this.expandGoals(false);
-        this.closeUptime();
-      }
+      if (e.key === 'Escape') this.expandGoals(false);
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || this.endShown || document.querySelector('dialog[open]'))
         return;
       if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
@@ -282,27 +233,16 @@ export class Hud {
   }
 
   setMeters(m: Meters, hardware: number) {
-    for (const def of METERS) {
-      const v = m[def.key];
-      this.meterBoxes.get(def.key)!.firstElementChild!.textContent = `${def.label}  ${Math.round(v * 100)}%`;
-      this.meterFills.get(def.key)!.style.width = `${Math.round(v * 100)}%`;
-      this.meterBoxes.get(def.key)!.classList.toggle('low', v < 0.4);
-      const dot = this.meterDots.get(def.key)!;
-      dot.style.opacity = `${0.28 + v * 0.72}`;
-      dot.classList.toggle('low', v < 0.4);
-    }
     const w = this.world;
-    if (w) {
-      const s = w.stats;
-      this.meterTip.textContent = `Power ${Math.round(s.supply * 10) / 10} generated / ${s.demand} drawn · ${s.staffed}/${s.jobs} jobs filled · ${s.neighbors}/${s.capacity} crew bunks filled`;
-      this.delivery.disabled = w.recoveryCooldown > 0;
-      this.delivery.textContent = this.delivery.disabled
-        ? `Supplies in ${Math.ceil(w.recoveryCooldown)}s`
-        : 'Request emergency supplies';
-    }
-    this.uptimeValue.textContent = `${m.uptime}%`;
-    this.uptimePill.setAttribute('aria-label', `Settlement Health ${m.uptime}%`);
-    this.uptimePill.classList.toggle('riot', m.joy * 100 < TUNING.riotJoy);
+    this.reliefReady = !w || w.recoveryCooldown <= 0;
+    this.delivery.disabled = !this.reliefReady;
+    this.delivery.textContent = this.reliefReady
+      ? 'Request emergency supplies'
+      : `Supplies in ${Math.ceil(w!.recoveryCooldown)}s`;
+    const warn = m.joy * 100 < TUNING.riotJoy;
+    this.healthWarn.classList.toggle('hidden', !warn);
+    this.healthWarn.classList.toggle('riot', warn);
+    this.healthWarn.replaceChildren(icon('pulse', 18), el('span', '', `${m.uptime}% Joy risk`));
     this.fittingsLabel.textContent = copy.hud.hardwareCount(hardware);
   }
 
@@ -324,8 +264,11 @@ export class Hud {
   }
 
   setSpeed(n: number) {
-    this.speedBtn.textContent = n === 0.5 ? '½×' : `${n}×`;
-    this.speedBtn.setAttribute('aria-label', `Change speed, currently ${n}×`);
+    this.speed = n;
+  }
+
+  speedLabel() {
+    return this.speed === 0.5 ? '½×' : `${this.speed}×`;
   }
 
   setWorld(world: World) {
@@ -341,19 +284,11 @@ export class Hud {
     this.endEl.classList.add('hidden');
   }
 
-  private closeUptime() {
-    this.uptime.classList.remove('open');
-    this.uptimePill.setAttribute('aria-expanded', 'false');
-  }
-
   private expandGoals(open: boolean) {
     this.expanded = open;
     this.hint.classList.toggle('open', open);
     this.hint.querySelector('.goal-toggle')?.setAttribute('aria-expanded', String(open));
-    if (open) {
-      this.closeUptime();
-      this.goalList.querySelector('.next-goal')?.scrollIntoView({ block: 'nearest' });
-    }
+    if (open) this.goalList.querySelector('.next-goal')?.scrollIntoView({ block: 'nearest' });
   }
 
   private chooseGoal(goal: Objective) {
@@ -416,13 +351,13 @@ export class Hud {
     let label = next?.label ?? '★ Archipelago complete';
     let tip = next?.tip ?? `All ${reached} islands online · ${w.meters.uptime}% settlement Health`;
     if (next && !next.tool && reached === w.lands.length) {
-      const lowest = METERS.reduce((a, b) => (w.meters[a.key] < w.meters[b.key] ? a : b));
+      const lowest = METER_KEYS.reduce((a, b) => (w.meters[a] < w.meters[b] ? a : b));
       tip = {
         joy: 'Deliver Streams to homes and workplaces.',
         power: 'Match generation to demand. Check the Power layer.',
         flow: 'Split busy Links and remove unused routes.',
         capacity: 'Match crew bunks to jobs. Check the island report.',
-      }[lowest.key];
+      }[lowest];
     }
     if (this.tool === 'look' && next && w.stats.jobs > w.stats.neighbors && !progress) {
       tip = text === copy.hint.emptyJobs ? text : 'Need more crew? Link another Crew House.';
@@ -456,14 +391,16 @@ export class Hud {
     this.hint.classList.toggle('urgent', !!urgent);
     if (urgent) {
       label = urgent.label;
-      tip = this.delivery.disabled ? `Supply Streams. ${this.delivery.textContent}.` : 'Tap for emergency supplies.';
+      tip = this.reliefReady ? 'Tap for emergency supplies.' : `Supply Streams. ${this.delivery.textContent}.`;
     }
     const action =
-      urgent && !this.delivery.disabled
+      urgent && this.reliefReady
         ? 'Relief'
         : !progress && next?.tool && next.tool !== this.tool && !this.journeyHeadline(next)
           ? toolInfo(next.tool).label
           : '';
+    // Compact the objective once the campaign is about islands and service.
+    this.hint.classList.toggle('compact', !urgent && !progress && this.tool === 'look' && this.journeyHeadline(next));
     if (this.goalAction.textContent !== action) this.goalAction.textContent = action;
     if (this.goalText.textContent !== label) this.goalText.textContent = label;
     if (this.goalTip.textContent !== tip) this.goalTip.textContent = tip;
