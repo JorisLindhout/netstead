@@ -152,6 +152,7 @@ export function townDemo(w: World, name: string): Hex {
   if (metro || name === 'city' || name === 'repair') for (let i = 0; i < 30 * 50; i++) w.tick(1 / 30);
   w.time = Math.ceil(w.time / 300) * 300 + (name === 'night' ? 150 : 0);
   const l = (w.living = newLiving());
+  if (name === 'repair') l.balance = 300; // Try research and protection together.
   l.nextGrowth = w.time + 35;
   l.nextFault = w.time + 155;
   l.nextWeather = w.time + 200;

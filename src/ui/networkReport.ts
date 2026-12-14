@@ -1,5 +1,6 @@
+import { WEATHER_COST, weatherStation, forecastLead, repairRate } from '../sim/weather';
 import { achievements } from '../sim/achievements';
-import { clientNames, type ClientKind, type Front, type Report } from '../sim/living';
+import { protectionCost, clientNames, type ClientKind, type Front, type Report } from '../sim/living';
 import type { World } from '../sim/world';
 import { BUILDINGS } from '../defs';
 import { icon } from './icons';
@@ -18,6 +19,13 @@ const weatherNames: Record<Front['kind'], string> = {
   fog: 'Fog',
   rain: 'Rain',
   storm: 'Storm',
+};
+
+const weatherEffects: Record<Front['kind'], string> = {
+  rain: 'Rain reduces local bandwidth by 15% and solar production by 25%.',
+  storm: 'Storms can damage Links and Sea Cables. Local bandwidth drops 40% and solar production drops 45%.',
+  heat: 'Heat reduces local bandwidth by 25%. Uncooled Data Centers and Broadcast Studios also lose 25% of their output.',
+  fog: 'Fog cuts local bandwidth by 10% and solar production by 15%. Sea cargo and maritime repairs slow by 35%.',
 };
 
 const signed = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
@@ -80,7 +88,7 @@ export function clientReport(w: World) {
       ${stat(gross.toFixed(1), 'Revenue/min')}
       ${stat(signed(l.income), 'Net/min')}
     </div>
-    <p><b>Client uptime · ${l.residentSeconds ? (100 * l.onlineSeconds / l.residentSeconds).toFixed(2) + '%' : '—'}</b><br>Share of time residents had a connection, counting each resident equally. Slow connections count as online.</p>
+    <p><b>Client uptime · ${l.residentSeconds ? ((100 * l.onlineSeconds) / l.residentSeconds).toFixed(2) + '%' : '—'}</b><br>Share of time residents had a connection, counting each resident equally. Slow connections count as online.</p>
     <p>Upkeep costs ${Math.max(0, gross - l.income).toFixed(1)} credits per minute. Service measures how much demand you meet, with a penalty for slow connections.</p>
     <button data-id="service" class="row">Show client service →</button>
     <label class="report-select">Bandwidth priority
@@ -104,6 +112,9 @@ export function incidentReport(w: World) {
   const faults = [...l.faults.values()].sort((a, b) => Number(b.priority) - Number(a.priority));
   const warning = l.warning;
   const event = l.demandEvent;
+  const conditions = front?.kind ?? warning?.kind;
+  const station = weatherStation(w);
+  const satellites = [...w.buildings.values()].filter((b) => b.kind === 'satellite' && b.working).length;
   const protectedTime = l.protectedUntil - w.time;
   const title = front
     ? `${weatherNames[front.kind]} · ${safe(w.lands[front.land].name)}`
@@ -116,6 +127,7 @@ export function incidentReport(w: World) {
       ? `${safe(warning.message)} · ${countdown(warning.at - w.time)}`
       : `Next front in ${countdown(l.nextWeather - w.time)}`;
   return `<button class="row forecast" data-id="weather">${title} ↗<small>${weather}</small></button>
+    ${conditions ? `<p>${weatherEffects[conditions]}</p>` : ''}
     ${l.blackout ? `<button class="row outage" data-id="inspect${l.blackout.building}">${safe(l.blackout.cause)} ↗<small>Building #${l.blackout.building} · ${countdown(l.blackout.remaining)} to recovery</small></button>` : ''}
     ${l.nodeFault ? `<p class="outage">Node #${l.nodeFault.node} offline · ${countdown(l.nodeFault.remaining)} to recovery</p>` : ''}
     ${event && event.until > w.time ? `<p>${safe(event.name)} · ${clientNames[event.kind]} demand up for ${countdown(event.until - w.time)}</p>` : ''}
@@ -130,7 +142,7 @@ export function incidentReport(w: World) {
           const coverage = source ? BUILDINGS[source.kind].name + ' #' + source.id : 'Slow fallback repair';
           return `<section class="desk-record">
         <button data-id="link:${f.segment}">${label} #${f.segment} ↗
-          <small>${safe(f.cause)} · ${coverage}</small>
+          <small>${safe(f.cause)} · ${coverage} · ${countdown(f.remaining / repairRate(w, f))} left</small>
           <progress max="${f.duration}" value="${Math.max(0, f.duration - f.remaining)}" aria-label="Repair progress"></progress>
         </button>
         <button data-id="dispatch:${f.segment}" aria-pressed="${f.priority}">${f.priority ? '★ First' : 'Prioritize'}</button>
@@ -141,13 +153,29 @@ export function incidentReport(w: World) {
     <small>Prioritize a repair to speed up dispatch. Depots handle land routes and Cable Yards support sea crossings.</small>
     <div class="protection" tabindex="-1" role="status">
       <strong>Preventive maintenance</strong>
-      <small>Halves fault risk and storm repair times for 3 minutes across the network.</small>
+      <small>Halves fault risk and storm repair times for 3 minutes across the network. Costs 30 credits per 20 residents, minimum 120.</small>
       ${
         protectedTime > 0
           ? `<b>Protected · ${countdown(protectedTime)} left</b>`
-          : `<button data-id="preventive" ${l.balance < 120 ? 'disabled' : ''}>Protect network · 120 credits</button>`
+          : `<button data-id="preventive" ${l.balance < protectionCost(l) ? 'disabled' : ''}>Protect network · ${protectionCost(l)} credits</button>`
       }
       <small>Balance · ${Math.floor(l.balance)} credits</small>
+    </div>
+    <div class="protection weather-research" tabindex="-1" role="status">
+      <strong>Weather station · ${forecastLead(w)}s warning</strong>
+      <small>Research once to extend forecasts from 45 to 100 seconds while a Maintenance Depot on the Hub network is working. The first storm still arrives quickly after the first crossing.</small>
+      ${
+        l.weatherResearch
+          ? `<b>${station ? 'Online at Depot #' + station.id : 'Research complete · waiting for depot'}</b>`
+          : `<button data-id="weatherResearch" ${!station || l.balance < WEATHER_COST ? 'disabled' : ''}>Research · ${WEATHER_COST} credits</button>`
+      }
+      ${!station ? '<small>Connect and power a staffed Maintenance Depot.</small>' : ''}
+    </div>
+    <div class="protection">
+      <strong>Satellite backup · ${l.satelliteActive ? 'In use' : satellites ? 'Ready' : 'Offline'}</strong>
+      <small>${satellites} powered. Emergency mode connects clients only when no land or cable route reaches a provider. Turn it off to share excess demand too.</small>
+      <button data-id="satelliteMode" aria-pressed="${!!l.emergencyOnly}">Emergency only · ${l.emergencyOnly ? 'On' : 'Off'}</button>
+      <small>Each station costs 2 credits/min active, or 0.5 on standby.</small>
     </div>
     <h3>Maintenance · ${depots.length} sites</h3>
     ${

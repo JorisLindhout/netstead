@@ -63,6 +63,8 @@ export function controls(
     segment: (id: number) => void;
     clientPriority: (id: number) => void;
     preventive: () => void;
+    weatherResearch: () => void;
+    satelliteMode: () => void;
     classPriority: (kind: ClientKind | null) => void;
     faultPriority: (segment: number) => void;
   },
@@ -220,6 +222,10 @@ export function controls(
       const target = Number(id.split(':')[1]);
       panel.close();
       return id.startsWith('client:') ? callbacks.client(target) : callbacks.segment(target);
+    }
+    if (id === 'weatherResearch' || id === 'satelliteMode') {
+      callbacks[id]();
+      return refreshReport('repairs', id === 'weatherResearch' ? '.weather-research' : '[data-id="satelliteMode"]');
     }
     if (id === 'preventive') {
       callbacks.preventive();

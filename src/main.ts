@@ -125,6 +125,8 @@ const desk = controls(world, renderer, {
   inspect,
   client: (id) => focus({ kind: 'client', id }),
   segment: (id) => focus({ kind: 'segment', id }),
+  weatherResearch: () => order({ type: 'weatherResearch' }),
+  satelliteMode: () => order({ type: 'satelliteMode' }),
   preventive: () => order({ type: 'preventive' }),
   clientPriority: (id) => order({ type: 'clientPriority', id }),
   faultPriority: (id) => order({ type: 'faultPriority', id }),
@@ -487,7 +489,7 @@ function inspectHtml(): string | null {
   } else if (selection.kind === 'client') {
     const c = world.living.clients.get(selection.id);
     if (!c) return null;
-    title = clientNames[c.kind] + ' · ' + world.lands[c.land].name;
+    title = clientNames[c.kind] + (c.annex ? ' campus' : '') + ' · ' + world.lands[c.land].name;
     status =
       c.age < 5
         ? 'Surveying'

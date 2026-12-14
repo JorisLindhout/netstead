@@ -1,3 +1,4 @@
+import { seaSpeed } from './weather';
 import { newLiving } from './living';
 import { tickTown, reclaim } from './growth';
 import { mulberry32 } from '../rng';
@@ -1179,7 +1180,10 @@ export class World {
       }
     }
     const speed =
-      (TUNING.carrierSpeed * (s.express ? 2 : 1) * moodPace(c.sat) * (s.span ? TUNING.spanSpeedMult : 1)) /
+      (TUNING.carrierSpeed *
+        (s.express ? 2 : 1) *
+        moodPace(c.sat) *
+        (s.span ? TUNING.spanSpeedMult * seaSpeed(this, s, c.pos) : 1)) /
       Math.max(1, s.len);
     const cap = (s.span ? TUNING.spanLoad : boosted ? 2 : 1) + (s.express ? 1 : 0);
     const ends = [this.junctions.get(s.a)!, this.junctions.get(s.b)!];

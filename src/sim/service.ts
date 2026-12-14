@@ -1,3 +1,4 @@
+import { productionRate } from './weather';
 import { distance, toWorld, type Hex } from '../hex';
 import type { Client, ClientKind, LinkStats } from './living';
 import type { World } from './world';
@@ -63,6 +64,7 @@ function stormAt(w: World, h: Hex) {
 // a link. A powered satellite provides independent, high-latency backhaul.
 function network(w: World) {
   const graph: Graph = new Map([[SOURCE, []]]);
+  const satellites: Edge[] = [];
   let overhead = 0;
   function add(edge: Edge) {
     for (const node of [edge.a, edge.b]) {
@@ -110,12 +112,12 @@ function network(w: World) {
         ms = 6;
         break;
       case 'datacenter':
-        capacity = 80 * b.warm;
+        capacity = 80 * b.warm * productionRate(w, b);
         ms = 3;
         overhead += 3;
         break;
       case 'streamer':
-        capacity = 24 * b.warm;
+        capacity = 24 * b.warm * productionRate(w, b);
         ms = 8;
         overhead += 1;
         break;
@@ -123,8 +125,9 @@ function network(w: World) {
         if (!b.working) continue;
         capacity = 12 * (1 - stormAt(w, b));
         ms = 130;
-        overhead += 2;
-        break;
+        satellites.push({ id: -b.id, a: SOURCE, b: b.door, ms, stats: { capacity, load: 0, redundant: false } });
+        overhead += w.living.emergencyOnly ? 0.5 : 2;
+        continue;
       default:
         continue;
     }
@@ -137,8 +140,12 @@ function network(w: World) {
         stats: { capacity, load: 0, redundant: false },
       });
   }
+  // Check reachability before capacity allocation. A congested cable still
+  // counts as a terrestrial connection in emergency-only mode.
+  const wired = w.living.emergencyOnly && satellites.length ? shortest(graph) : undefined;
+  for (const satellite of satellites) if (!wired?.has(satellite.b)) add(satellite);
   markResilient(graph);
-  return { graph, overhead };
+  return { graph, overhead, satellites, wired };
 }
 
 function other(e: Edge, node: number) {
@@ -339,10 +346,19 @@ function settle(flow: Flow, spare: Map<number, Hop>, dt: number) {
  */
 export function serve(w: World, dt: number): void {
   const l = w.living;
-  const { graph, overhead } = network(w);
+  const { graph, overhead, satellites, wired } = network(w);
   const flows: Flow[] = [];
   for (const c of l.clients.values()) if (c.age >= 16) flows.push(prepare(w, c));
+  if (wired) {
+    // A client can see Nodes in two disconnected components.
+    for (const flow of flows) {
+      const primary = flow.access.filter((a) => wired.has(a.node));
+      if (primary.length) flow.access = primary;
+    }
+  }
   const spare = allocate(graph, flows);
+  const transmitting = satellites.filter((s) => s.stats.load > EPS).length;
+  l.satelliteActive = transmitting > 0;
   // Budget the full path, including the shared provider. Keep 20% for peaks
   // and exclude high-latency satellite routes from new development.
   l.headroom.clear();
@@ -360,7 +376,7 @@ export function serve(w: World, dt: number): void {
   l.available.delete(SOURCE);
 
   l.online = l.population = l.latency = l.uptime = 0;
-  l.income = -overhead;
+  l.income = -overhead - (l.emergencyOnly ? transmitting * 1.5 : 0);
   for (const flow of flows) {
     const quality = settle(flow, spare, dt);
     const c = flow.client;

@@ -131,3 +131,8 @@ export function newLiving(): Living {
     nextReport: 10,
   };
 }
+
+// Size contracts in blocks so small population changes don't move the price every second.
+export function protectionCost(l: Living) {
+  return Math.max(120, Math.ceil(l.population / 20) * 30);
+}

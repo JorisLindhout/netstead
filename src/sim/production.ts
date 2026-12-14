@@ -1,3 +1,4 @@
+import { productionRate } from './weather';
 import { BUILDINGS, needsCrew, TUNING, PATCH_WEALTH_FLOOR, moodPace, patchYield, type PatchKind } from '../defs';
 import { distance, type Hex } from '../hex';
 import { copy } from '../copy';
@@ -97,7 +98,7 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
   const source = def.patch ? nearestPatch(world, b, def.patch) : null;
   if (def.patch && !source) b.wantWork = false;
   b.working = b.wantWork && w > 0;
-  let yieldMul = source ? patchYield(source.wealth) : 1;
+  let yieldMul = (source ? patchYield(source.wealth) : 1) * productionRate(world, b);
   const specialty = world.lands[b.land].specialty;
   if (
     (specialty === 'Solar' && b.kind === 'solarPanel') ||

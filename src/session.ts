@@ -1,4 +1,5 @@
-import { newLiving, type ClientKind } from './sim/living';
+import { researchWeather } from './sim/weather';
+import { protectionCost, newLiving, type ClientKind } from './sim/living';
 import { World } from './sim/world';
 import type { BuildingKind } from './defs';
 import type { Hex } from './hex';
@@ -11,17 +12,24 @@ export type Command =
   | { type: 'unlink' | 'upgrade' | 'priority' | 'cache' | 'express' | 'cargo'; id: number }
   | { type: 'classPriority'; kind: ClientKind | null }
   | { type: 'clientPriority' | 'faultPriority'; id: number }
-  | { type: 'preventive' }
+  | { type: 'preventive' | 'weatherResearch' | 'satelliteMode' }
   | { type: 'recover' };
 
 function apply(w: World, c: Command): string | null {
   switch (c.type) {
-    case 'preventive':
+    case 'weatherResearch':
+      return researchWeather(w);
+    case 'satelliteMode':
+      w.living.emergencyOnly = !w.living.emergencyOnly;
+      return null;
+    case 'preventive': {
+      const price = protectionCost(w.living);
       if (w.living.protectedUntil > w.time) return 'Maintenance already active.';
-      if (w.living.balance < 120) return 'Need 120 credits for preventive maintenance.';
-      w.living.balance -= 120;
+      if (w.living.balance < price) return 'Need ' + price + ' credits for preventive maintenance.';
+      w.living.balance -= price;
       w.living.protectedUntil = w.time + 180;
       return null;
+    }
     case 'classPriority':
       w.living.priority = c.kind;
       return null;

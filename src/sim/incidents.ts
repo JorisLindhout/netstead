@@ -1,3 +1,4 @@
+import { forecastLead, repairRate } from './weather';
 import { toWorld } from '../hex';
 import { mulberry32, pick, type Rng } from '../rng';
 import type { Fault, Front } from './living';
@@ -99,9 +100,10 @@ function weather(w: World, crossing: Segment | undefined) {
     delete l.warning;
     l.nextWeather = Math.min(l.nextWeather, w.time + 25);
   }
-  if (w.time + 45 < l.nextWeather) return;
+  if (w.time + forecastLead(w) < l.nextWeather) return;
   if (!l.warning) {
-    const rng = rolls(w, 54);
+    // Revealing the forecast early must not reroll the front.
+    const rng = mulberry32(w.seed ^ Math.imul(Math.round(l.nextWeather), 0x9e3779b1) ^ 54);
     const chance = w.mode === 'cozy' ? 0.12 : w.mode === 'challenge' ? 0.6 : 0.35;
     const kind = first || (crossing && rng() < chance) ? 'storm' : pick(rng, ['fog', 'heat', 'rain'] as const);
     const land = first
@@ -162,7 +164,7 @@ function repairs(w: World) {
   for (const f of jobs) {
     if (f.depot === null) dispatch(w, f, w.segments.get(f.segment)!, busy);
     // Every fault progresses without expenditure, even in an isolated district.
-    f.remaining -= (f.depot === null ? 1 : 4) * (f.priority ? 1.5 : 1);
+    f.remaining -= repairRate(w, f);
     if (f.remaining > 0) continue;
     l.faults.delete(f.segment);
     l.repairs++;
