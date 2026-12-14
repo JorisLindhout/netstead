@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { type ClientKind } from '../sim/living';
+import { Instances } from './instances';
+import { type Client, type ClientKind } from '../sim/living';
 import { batchTemplate } from './batch';
 import {
   group,
@@ -48,15 +49,30 @@ function awning(p: T.Group, y: number, c: number) {
   }
 }
 
-function sign(p: T.Group, kind: ClientKind, top: number, c: number) {
+function sign(p: T.Group, kind: ClientKind, top: number, c: number, style: number) {
   const roof = group(p, 'skyline', 0, top, 0);
   switch (kind) {
     case 'house':
-      for (const s of sides) {
-        box(roof, c, s * 0.247, 0.127, 0, 0.602, 0.097, 0.88).rotation.z = -s * 0.515;
-        box(roof, wood, s * 0.295, 0.139, 0.23, 0.23, 0.053, 0.062).rotation.z = -s * 0.515;
+      if (style === 1) {
+        // Flat-roofed terrace, timber pergola and glazed skylight.
+        paneBox(roof, teal, -0.13, 0.043, -0.035, 0.395, 0.074, 0.44);
+        for (const x of [-0.45, 0.45]) {
+          paneBox(roof, c, x, 0.122, 0, 0.065, 0.244, 0.724);
+        }
+        for (const z of [-0.25, -0.07, 0.11]) paneBox(roof, wood, 0, 0.253, z, 1, 0.064, 0.085);
+      } else {
+        for (const s of sides) {
+          box(roof, c, s * 0.247, 0.127, 0, 0.602, 0.097, 0.88).rotation.z = -s * 0.515;
+          box(roof, wood, s * 0.295, 0.139, 0.23, 0.23, 0.053, 0.062).rotation.z = -s * 0.515;
+        }
+        piece(roof, 'dial', milk, 0, 0.089, 0, 0.471, 0.7, 0.193, -half);
+        if (style === 2) {
+          // Sea-facing dormer beneath a little projecting hood.
+          box(roof, milk, 0, 0.143, 0.377, 0.29, 0.23, 0.243);
+          paneBox(roof, teal, 0, 0.143, 0.501, 0.17, 0.113, 0.018);
+          box(roof, c, 0, 0.277, 0.38, 0.339, 0.057, 0.327);
+        }
       }
-      piece(roof, 'dial', milk, 0, 0.089, 0, 0.471, 0.7, 0.193, -half);
       box(roof, milk, 0.312, 0.299, -0.132, 0.126, 0.34, 0.13);
       box(roof, wood, 0.312, 0.469, -0.132, 0.151, 0.072, 0.159);
       break;
@@ -132,9 +148,8 @@ function paneBox(...args: Parameters<typeof box>) {
 }
 
 const homes = new Map<string, T.Group>();
-const daylight = new T.MeshLambertMaterial({ color: pane, emissive: 0x1c4750 });
-const unlit = new T.MeshLambertMaterial({ color: 0x274553 });
-const sunset = new T.MeshBasicMaterial({ color: 0xffda79 });
+const windowMaterial = new T.MeshBasicMaterial();
+const facadeMaterial = new T.MeshLambertMaterial({ vertexColors: true });
 const boards = new T.Group();
 for (const x of [-0.266, 0, 0.266]) {
   box(boards, wood, x, 0.248, 0.403, 0.242, 0.065, 0.033).rotation.z = 0.67;
@@ -146,13 +161,13 @@ for (const s of sides) {
 }
 batchTemplate(boards);
 
-export function residence(kind: ClientKind, level: number) {
-  const key = kind + level;
+function residence(kind: ClientKind, level: number, style: number) {
+  const key = kind + level + '-' + style;
   let template = homes.get(key);
   if (!template) {
     const walls = new T.Group(),
       glass = new T.Group();
-    const c = paint[kind];
+    const c = kind === 'house' ? [coral, teal, 0x5275ab][style] : paint[kind];
     const floors = level + (kind === 'office' || kind === 'hotel' ? 1 : 0);
     const h = 0.355;
     const top = 0.105 + floors * h;
@@ -169,7 +184,15 @@ export function residence(kind: ClientKind, level: number) {
       for (const s of sides) paneBox(glass, milk, s * 0.46, y + 0.168, 0, 0.028, 0.132, 0.319);
     }
     porch(walls, c);
-    sign(walls, kind, top, c);
+    sign(walls, kind, top, c, style);
+    if (style === 1 && kind !== 'house') {
+      for (let f = 1; f < floors; f++) {
+        paneBox(walls, milk, 0, 0.1 + f * h, 0.418, 0.782, 0.042, 0.175);
+        paneBox(walls, c, 0, 0.163 + f * h, 0.49, 0.782, 0.101, 0.035);
+      }
+      for (const x of [-0.41, 0.41]) paneBox(walls, wood, x, 0.18, 0.48, 0.036, 0.35, 0.036);
+      paneBox(walls, c, 0, 0.36, 0.478, 0.883, 0.04, 0.187);
+    }
     if (level >= 2) {
       for (const s of sides) {
         piece(walls, 'funnel', wood, s * 0.465, 0.142, 0.407, 0.078, 0.11, 0.07);
@@ -183,23 +206,92 @@ export function residence(kind: ClientKind, level: number) {
     template.userData.height = top + 0.56;
     homes.set(key, template);
   }
-  const root = template.clone();
-  const shutters = boards.clone();
-  root.add(shutters);
-  const windows = root.children[1].children[0] as T.Mesh;
-  const facade = root.children[0].children.find((o) => o instanceof T.Mesh) as T.Mesh;
-  const material = (facade.material as T.MeshLambertMaterial).clone();
-  facade.material = material;
-  return {
-    root,
-    height: Number(root.userData.height),
-    dispose: () => material.dispose(),
-    illuminate(online: boolean, abandoned: boolean, night: boolean, health: number) {
-      shutters.visible = abandoned;
-      material.color.setScalar(abandoned ? 0.37 : 0.68 + health * 0.32);
-      windows.material = online ? (night ? sunset : daylight) : unlit;
-    },
-  };
+  return template;
+}
+
+function annex(kind: ClientKind) {
+  const key = 'annex' + kind;
+  let template = homes.get(key);
+  if (template) return template;
+  template = new T.Group();
+  box(template, 0xe6d3a3, 0, 0.045, 0, 1.14, 0.089, 0.952);
+  if (kind === 'hospital') {
+    // Rooftop ambulance landing pad.
+    box(template, milk, 0, 0.23, 0, 1, 0.34, 0.79);
+    paneBox(template, teal, 0, 0.24, 0.403, 0.83, 0.147, 0.028);
+    drum(template, ink, 0, 0.445, 0, 0.523, 0.102);
+    for (const x of [-0.141, 0.141]) paneBox(template, milk, x, 0.501, 0, 0.082, 0.024, 0.443);
+    paneBox(template, milk, 0, 0.501, 0, 0.3, 0.024, 0.086);
+    for (const s of sides) ball(template, coral, s * 0.445, 0.523, 0, 0.041);
+  } else {
+    // University observatory and sky-facing telescope.
+    drum(template, paint.university, 0, 0.318, 0, 0.415, 0.475);
+    drum(template, milk, 0, 0.56, 0, 0.472, 0.069);
+    piece(template, 'dome', teal, 0, 0.59, 0, 0.434, 0.412, 0.434);
+    const scope = group(template, 'telescope', 0, 0.61, 0);
+    scope.rotation.z = -0.83;
+    drum(scope, ink, 0, 0.44, 0, 0.104, 0.611);
+    drum(scope, brass, 0, 0.743, 0, 0.131, 0.066);
+    drum(scope, mint, 0, 0.783, 0, 0.097, 0.024);
+  }
+  batchTemplate(template);
+  homes.set(key, template);
+  return template;
+}
+
+function geometry(group: T.Object3D) {
+  return (group.children.find((m) => m instanceof T.Mesh) as T.Mesh).geometry;
+}
+
+// Each unique silhouette is baked once. Occupancy, night lighting and
+// satisfaction are instance colors, never new materials per building.
+export class Neighborhood {
+  private batches = new Map<T.BufferGeometry, Instances>();
+  private tint = new T.Color();
+  constructor(private scene: T.Scene) {}
+  begin() {
+    for (const b of this.batches.values()) b.begin();
+  }
+  end() {
+    for (const b of this.batches.values()) b.end();
+  }
+  private draw(
+    part: T.Object3D,
+    x: number,
+    z: number,
+    angle: number,
+    color: number | T.Color,
+    material: T.Material = facadeMaterial,
+  ) {
+    const geo = geometry(part);
+    let batch = this.batches.get(geo);
+    if (!batch) {
+      batch = new Instances(this.scene, geo, material, 4);
+      this.batches.set(geo, batch);
+    }
+    batch.add(color, x, 0.035, z, 1, 1, 1, 0, angle);
+  }
+  plot(c: Client, t: number, x: number, z: number, angle: number) {
+    const style = (Math.imul(c.id, 2654435761) >>> 1) % (c.kind === 'house' ? 3 : 2);
+    const home = residence(c.kind, c.level, style);
+    const vacant = c.status === 'abandoned';
+    const tint = this.tint.setScalar(vacant ? 0.37 : 0.68 + c.satisfaction * 0.32);
+    this.draw(home.children[0], x, z, angle, tint);
+    const night = Math.cos((t * Math.PI) / 150) < -0.04;
+    this.draw(
+      home.children[1],
+      x,
+      z,
+      angle,
+      c.served > 0 && !vacant ? (night ? 0xffda79 : pane) : 0x274553,
+      windowMaterial,
+    );
+    if (vacant) this.draw(boards, x, z, angle, 0xffffff);
+    return home.userData.height as number;
+  }
+  campus(c: Client, x: number, z: number) {
+    this.draw(annex(c.kind), x, z, 0, c.status === 'abandoned' ? 0x9b938c : 0xffffff);
+  }
 }
 
 export function survey() {

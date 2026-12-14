@@ -4,7 +4,7 @@ import { mulberry32 } from '../rng';
 import { clientNames, type Client, type ClientKind } from './living';
 import type { World } from './world';
 import type { Tile } from './mapgen';
-import { serve } from './service';
+import { plans, serve } from './service';
 import { tickIncidents } from './incidents';
 
 export function settlePlot(w: World, t: Tile, kind: ClientKind): Client {
@@ -50,7 +50,8 @@ export function reclaim(w: World, t: Tile) {
     for (const other of l.clients.values())
       if (distance(other, c) <= 2) other.satisfaction = Math.max(0, other.satisfaction - 0.1);
   l.clients.delete(c.id);
-  t.occ = null;
+  w.tile(c)!.occ = null;
+  if (c.annex) w.tile(c.annex)!.occ = null;
   w.version++;
   return null;
 }
@@ -84,7 +85,8 @@ export function plotInfo(w: World, t: Tile): [number, string] {
     const d = distance(j, t);
     if (d > 2 || !j.segs.length || w.tile(j)?.land !== t.land) continue;
     nearby = true;
-    if (!l.available.has(j.id)) continue;
+    const path = l.headroom.get(j.id);
+    if (!path || path.mbps < 3.84 || path.ms + 4 * d ** 2 > 100) continue;
     for (const sid of j.segs) {
       const stats = l.links.get(sid);
       if (!stats || l.faults.has(sid) || !stats.capacity) continue;
@@ -93,7 +95,8 @@ export function plotInfo(w: World, t: Tile): [number, string] {
       score = Math.max(score, 0.37 + spare * 0.31 + (d === 1 ? 0.1 : 0) + (stats.redundant ? 0.12 : 0));
     }
   }
-  if (!score) return [0, nearby ? 'No spare route to a provider' : 'Needs a connected Node within two hexes'];
+  if (!score)
+    return [0, nearby ? 'Needs spare bandwidth and a low-latency route' : 'Needs a connected Node within two hexes'];
   const noisy = industry(w, t);
   const local = [...l.clients.values()].filter((c) => distance(c, t) <= 2 && c.age >= 16);
   if (local.some((c) => c.satisfaction < 0.45)) return [0, 'Nearby clients need better service'];
@@ -104,6 +107,24 @@ export function plotInfo(w: World, t: Tile): [number, string] {
 }
 export function suitability(w: World, t: Tile) {
   return plotInfo(w, t)[0];
+}
+
+// A prospective tenant must fit at its daily peak, including last-mile latency.
+function fits(w: World, t: Hex, kind: ClientKind, scale = 1) {
+  const plan = plans[kind];
+  for (const j of w.junctions.values()) {
+    const path = w.living.headroom.get(j.id);
+    if (!path || path.mbps < plan.mbps * (1 + Math.abs(plan.peak)) * scale) continue;
+    const d = distance(t, j);
+    if (d <= 2 && path.ms + 4 * d ** 2 <= plan.ms && w.tile(j)?.land === w.tile(t)?.land) return true;
+  }
+  return false;
+}
+
+function campusSite(w: World, t: Tile) {
+  return neighbors(t)
+    .map((h) => w.tile(h))
+    .find((a) => a && a.land === t.land && suitability(w, a) > 0);
 }
 
 function develop(w: World) {
@@ -119,35 +140,45 @@ function develop(w: World) {
       }
   }
   const rng = mulberry32(w.seed ^ Math.floor(w.time));
-  let best = 0,
-    plot: Tile | undefined;
+  const residents = [...l.clients.values()].filter((c) => c.status !== 'abandoned');
+  const districts = w.lands.map((land) => residents.filter((c) => c.land === land.id));
+  let best = 0;
+  let choice: { tile: Tile; kind: ClientKind; annex?: Tile } | undefined;
   for (const t of candidates.values()) {
-    const score = suitability(w, t) * (0.76 + 0.48 * rng());
-    if (score > best) {
-      plot = t;
+    const base = suitability(w, t);
+    if (!base) continue;
+    const district = districts[t.land];
+    const nearby = district.filter((c) => distance(c, t) <= 3);
+    const homes = nearby.filter((c) => c.kind === 'house').length;
+    const quiet = !industry(w, t);
+    const campus = district.length >= 5 ? campusSite(w, t) : undefined;
+    const weights: Partial<Record<ClientKind, number>> = {
+      house: quiet ? 1 : 0.5,
+      shop: homes >= 2 ? 1.55 : 0,
+      office: district.length >= 3 ? (quiet ? 1 : 1.4) : 0,
+      gaming: homes >= 2 ? 1.15 : 0,
+      studio: district.length >= 4 ? (t.land === 3 ? 1.7 : 1) : 0,
+      hotel: district.length >= 3 && w.isShore(t) ? 1.6 : 0,
+      hospital: quiet && campus && homes ? 1.8 : 0,
+      university: quiet && campus && district.length >= 7 ? 1.8 : 0,
+    };
+    for (const kind of Object.keys(weights) as ClientKind[]) {
+      const count = nearby.filter((c) => c.kind === kind).length;
+      const variety = 1 + count * (kind === 'house' ? 0.12 : 0.9);
+      const score = (base * weights[kind]! * (0.85 + rng() * 0.3)) / variety;
+      if (score <= best || !fits(w, t, kind)) continue;
       best = score;
+      choice = { tile: t, kind, annex: kind === 'hospital' || kind === 'university' ? campus : undefined };
     }
   }
-  if (!plot) return;
-  const local = [...l.clients.values()].filter((c) => c.land === plot!.land && c.status !== 'abandoned');
-  const n = local.length;
-  const options: ClientKind[] = [
-    'house',
-    'house',
-    'shop',
-    'house',
-    'office',
-    'gaming',
-    'studio',
-    'hospital',
-    'university',
-  ];
-  let kind = options[n % options.length];
-  if (n >= 3 && w.isShore(plot)) kind = 'hotel';
-  else if (n >= 4 && plot.land === 3 && n % 2 === 0) kind = 'studio';
-  else if (n >= 4 && plot.land === 4 && n % 2 === 0) kind = 'office';
-  if (n >= 2 && industry(w, plot) && kind === 'house') kind = 'shop';
-  settlePlot(w, plot, kind);
+  if (!choice) return;
+  const { tile: plot, kind, annex } = choice;
+  const n = districts[plot.land].length;
+  const client = settlePlot(w, plot, kind);
+  if (annex) {
+    client.annex = { q: annex.q, r: annex.r };
+    annex.occ = { kind: 'client', id: client.id };
+  }
   if (l.clients.size === 1 || n === 0)
     w.events.push({
       type: 'toast',
@@ -160,11 +191,14 @@ export function tickTown(w: World, dt: number) {
   l.clock += dt;
   if (l.clock < 1 - 1e-8) return;
   l.clock -= 1;
+  let upgraded = false;
   for (const c of l.clients.values()) {
     c.age++;
-    if (c.status === 'abandoned') continue;
-    if (c.level < 3 && c.age > 150 * c.level && c.satisfaction > 0.88 && c.status === 'excellent' && c.age % 30 === 0)
+    if (upgraded || c.level >= 3 || c.age <= 150 * c.level || c.age % 30 !== 0) continue;
+    if (c.status === 'excellent' && c.satisfaction > 0.92 && fits(w, c, c.kind, 0.6)) {
       c.level++;
+      upgraded = true;
+    }
   }
   tickIncidents(w);
   serve(w, 1);

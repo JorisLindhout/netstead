@@ -5,7 +5,11 @@ import { NEED_SHORE_NODE, type World } from '../sim/world';
 
 export type DemoStage = 'home' | 'span' | 'wide' | 'archipelago';
 
-export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: string) => void = () => {}): void {
+export function autobuild(
+  w: World,
+  stage: DemoStage | 'opening' | 'campaign',
+  log: (s: string) => void = () => {},
+): void {
   const hub = [...w.buildings.values()].find((b) => b.kind === 'hub')!;
   const hubDoor = () => w.junctions.get(hub.door)!;
 
@@ -68,14 +72,17 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
         w.demolishAt(t);
         continue;
       }
-      if (stage !== 'opening') w.rushBuild(b);
+      if (stage !== 'campaign' && stage !== 'opening') w.rushBuild(b);
       return;
     }
     log(`could not place ${kind}`);
   };
 
   const run = (seconds: number) => {
-    for (let i = 0; i < seconds * 30; i++) w.tick(1 / 30);
+    for (let i = 0; i < seconds * 30 && !w.lost; i++) {
+      if (stage === 'campaign' && w.riotAge > 30) w.recover();
+      w.tick(1 / 30);
+    }
   };
 
   const patch = (kind: string, land = 0) =>
@@ -85,7 +92,7 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
 
   // Play the objectives in order. Construction, deliveries, and staffing all
   // use ordinary simulation time. The other stages are fast demo fixtures.
-  if (stage === 'opening') {
+  if (stage === 'opening' || stage === 'campaign') {
     const err = w.buildPath([hubDoor(), { q: 1, r: 1 }]);
     if (err) return log(err);
     const plan: BuildingKind[] = [
@@ -107,35 +114,39 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
       run(30);
     }
     run(420);
-    return;
+    if (stage === 'opening') return;
+    place('diver', patch('shell'));
+    place('hotspot', hub);
+    place('streamer', hub);
+    run(180);
+  } else {
+    // Secure a reef-side plot before the larger settlement crowds the coast.
+    if (stage !== 'home') place('diver', patch('shell'));
+    place('hotspot', hub);
+    place('hotspot', hub);
+    place('solarPanel', patch('spring'));
+    place('batteryWorks', hub);
+    place('powerStation', hub);
+    run(50);
+    place('sifter', patch('grove'));
+    place('glassworks', hub);
+    place('workshop', hub);
+    run(50);
+    place('recorder', patch('wellspring'));
+    place('editor', hub);
+    place('streamer', hub);
+    place('hotspot', hub);
+    place('streamer', hub);
+    run(90);
+    if (stage === 'home') return;
   }
-
-  // Secure a reef-side plot before the larger settlement crowds the coast.
-  if (stage !== 'home') place('diver', patch('shell'));
-  place('hotspot', hub);
-  place('hotspot', hub);
-  place('solarPanel', patch('spring'));
-  place('batteryWorks', hub);
-  place('powerStation', hub);
-  run(50);
-  place('sifter', patch('grove'));
-  place('glassworks', hub);
-  place('workshop', hub);
-  run(50);
-  place('recorder', patch('wellspring'));
-  place('editor', hub);
-  place('streamer', hub);
-  place('hotspot', hub);
-  place('streamer', hub);
-  run(90);
-  if (stage === 'home') return;
 
   place('hotspot', hub);
   place('cableYard', hub);
   place('powerStation', hub);
   place('solarPanel', patch('spring'));
   place('batteryWorks', hub);
-  run(60);
+  run(stage === 'campaign' ? 240 : 60);
 
   const homeShore = [...w.tiles.values()]
     .filter((t) => t.land === 0 && w.isShore(t) && !t.occ && !t.patch)
@@ -180,7 +191,7 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
   place('streamer', farEnd(), 1, farEnd);
   run(200);
 
-  if (stage !== 'archipelago') return;
+  if (stage !== 'archipelago' && stage !== 'campaign') return;
   // Extend the existing network across the shortest available shore crossings.
   for (const target of w.lands.slice(2)) {
     const shores = [...w.tiles.values()].filter((t) => t.land >= 0 && w.isShore(t) && !t.occ && !t.patch);
@@ -212,7 +223,7 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
     for (let i = 0; i < 80 && w.project; i++) {
       const p = w.project;
       const yard = p && w.cableYardFor(p.from);
-      if (p && yard) {
+      if (stage !== 'campaign' && p && yard) {
         if (p.copper < (p.copperNeed ?? TUNING.spanCopper)) p.copper++;
         if (p.hardware < (p.hardwareNeed ?? TUNING.spanHardware)) p.hardware++;
       }
@@ -221,4 +232,10 @@ export function autobuild(w: World, stage: DemoStage | 'opening', log: (s: strin
     if (!target.reached) return log('Failed crossing to ' + target.name);
   }
   run(60);
+  if (stage === 'campaign') {
+    for (const land of w.lands) {
+      place('hotspot', land.center, land.id);
+      place('datacenter', land.center, land.id);
+    }
+  }
 }

@@ -28,7 +28,18 @@ export class Instances {
     this.mesh.count = 0;
   }
 
-  add(color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0, ry = 0, rz = 0) {
+  add(
+    color: number | T.Color,
+    x: number,
+    y: number,
+    z: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    rx = 0,
+    ry = 0,
+    rz = 0,
+  ) {
     if (this.mesh.count === this.mesh.instanceMatrix.count) {
       const old = this.mesh;
       this.mesh = this.allocate(old.count * 2);
@@ -47,7 +58,7 @@ export class Instances {
     p.rotation.set(rx, ry, rz);
     p.updateMatrix();
     this.mesh.setMatrixAt(this.mesh.count, p.matrix);
-    this.mesh.setColorAt(this.mesh.count++, this.color.setHex(color));
+    this.mesh.setColorAt(this.mesh.count++, typeof color === 'number' ? this.color.setHex(color) : color);
   }
 
   end() {

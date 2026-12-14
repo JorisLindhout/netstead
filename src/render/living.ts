@@ -6,7 +6,7 @@ import { excavation, frame } from './construction';
 import { WeatherView } from './front';
 import { Instances } from './instances';
 import { brass, ink, milk, coral, mint, teal, plum } from './kit';
-import { residence, survey } from './neighborhood';
+import { Neighborhood, survey } from './neighborhood';
 import { onLink, RepairView } from './repairs';
 
 const surveyPlot = survey();
@@ -29,40 +29,34 @@ function phase(c: Client) {
 class Plot {
   readonly root = new T.Group();
   private shape = '';
-  private built?: ReturnType<typeof residence>;
 
   dispose() {
     this.root.removeFromParent();
-    this.built?.dispose();
   }
 
-  update(c: Client, t: number, lights: Instances) {
+  update(c: Client, t: number, lights: Instances, neighborhood: Neighborhood) {
     const key = phase(c);
     if (key !== this.shape) {
       this.shape = key;
       this.root.clear();
-      this.built?.dispose();
-      this.built = undefined;
+
       if (c.age < 5) this.root.add(surveyPlot.clone());
       else if (c.age < 9) this.root.add(excavation());
       else if (c.age < 16) this.root.add(frame());
-      else {
-        this.built = residence(c.kind, c.level);
-        this.root.add(this.built.root);
-      }
     }
     const { x, z } = toWorld(c);
     this.root.position.set(x, 0.035, z);
     this.root.rotation.y = Math.sin(c.id * 2.31) * 0.21;
-    if (!this.built) return;
+    if (c.age < 16) return;
+    const height = neighborhood.plot(c, t, x, z, this.root.rotation.y);
     const abandoned = c.status === 'abandoned';
-    this.built.illuminate(c.served > 0, abandoned, Math.cos((t * Math.PI) / 150) < -0.04, c.satisfaction);
+
     if (abandoned) return;
     const warning = c.status === 'unstable' || c.status === 'offline';
     const r = warning ? 0.103 + Math.sin(t * 4.7) * 0.026 : 0.065;
     lights.add(statusColor[c.status], x - 0.48, 0.38, z + 0.41, r, r, r);
     if (warning && c.badTime >= 15) {
-      const rise = this.built.height + Math.sin(t * 2 + c.id) * 0.045;
+      const rise = height + Math.sin(t * 2 + c.id) * 0.045;
       lights.add(coral, x, rise + 0.135, z, 0.066, 0.156, 0.066);
       lights.add(coral, x, rise - 0.096, z, 0.062, 0.062, 0.062);
     }
@@ -78,6 +72,10 @@ export class LivingScene {
   private readonly lights: Instances;
   private readonly cables: Instances;
   private readonly weather: WeatherView;
+  private readonly neighborhood: Neighborhood;
+  private readonly frustum = new T.Frustum();
+  private readonly clip = new T.Matrix4();
+  private readonly bounds = new T.Sphere(new T.Vector3(), 2.3);
   private readonly direction = new Map<number, number>();
 
   constructor(private scene: T.Scene) {
@@ -86,9 +84,17 @@ export class LivingScene {
     this.lights = new Instances(scene, sphere, new T.MeshBasicMaterial(), 256);
     this.cables = new Instances(scene, new T.BoxGeometry(), new T.MeshBasicMaterial(), 128);
     this.weather = new WeatherView(scene);
+    this.neighborhood = new Neighborhood(scene);
   }
 
-  update(w: World, t: number) {
+  update(w: World, t: number, camera?: T.OrthographicCamera) {
+    if (camera) {
+      camera.updateMatrixWorld();
+      this.frustum.setFromProjectionMatrix(
+        this.clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+    }
+    this.neighborhood.begin();
     const l = w.living;
     this.weather.update(l.weather, t);
     this.people.begin();
@@ -116,7 +122,20 @@ export class LivingScene {
         this.scene.add(plot.root);
         this.plots.set(c.id, plot);
       }
-      plot.update(c, t, this.lights);
+      if (c.annex && c.age >= 16) {
+        const annex = toWorld(c.annex);
+        this.bounds.center.set(annex.x, 0.7, annex.z);
+        if (!camera || this.frustum.intersectsSphere(this.bounds)) this.neighborhood.campus(c, annex.x, annex.z);
+      }
+      const pos = toWorld(c);
+      this.bounds.center.set(pos.x, 0.7, pos.z);
+      plot.root.visible = !camera || this.frustum.intersectsSphere(this.bounds);
+      if (!plot.root.visible) {
+        // The overlay still needs the traffic direction of a hidden neighborhood.
+        this.directionOf(c, w);
+        continue;
+      }
+      plot.update(c, t, this.lights, this.neighborhood);
       if (c.age < 16) {
         if (c.age >= 5) this.resident(c, t, 0, true);
         continue;
@@ -190,6 +209,7 @@ export class LivingScene {
         this.lights.add(tint, x, 0.208, z, 0.068, 0.068, 0.068);
       }
     }
+    this.neighborhood.end();
     this.people.end();
     this.lights.end();
     this.cables.end();
@@ -222,8 +242,13 @@ export class LivingScene {
     }
     const f = ((t * 1.74) / d + c.id * 0.117) % 1;
     this.lights.add(color, a.x + dx * f, 0.145, a.z + dz * f, 0.068, 0.066, 0.068);
+    this.directionOf(c, w);
+  }
+
+  private directionOf(c: Client, w: World) {
+    if (c.node === null) return;
     // The simulation lists the dominant route from receiver to source.
-    let to = node.id;
+    let to = c.node;
     for (const id of c.route) {
       const s = w.segments.get(id);
       if (!s) break;

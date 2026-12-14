@@ -12,7 +12,7 @@ interface Plan {
   rate: number;
   peak: number;
 }
-const plans: Record<ClientKind, Plan> = {
+export const plans: Record<ClientKind, Plan> = {
   house: { people: 4, mbps: 3, ms: 85, rate: 3, peak: -0.28 },
   shop: { people: 5, mbps: 4, ms: 65, rate: 5, peak: 0.3 },
   office: { people: 12, mbps: 8, ms: 55, rate: 10, peak: 0.4 },
@@ -343,7 +343,19 @@ export function serve(w: World, dt: number): void {
   const flows: Flow[] = [];
   for (const c of l.clients.values()) if (c.age >= 16) flows.push(prepare(w, c));
   const spare = allocate(graph, flows);
-  // Only Nodes with residual paths to a working provider attract new customers.
+  // Budget the full path, including the shared provider. Keep 20% for peaks
+  // and exclude high-latency satellite routes from new development.
+  l.headroom.clear();
+  for (const [node, hop] of spare) {
+    if (node === SOURCE || hop.ms >= 130) continue;
+    let mbps = Infinity;
+    for (let id = node; id !== SOURCE;) {
+      const edge = spare.get(id)!.edge!;
+      mbps = Math.min(mbps, edge.stats.capacity * 0.8 - edge.stats.load);
+      id = other(edge, id);
+    }
+    if (mbps > 0) l.headroom.set(node, { mbps, ms: hop.ms });
+  }
   l.available = new Set(spare.keys());
   l.available.delete(SOURCE);
 

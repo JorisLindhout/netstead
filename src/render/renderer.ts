@@ -659,7 +659,7 @@ export class Renderer {
     this.sun.intensity = 1.65 - dusk;
     this.sky.color.copy(this.daylight).lerp(this.twilight, dusk);
     this.coast.update(t, w.living.weather);
-    this.town.update(w, t);
+    this.town.update(w, t, this.camera);
     this.network.update(w, this.overlay, this.focusBuilding, this.followItem, this.focusClient);
 
     for (const p of this.patches) {

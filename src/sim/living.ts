@@ -11,6 +11,7 @@ export const clientNames = {
 } as const;
 export type ClientKind = keyof typeof clientNames;
 export interface Client extends Hex {
+  annex?: Hex;
   id: number;
   kind: ClientKind;
   land: number;
@@ -61,6 +62,10 @@ export interface Report {
 } // uptime 0..1, income net per minute
 export interface Living {
   available: Set<number>;
+  headroom: Map<number, { mbps: number; ms: number }>;
+  emergencyOnly: boolean;
+  satelliteActive: boolean;
+  weatherResearch: boolean;
   protectedUntil: number;
   blackout?: { building: number; remaining: number; cause: string };
   nodeFault?: { node: number; remaining: number };
@@ -95,6 +100,10 @@ export interface Living {
 export function newLiving(): Living {
   return {
     available: new Set(),
+    headroom: new Map(),
+    emergencyOnly: false,
+    satelliteActive: false,
+    weatherResearch: false,
     protectedUntil: 0,
     achievements: {},
     clients: new Map(),

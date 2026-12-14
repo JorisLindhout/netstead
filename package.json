@@ -11,7 +11,7 @@
     "sim": "node --import tsx scripts/sim-check.ts",
     "export-models": "node --import tsx scripts/export-models.ts",
     "balance": "node --import tsx scripts/balance.ts",
-    "expansion": "node --import tsx scripts/service-check.ts && node --import tsx scripts/town-check.ts"
+    "expansion": "node --import tsx scripts/service-check.ts && node --import tsx scripts/town-check.ts && node --import tsx scripts/campaign-check.ts"
   },
   "dependencies": {
     "three": "^0.186.1"
