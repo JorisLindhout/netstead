@@ -3,7 +3,24 @@ import { encode, restore } from './session';
 
 const prefix = 'netstead.v2.';
 export function openIsland(params: URLSearchParams) {
-  const demo = import.meta.env.DEV && ['wide', 'home', 'span', 'archipelago', 'riot'].includes(params.get('demo') ?? '');
+  const demo =
+    import.meta.env.DEV &&
+    [
+      'village',
+      'city',
+      'congestion',
+      'outage',
+      'redundancy',
+      'storm',
+      'repair',
+      'night',
+      'metropolis',
+      'wide',
+      'home',
+      'span',
+      'archipelago',
+      'riot',
+    ].includes(params.get('demo') ?? '');
   let seed = Number(params.get('seed'));
   let failed = false;
   try {

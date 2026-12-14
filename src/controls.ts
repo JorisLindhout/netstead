@@ -1,4 +1,14 @@
 import './controls.css';
+import type { ClientKind } from './sim/living';
+import {
+  awardReport,
+  clientReport,
+  historyReport,
+  incidentReport,
+  reportTabs,
+  serviceChip,
+  type ReportTab,
+} from './ui/networkReport';
 import type { Renderer } from './render/renderer';
 import type { World } from './sim/world';
 import { BUILDINGS, GOODS, GOOD_NAMES } from './defs';
@@ -12,6 +22,12 @@ const layers = {
   joy: 'Green content · red struggling',
   supply: 'Follow goods in gold. Inspect a building to focus its routes.',
   coverage: 'Green marks open building space',
+  development: 'Find sites where clients can move in.',
+  service: 'Compare the service reaching each client.',
+  bandwidth: 'Find busy Links and spare capacity.',
+  resilience: 'Check which Links have a backup route.',
+  maintenance: 'Locate depots and damaged Links.',
+  weather: 'See where weather affects your network.',
 };
 const icons = {
   pause: 'M8 5v14 M16 5v14',
@@ -43,6 +59,12 @@ export function controls(
     load: (seed: number) => void;
     inspect: (id: number) => void;
     priority: (id: number) => void;
+    client: (id: number) => void;
+    segment: (id: number) => void;
+    clientPriority: (id: number) => void;
+    preventive: () => void;
+    classPriority: (kind: ClientKind | null) => void;
+    faultPriority: (segment: number) => void;
   },
 ) {
   const audio = new Soundscape();
@@ -80,7 +102,9 @@ export function controls(
   }
   function show(title: string, body: string) {
     panel.innerHTML = `<header><h2>${title}</h2><button data-id="close" aria-label="Close">✕</button></header>` + body;
+    panel.setAttribute('aria-label', title);
     if (!panel.open) panel.showModal();
+    panel.scrollTop = 0;
   }
   function menu() {
     show(
@@ -98,7 +122,10 @@ export function controls(
   let simMs = 0,
     renderMs = 0;
   const samples: { time: number; uptime: number; stock: number[]; produced: number[] }[] = [];
-  function report() {
+  const updateServiceChip = serviceChip(document.querySelector<HTMLElement>('.hud-top')!, w, report);
+  function report(tab: ReportTab = 'report') {
+    const pages = { customers: clientReport, repairs: incidentReport, history: historyReport, awards: awardReport };
+    if (tab !== 'report') return show('Network report', reportTabs(tab, w) + pages[tab](w));
     const queue = [...w.buildings.values()]
       .filter((b) => b.state === 'site' || b.state === 'upgrading')
       .sort((a, b) => Number(b.priority) - Number(a.priority));
@@ -110,7 +137,8 @@ export function controls(
     }).join('');
     show(
       'Island report',
-      `<b>${w.meters.uptime}% uptime</b> · ${w.stats.staffed}/${w.stats.jobs} jobs filled
+      reportTabs(tab, w) +
+        `<b>${w.meters.uptime}% uptime</b> · ${w.stats.staffed}/${w.stats.jobs} jobs filled
       <svg viewBox="0 0 304 58" width="100%"><path d="M2 28H302" stroke="#ded6c3" stroke-dasharray="4 4"/><polyline fill="none" stroke="#287368" stroke-linejoin="round" stroke-width="3" points="${samples.map((s, i) => [2 + (300 * i) / Math.max(1, samples.length - 1), 54 - s.uptime * 0.5].join(',')).join(' ')}"/></svg>
       <h3>Construction · ${queue.length}</h3>${queue.map((b) => `<section>${button('inspect' + b.id, BUILDINGS[b.kind].name)} ${b.got}/${b.need} ${button('priority' + b.id, b.priority ? '★ First' : 'Prioritize', b.priority)}</section>`).join('')}
       <h3>Stock change · ${Math.round(w.time - (first?.time ?? w.time))}s</h3>${rows}<small>CPU per frame · Simulation ${simMs.toFixed(2)} ms · Drawing ${renderMs.toFixed(2)} ms</small>`,
@@ -187,6 +215,23 @@ export function controls(
     if (id.startsWith('load')) return callbacks.load(Number(id.slice(4)));
     if (id === 'map') return map();
     if (id === 'report') return report();
+    if (id.startsWith('tab-')) return report(id.slice(4) as ReportTab);
+    if (id.startsWith('client:') || id.startsWith('link:')) {
+      const target = Number(id.split(':')[1]);
+      panel.close();
+      return id.startsWith('client:') ? callbacks.client(target) : callbacks.segment(target);
+    }
+    if (id === 'preventive') {
+      callbacks.preventive();
+      return refreshReport('repairs', '.protection');
+    }
+    if (id.startsWith('favor:') || id.startsWith('dispatch:')) {
+      const target = Number(id.split(':')[1]);
+      const favor = id.startsWith('favor:');
+      if (favor) callbacks.clientPriority(target);
+      else callbacks.faultPriority(target);
+      return refreshReport(favor ? 'customers' : 'repairs', `[data-id="${id}"]`);
+    }
     if (id === 'layers')
       return show(
         'Network layers',
@@ -229,7 +274,7 @@ export function controls(
     }
     if (id.startsWith('priority')) {
       callbacks.priority(Number(id.slice(8)));
-      return report();
+      return refreshReport('report', `[data-id="${id}"]`);
     }
     panel.close();
     if (id.startsWith('inspect')) callbacks.inspect(Number(id.slice(7)));
@@ -237,10 +282,23 @@ export function controls(
     if (id === 'save') callbacks.save();
     if (id === 'new' || id === 'retry') callbacks.restart(id === 'retry');
   }
+  function refreshReport(tab: ReportTab, focus: string) {
+    const scroll = panel.scrollTop;
+    report(tab);
+    panel.scrollTop = scroll;
+    panel.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
+  }
+  panel.onchange = (event) => {
+    const select = event.target;
+    if (select instanceof HTMLSelectElement && select.name === 'class-priority') {
+      callbacks.classPriority((select.value || null) as ClientKind | null);
+      refreshReport('customers', '[name="class-priority"]');
+    }
+  };
   dock.onclick = panel.onclick = click;
   window.addEventListener('keydown', (e) => {
     if (panel.open || e.repeat || w.lost) return;
-    if (e.code === 'Space') {
+    if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))) {
       e.preventDefault();
       toggle();
     }
@@ -262,6 +320,7 @@ export function controls(
     },
     update() {
       dock.hidden = w.lost;
+      updateServiceChip();
       if (samples.length && samples.at(-1)!.time > w.time) samples.length = 0;
       if (!samples.length || w.time - samples.at(-1)!.time >= 5) {
         samples.push({

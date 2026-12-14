@@ -46,7 +46,7 @@ export class Coast {
       if (t.land < 0 || rng() < 0.24) continue;
       const shore = world.isShore(t);
       const { x, z } = toWorld(t);
-      const a = (rng() * Math.PI) * 2;
+      const a = rng() * Math.PI * 2;
       const dx = x + Math.cos(a) * 0.81;
       const dz = z + Math.sin(a) * 0.81;
       const flower = rng() < 0.16;
@@ -155,11 +155,22 @@ export class Coast {
     batch.setMatrixAt(i, p.matrix);
   }
 
-  update(t: number) {
+  update(t: number, front: World['living']['weather']) {
     if (!this.group.visible) return;
     this.sea.forEach(({ x, z }, i) => {
-      const wave = Math.sin(i * 9 + t * 1.4);
-      this.place(this.surf, i, x + wave * 0.1, -0.29, z, 0.22 + wave * 0.17, 0.01, 0.034);
+      const storm =
+        front?.kind === 'storm' ? Math.max(0, 1 - Math.hypot(front.x - x, front.z - z) / (front.radius + 3)) : 0;
+      const wave = Math.sin(i * 9 + t * 1.4) + storm * 0.6 * Math.sin(t * 5 + i);
+      this.place(
+        this.surf,
+        i,
+        x + wave * 0.1,
+        -0.29 + storm * (0.07 + 0.035 * wave),
+        z,
+        0.22 + wave * 0.17 + storm * 0.4,
+        0.01 + storm * 0.061,
+        0.034 + storm * 0.1,
+      );
     });
     this.surf.instanceMatrix.needsUpdate = true;
     this.clouds.forEach((c, i) => {

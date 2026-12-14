@@ -1,2 +1,3 @@
-# Checkpoint
-Baseline 582ae58 on main. Contracts defined. In progress: autonomous plots, service allocation, HUD, rendering. Run checks after integration.
+# Checkpoint — integrated playable loop
+On main, following 2ba8d44. Milestones 1–6 playable. Service capacity, paid settlement growth, eight client types, autonomous repairs, weather, overlays and nine demos integrated. Run npm run expansion for service and town checks. All checks, typecheck, production build and standard simulation suite passed after integration. Existing saves retain their old tiles, and new maps enlarge outlying islands.
+Next: check comparisons and heavy towns in browser, refine feedback and late-game objectives. Watch for crowding of land, difficulty of sustaining large settlements and performance on slower phones. No release or deployment.

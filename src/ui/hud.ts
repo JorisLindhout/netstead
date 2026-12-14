@@ -2,7 +2,7 @@ import { copy } from '../copy';
 import { BUILDINGS, type BuildingKind, type Family, TUNING } from '../defs';
 import { PALETTE, css } from '../palette';
 import { icon } from './icons';
-import { objectives, urgentObjective, type Objective } from './objectives';
+import { objectives, serviceObjectives, urgentObjective, type Objective } from './objectives';
 import { diagnostics, type Target } from './diagnostics';
 import type { Meters, World } from '../sim/world';
 
@@ -15,7 +15,7 @@ export function toolInfo(id: ToolId): { label: string; cost?: number } {
 }
 
 const GROUPS: { id: keyof typeof copy.groups; label: string; family: Family; tools: ToolId[] }[] = [
-  { id: 'ways', label: copy.groups.ways, family: 'network', tools: ['path', 'junction', 'cache', 'clear'] },
+  { id: 'ways', label: copy.groups.ways, family: 'network', tools: ['path', 'junction', 'cache', 'depot', 'clear'] },
   { id: 'power', label: copy.groups.power, family: 'power', tools: ['solarPanel', 'batteryWorks', 'powerStation'] },
   { id: 'soft', label: copy.groups.soft, family: 'hardware', tools: ['sifter', 'glassworks', 'workshop'] },
   {
@@ -78,6 +78,7 @@ export class Hud {
   private current?: Objective;
   private late = false;
   private celebrated = false;
+  private earned = new Set<string>();
   private endEl: HTMLElement;
   private endShown = false;
   private toastEl: HTMLElement;
@@ -324,6 +325,11 @@ export class Hud {
 
   setWorld(world: World) {
     this.world = world;
+    this.earned = new Set(
+      serviceObjectives(world)
+        .filter((g) => g.done)
+        .map((g) => g.tip),
+    );
     this.goalsKey = '';
     this.endShown = false;
     this.celebrated = false;
@@ -369,17 +375,26 @@ export class Hud {
       this.late = late;
       this.renderTools();
     }
-    const key = `${w.version}:${reached}:${reached === w.lands.length && w.meters.uptime >= 90}`;
+    const earned = Object.keys(w.living.achievements);
+    const key = `${w.version}:${reached}:${reached === w.lands.length && w.meters.uptime >= 90}:${earned.join(',')}`;
     if (key !== this.goalsKey) {
       this.goalsKey = key;
       const goals = objectives(w);
+      const sideGoals = serviceObjectives(w);
+      const unlocked = sideGoals.filter((g) => g.done && !this.earned.has(g.tip));
+      if (unlocked.length && !w.lost && !w.riotAge) this.toast('★ ' + unlocked.map((g) => g.tip).join(' · '));
+      this.earned = new Set(sideGoals.filter((g) => g.done).map((g) => g.tip));
       this.current = goals.find((o) => !o.done);
       this.goalList.replaceChildren();
-      for (const [i, o] of goals.entries()) {
+      for (const [i, o] of [...goals, ...sideGoals].entries()) {
+        if (i === goals.length) {
+          const header = el('strong', 'goal-section', `Service milestones · ${earned.length}/${sideGoals.length}`);
+          this.goalList.append(header);
+        }
         const entry = el('button', o === this.current ? 'next-goal' : '');
         entry.disabled = o.done || !o.tool;
         entry.title = o.tip;
-        entry.append(o.done ? icon('check', 16) : el('span', '', String(i + 1)), o.label);
+        entry.append(o.done ? icon('check', 16) : el('span', '', i >= goals.length ? '☆' : String(i + 1)), o.label);
         if (!entry.disabled) entry.append(icon('next', 14));
         entry.addEventListener('click', () => this.chooseGoal(o));
         this.goalList.append(entry);
@@ -407,17 +422,18 @@ export class Hud {
     if (this.tool === 'look' && next && w.stats.jobs > w.stats.neighbors && !progress) {
       tip = text === copy.hint.emptyJobs ? text : 'Need more crew? Link another Crew House.';
     }
-    // Quiet the checklist once home is humming — the journey is the point.
+    // Surface service issues while the player is exploring a mature network.
     if (this.tool === 'look' && !progress && !urgent && this.journeyHeadline(next)) {
-      if (reached >= w.lands.length) {
-        label = '★ Archipelago complete';
-        tip = `All ${reached} islands online · ${w.meters.uptime}% Uptime`;
-      } else if (reached > 1) {
-        label = 'The wider network is stable';
-        tip = copy.hint.stable;
-      } else {
-        label = 'Home is humming';
-        tip = copy.hint.humming;
+      const l = w.living;
+      if (l.faults.size) {
+        label = l.faults.size === 1 ? 'One damaged Link' : `${l.faults.size} damaged Links`;
+        tip = 'Open Incidents to prioritize repairs.';
+      } else if (l.online < l.population) {
+        label = `${l.population - l.online} residents offline`;
+        tip = 'Check Clients for weak connections and add another route.';
+      } else if (reached < w.lands.length) {
+        label = reached > 1 ? `${reached} of ${w.lands.length} islands online` : 'Ready for a crossing';
+        tip = reached > 1 ? next!.tip : copy.hint.humming;
       }
     }
     if (progress) {

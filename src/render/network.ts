@@ -1,9 +1,22 @@
 import * as THREE from 'three';
 import { BUILDINGS, TUNING } from '../defs';
 import { toWorld, type Hex } from '../hex';
-import type { World } from '../sim/world';
+import type { Segment, World } from '../sim/world';
+import { suitability } from '../sim/growth';
 
-export type Overlay = 'none' | 'power' | 'traffic' | 'joy' | 'supply' | 'coverage';
+export type Overlay =
+  | 'none'
+  | 'power'
+  | 'traffic'
+  | 'joy'
+  | 'supply'
+  | 'coverage'
+  | 'development'
+  | 'service'
+  | 'resilience'
+  | 'maintenance'
+  | 'weather'
+  | 'bandwidth';
 
 const good = 0x25bb87;
 const warn = 0xff664a;
@@ -103,16 +116,87 @@ export class Network {
     }
   }
 
-  private mark(h: Hex, color: number, size = 0.88) {
-    const { x, z } = toWorld(h);
-    this.pose.position.set(x, 0.09, z);
-    this.pose.scale.set(size, 0.018, size);
+  private stamp(color: number, x: number, z: number, y: number, rx: number, rz: number, angle = 0) {
+    this.pose.position.set(x, y, z);
+    this.pose.rotation.y = angle;
+    this.pose.scale.set(rx, 0.024, rz);
     this.pose.updateMatrix();
     this.layer.setMatrixAt(this.layer.count, this.pose.matrix);
     this.layer.setColorAt(this.layer.count++, this.color.setHex(color));
   }
 
-  update(world: World, view: Overlay, focus: number | null, cargo: number | null) {
+  private mark(h: Hex, color: number, size = 0.88, y = 0.09) {
+    const { x, z } = toWorld(h);
+    this.stamp(color, x, z, y, size, size);
+  }
+
+  private stroke(a: Hex, b: Hex, color: number, width: number, y: number) {
+    const p = toWorld(a),
+      q = toWorld(b);
+    const dx = q.x - p.x,
+      dz = q.z - p.z;
+    this.stamp(color, (p.x + q.x) / 2, (p.z + q.z) / 2, y, Math.hypot(dx, dz) * 0.5 + 0.18, width, -Math.atan2(dz, dx));
+  }
+
+  private trace(s: Segment, color: number, width = 0.33, y = 0.083) {
+    // The sea tube goes straight between shores, bypassing the intermediate hex centers.
+    if (s.span) this.stroke(s.path[0], s.path[s.path.length - 1], color, width, Math.max(0.11, y));
+    else for (let i = 1; i < s.path.length; i++) this.stroke(s.path[i - 1], s.path[i], color, width, y);
+  }
+
+  private clientRoute(w: World, id: number) {
+    const c = w.living.clients.get(id);
+    if (!c) return;
+    const node = c.node === null ? undefined : w.junctions.get(c.node);
+    const online = node && c.served > 0;
+    this.mark(c, online ? highlight : warn, 0.94, 0.125);
+    if (!online) return;
+    this.stroke(c, node, highlight, 0.16, 0.132);
+    this.mark(node, highlight, 0.4, 0.132);
+    let at = node.id;
+    // The client stores its dominant digital path, starting at the access Node.
+    // Stop at a removed or failed Link even between bandwidth allocation ticks.
+    for (const sid of c.route) {
+      const s = w.segments.get(sid);
+      if (!s || (s.a !== at && s.b !== at) || s.foul > 0 || w.living.faults.has(sid)) return;
+      this.trace(s, highlight, 0.4, 0.132);
+      this.trace(s, 0xfff5b4, 0.08, 0.139);
+      at = at === s.a ? s.b : s.a;
+    }
+    const source = w.junctions.get(at);
+    if (source?.door != null) {
+      const station = w.buildings.get(source.door);
+      if (station) {
+        this.stroke(source, station, highlight, 0.16, 0.132);
+        this.mark(station, highlight, 0.93, 0.125);
+      }
+    }
+  }
+
+  private weather(w: World) {
+    const f = w.living.weather;
+    if (!f) return;
+    const tint = { heat: 0xff9a29, fog: 0x9dace5, rain: 0x398cdf, storm: 0x855dc7 }[f.kind];
+    // Front center and radius are already in scene units, including open water.
+    const r = f.radius;
+    const steps = Math.max(12, Math.ceil((2 * Math.PI * r) / 0.56));
+    for (let i = 0; i < steps; i++) {
+      const a = (2 * Math.PI * i) / steps;
+      this.stamp(tint, f.x + Math.cos(a) * r, f.z + Math.sin(a) * r, 0.112, 0.235, 0.09, Math.PI / 2 - a);
+    }
+    for (const tile of w.tiles.values()) {
+      if (tile.land < 0) continue;
+      const p = toWorld(tile);
+      if ((p.x - f.x) ** 2 + (p.z - f.z) ** 2 <= r * r) this.mark(tile, tint, 0.52, 0.065);
+    }
+    for (const s of w.segments.values()) {
+      // Match the weather exposure point used by service allocation.
+      const p = toWorld(s.path[Math.floor(s.path.length / 2)]);
+      if ((p.x - f.x) ** 2 + (p.z - f.z) ** 2 <= r * r) this.trace(s, warn, 0.23, 0.105);
+    }
+  }
+
+  update(world: World, view: Overlay, focus: number | null, cargo: number | null, clientId: number | null = null) {
     this.pulses.count = 0;
     for (const s of world.segments.values()) {
       const c = s.carrier;
@@ -136,18 +220,81 @@ export class Network {
       this.pulses.setMatrixAt(this.pulses.count++, this.pose.matrix);
     }
     this.pose.rotation.y = 0;
-    this.pulses.instanceMatrix.needsUpdate = true;
+    if (this.pulses.count) {
+      this.pulses.instanceMatrix.clearUpdateRanges();
+      this.pulses.instanceMatrix.addUpdateRange(0, this.pulses.count * 16);
+      this.pulses.instanceMatrix.needsUpdate = true;
+    }
 
+    if (world.lost) clientId = null;
     if (cargo !== null) {
       view = 'supply';
       focus = null;
+      clientId = null;
     }
-    const key = [view, focus, cargo, world.version].join('/');
-    if (key === this.lastKey && (view === 'none' || view === 'coverage' || world.time - this.lastTime < 0.2)) return;
+    const key = [view, focus, cargo, clientId, world.version].join('/');
+    const staticLayer = clientId === null && (view === 'none' || view === 'coverage');
+    const elapsed = world.time - this.lastTime;
+    if (key === this.lastKey && elapsed >= 0 && (staticLayer || elapsed < (view === 'development' ? 1 : 0.2))) return;
     this.lastKey = key;
     this.lastTime = world.time;
     this.layer.count = 0;
-    if (view === 'coverage') {
+    const living = world.living;
+    if (view === 'development') {
+      for (const tile of world.tiles.values()) {
+        if (tile.land < 0 || tile.patch || tile.occ || !world.lands[tile.land].reached) continue;
+        const score = suitability(world, tile);
+        if (score > 0) this.mark(tile, score > 0.65 ? good : score > 0.35 ? highlight : idle, 0.26 + 0.45 * score);
+      }
+    } else if (view === 'service') {
+      for (const c of living.clients.values()) {
+        const tint =
+          c.age < 16
+            ? idle
+            : c.status === 'excellent' || c.status === 'good'
+              ? good
+              : c.status === 'slow'
+                ? highlight
+                : warn;
+        this.mark(c, tint);
+        const node = c.node === null ? undefined : world.junctions.get(c.node);
+        if (node && c.served > 0) this.stroke(c, node, tint, 0.095, 0.097);
+      }
+    } else if (view === 'weather') {
+      this.weather(world);
+    } else if (view === 'maintenance') {
+      // Dispatch follows the physical graph. A digital cut does not block repair crews.
+      const land = new Set<number>(),
+        sea = new Set<number>();
+      const assigned = new Set(Array.from(living.faults.values(), (fault) => fault.depot));
+      for (const b of world.buildings.values()) {
+        if (b.kind !== 'depot' && b.kind !== 'cableYard') continue;
+        const busy = assigned.has(b.id);
+        const ready = !busy && b.state === 'active' && (b.kind === 'depot' ? b.inv.hardware >= 1 : living.balance >= 5);
+        this.mark(b, busy ? highlight : ready ? good : idle, 0.92);
+        if (ready) (b.kind === 'depot' ? land : sea).add(world.compOf(b.door));
+      }
+      for (const s of world.segments.values()) {
+        const fault = living.faults.get(s.id);
+        if (fault) this.trace(s, fault.priority ? highlight : warn, 0.38);
+        else this.trace(s, (s.span ? sea : land).has(world.compOf(s.a)) ? good : idle, 0.14);
+      }
+    } else if (view === 'bandwidth' || view === 'resilience') {
+      for (const s of world.segments.values()) {
+        const stats = living.links.get(s.id);
+        if (living.faults.has(s.id) || s.foul > 0) {
+          this.trace(s, warn, 0.41);
+        } else if (!stats) {
+          this.trace(s, idle, 0.12);
+        } else if (view === 'resilience') {
+          this.trace(s, stats.redundant ? good : highlight);
+        } else {
+          const used = stats.capacity > 0 ? Math.min(1, stats.load / stats.capacity) : 0;
+          const color = used >= 0.95 ? warn : used >= 0.75 ? highlight : used > 0 ? good : idle;
+          this.trace(s, color, 0.13 + 0.26 * used);
+        }
+      }
+    } else if (view === 'coverage') {
       for (const tile of world.tiles.values()) if (!world.canPlace('cache', tile)) this.mark(tile, good, 0.58);
     } else if (view === 'joy') {
       const groups = new Map<number, number[]>();
@@ -175,24 +322,20 @@ export class Network {
       for (const s of world.segments.values()) {
         if (routes && !routes.segments.has(s.id)) continue;
         const tint = routes ? highlight : s.carrier.blocked > 0 ? warn : s.carrier.moving ? good : idle;
-        for (let i = 1; i < s.path.length; i++) {
-          const a = toWorld(s.path[i - 1]),
-            b = toWorld(s.path[i]);
-          this.pose.position.set((a.x + b.x) / 2, s.span ? 0.11 : 0.067, (a.z + b.z) / 2);
-          this.pose.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
-          this.pose.scale.set(1.04, 0.035, 0.33);
-          this.pose.updateMatrix();
-          this.layer.setMatrixAt(this.layer.count, this.pose.matrix);
-          this.layer.setColorAt(this.layer.count++, this.color.setHex(tint));
-        }
+        this.trace(s, tint);
       }
-      this.pose.rotation.y = 0;
       for (const j of world.junctions.values()) {
         if (routes && !routes.doors.has(j.id)) continue;
         this.mark(j, routes ? highlight : j.items.length >= 4 ? warn : j.items.length ? good : idle, 0.38);
       }
     }
-    this.layer.instanceMatrix.needsUpdate = true;
-    if (this.layer.instanceColor) this.layer.instanceColor.needsUpdate = true;
+    if (clientId !== null) this.clientRoute(world, clientId);
+    if (this.layer.count) {
+      for (const attribute of [this.layer.instanceMatrix, this.layer.instanceColor!]) {
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0, this.layer.count * attribute.itemSize);
+        attribute.needsUpdate = true;
+      }
+    }
   }
 }

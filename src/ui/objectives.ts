@@ -1,4 +1,5 @@
 import { BUILDINGS, type BuildingKind, TUNING } from '../defs';
+import { achievements } from '../sim/achievements';
 import type { World } from '../sim/world';
 import type { ToolId } from './hud';
 
@@ -76,6 +77,26 @@ export function objectives(w: World): Objective[] {
     },
   );
   return result;
+}
+
+// These side goals never block the original five-island campaign.
+export function serviceObjectives(w: World): Objective[] {
+  const depot = [...w.buildings.values()].find((b) => b.kind === 'depot');
+  const steps: Record<(typeof achievements)[number]['id'], ToolId> = {
+    settlers: 'junction',
+    growth: 'path',
+    regional: 'span',
+    loop: 'path',
+    recovery: depot ? 'path' : 'depot',
+    profitable: 'junction',
+    reliable: 'path',
+  };
+  return achievements.map((a) => ({
+    label: a.goal,
+    tip: a.name,
+    tool: steps[a.id],
+    done: a.id in w.living.achievements,
+  }));
 }
 
 export function urgentObjective(w: World): Objective | null {

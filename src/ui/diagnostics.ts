@@ -2,7 +2,7 @@ import { BUILDINGS, GOOD_NAMES, PATCH_HARVESTER, type BuildingKind, type Good, T
 import type { Building, Item, World } from '../sim/world';
 
 export type Target =
-  { kind: 'building' | 'junction' | 'segment'; id: number } | { kind: 'patch'; q: number; r: number };
+  { kind: 'building' | 'junction' | 'segment' | 'client'; id: number } | { kind: 'patch'; q: number; r: number };
 
 function targetButton(b: Building, text: string) {
   return `<button data-action="inspect:${b.id}">${text} →</button>`;
@@ -46,6 +46,8 @@ function supplier(w: World, b: Building, input: Good) {
 
 export function diagnostics(w: World, target: Target) {
   switch (target.kind) {
+    case 'client':
+      return '';
     case 'patch': {
       const p = w.tile(target)?.patch;
       return p ? buildButton(PATCH_HARVESTER[p]) : '';

@@ -1,3 +1,4 @@
+import { LivingScene } from './living';
 import { walkout } from './walkout';
 import { FRAME_AT } from './construction';
 import { animate } from './motion';
@@ -112,6 +113,8 @@ function makeBeads(n: number): THREE.Mesh[] {
 export class Renderer {
   readonly gl: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
+  private town = new LivingScene(this.scene);
+  focusClient: number | null = null;
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
   readonly target = new THREE.Vector3();
   viewH = 20;
@@ -655,8 +658,9 @@ export class Renderer {
     this.sun.position.x = Math.sin(angle - 0.6) * 11;
     this.sun.intensity = 1.65 - dusk;
     this.sky.color.copy(this.daylight).lerp(this.twilight, dusk);
-    this.coast.update(t);
-    this.network.update(w, this.overlay, this.focusBuilding, this.followItem);
+    this.coast.update(t, w.living.weather);
+    this.town.update(w, t);
+    this.network.update(w, this.overlay, this.focusBuilding, this.followItem, this.focusClient);
 
     for (const p of this.patches) {
       const tile = w.tile({ q: p.userData.q as number, r: p.userData.r as number });
@@ -818,7 +822,8 @@ export class Renderer {
         : null;
     const input = def.input ? b.inv[def.input] : (project?.copper ?? 0);
     const output = project?.hardware ?? b.out;
-    const offline = b.state === 'empty' || (b.wantWork && b.warm < 0.12);
+    const offline =
+      this.world.living.blackout?.building === b.id || b.state === 'empty' || (b.wantWork && b.warm < 0.12);
     const queue = this.world.junctions.get(b.door)?.items.length ?? 0;
     const rioting = this.world.lost && this.riotElapsed > (b.kind === 'hub' ? 1 : 1.25 + (b.id % 11) * 0.16);
     const state =

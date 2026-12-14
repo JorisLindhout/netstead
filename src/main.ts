@@ -1,3 +1,5 @@
+import { acquisition, plotInfo } from './sim/growth';
+import { clientNames } from './sim/living';
 import { FRAME_AT } from './render/construction';
 import './style.css';
 import { copy } from './copy';
@@ -23,6 +25,8 @@ import { type Building } from './sim/world';
 import { Hud, type ToolId } from './ui/hud';
 
 type Selection =
+  | { kind: 'client'; id: number }
+  | { kind: 'plot'; q: number; r: number }
   | { kind: 'building'; id: number }
   | { kind: 'junction'; id: number }
   | { kind: 'segment'; id: number }
@@ -51,7 +55,17 @@ if (island.demo && demo === 'riot') {
   for (const b of world.buildings.values()) b.inv.streams = 0;
   for (const worker of world.workers.values()) worker.sat = 0;
 }
+const demoFocus =
+  import.meta.env.DEV && island.demo && demo && !['wide', 'archipelago', 'home', 'span', 'riot'].includes(demo)
+    ? (await import('./dev/town')).townDemo(world, demo)
+    : null;
 const renderer = new Renderer(canvas, world);
+if (demoFocus) {
+  const p = toWorld(demoFocus);
+  renderer.target.set(p.x, 0, p.z);
+  renderer.viewH = Math.max(18, (18 * innerHeight) / innerWidth);
+  renderer.updateCamera();
+}
 
 let tool: ToolId = 'look';
 let selection: Selection | null = null;
@@ -74,6 +88,10 @@ const hud = new Hud(document.getElementById('hud')!, {
   },
   action(name) {
     const b = selection?.kind === 'building' ? world.buildings.get(selection.id) : undefined;
+    if (name === 'clientPriority' && selection?.kind === 'client')
+      return order({ type: 'clientPriority', id: selection.id });
+    if (name === 'faultPriority' && selection?.kind === 'segment')
+      return order({ type: 'faultPriority', id: selection.id });
     if (name.startsWith('follow:')) {
       const id = Number(name.slice(7));
       if (!world.allItems().some((f) => f.item.id === id)) return hud.toast('Already delivered');
@@ -105,6 +123,12 @@ const hud = new Hud(document.getElementById('hud')!, {
 hud.setWorld(world);
 const desk = controls(world, renderer, {
   inspect,
+  client: (id) => focus({ kind: 'client', id }),
+  segment: (id) => focus({ kind: 'segment', id }),
+  preventive: () => order({ type: 'preventive' }),
+  clientPriority: (id) => order({ type: 'clientPriority', id }),
+  faultPriority: (id) => order({ type: 'faultPriority', id }),
+  classPriority: (kind) => order({ type: 'classPriority', kind }),
   priority: (id) => order({ type: 'priority', id }),
   save: () => hud.toast(island.save() ? 'Island saved' : island.demo ? 'Demos are temporary' : 'Save unavailable'),
   restart: island.restart,
@@ -140,7 +164,33 @@ function inspect(id: number) {
   renderer.updateCamera();
   select({ kind: 'building', id });
 }
+function focus(s: Selection) {
+  tool = 'look';
+  hud.setTool(tool);
+  select(s);
+  const h = selectionHex();
+  if (h) {
+    const p = toWorld(h);
+    renderer.target.set(p.x, 0, p.z);
+    renderer.updateCamera();
+  }
+}
 function clearAt(h: Hex) {
+  const occ = world.tile(h)?.occ;
+  if (occ?.kind === 'client') {
+    const c = world.living.clients.get(occ.id);
+    if (!c) return;
+    const cost = acquisition(c);
+    if (
+      confirm(
+        cost
+          ? 'Relocate for ' + cost + ' credits? Nearby satisfaction will fall by 10 points.'
+          : 'Clear this vacant plot?',
+      )
+    )
+      order({ type: 'clear', at: h });
+    return;
+  }
   if (confirm('Clear this structure and its connections?')) order({ type: 'clear', at: h });
 }
 function order(c: Command) {
@@ -165,6 +215,7 @@ function report(err: string | null) {
 function select(s: Selection | null) {
   renderer.followItem = null;
   selection = s;
+  renderer.focusClient = s?.kind === 'client' ? s.id : null;
   renderer.focusBuilding = s?.kind === 'building' ? s.id : null;
   renderer.setSelection(selectionHex());
   refreshInspect();
@@ -174,7 +225,8 @@ function selectionHex(): Hex | null {
   if (!selection) return null;
   if (selection.kind === 'building') return world.buildings.get(selection.id) ?? null;
   if (selection.kind === 'junction') return world.junctions.get(selection.id) ?? null;
-  if (selection.kind === 'patch') return selection;
+  if (selection.kind === 'client') return world.living.clients.get(selection.id) ?? null;
+  if (selection.kind === 'patch' || selection.kind === 'plot') return selection;
   const s = world.segments.get(selection.id);
   return s ? s.path[Math.floor(s.path.length / 2)] : null;
 }
@@ -190,11 +242,14 @@ new Input(canvas, renderer, {
         const b = world.buildingAt(h);
         const j = world.junctionAt(h);
         const s = world.segmentAt(h);
-        const patch = world.tile(h)?.patch;
+        const tile = world.tile(h);
+        const patch = tile?.patch;
+        if (tile?.occ?.kind === 'client') return select({ kind: 'client', id: tile.occ.id });
         if (b) select({ kind: 'building', id: b.id });
         else if (j) select({ kind: 'junction', id: j.id });
         else if (s) select({ kind: 'segment', id: s.id });
         else if (patch) select({ kind: 'patch', q: h.q, r: h.r });
+        else if (tile && tile.land >= 0 && renderer.overlay === 'development') select({ kind: 'plot', q: h.q, r: h.r });
         else select(null);
         return;
       }
@@ -422,7 +477,46 @@ function inspectHtml(): string | null {
   let title = '';
   let status = '';
   let blurb = '';
-  if (selection.kind === 'building') {
+  if (selection.kind === 'plot') {
+    const t = world.tile(selection);
+    if (!t || t.occ) return null;
+    const [score, reason] = plotInfo(world, t);
+    title = 'Development potential';
+    status = score ? Math.round(score * 100) + '% suitability' : 'Unavailable';
+    blurb = reason;
+  } else if (selection.kind === 'client') {
+    const c = world.living.clients.get(selection.id);
+    if (!c) return null;
+    title = clientNames[c.kind] + ' · ' + world.lands[c.land].name;
+    status =
+      c.age < 5
+        ? 'Surveying'
+        : c.age < 16
+          ? 'Building · ' + Math.ceil(16 - c.age) + 's'
+          : c.status === 'abandoned'
+            ? 'Vacant · restore service to attract residents'
+            : c.population + ' clients · ' + c.status + ' · ' + Math.round(c.satisfaction * 100) + '% happy';
+    blurb =
+      c.age < 16
+        ? 'Clients move in automatically. Keep a Node within two hexes.'
+        : c.served
+          ? c.served.toFixed(1) +
+            ' / ' +
+            c.demand.toFixed(1) +
+            ' Mbps · ' +
+            Math.round(c.latency) +
+            ' ms · ' +
+            c.income.toFixed(1) +
+            ' credits/min'
+          : 'No service. Check the nearest Node and its route to a provider.';
+    if (c.age >= 16)
+      actions.push('<button data-action="clientPriority">' + (c.priority ? '★ Priority' : 'Prioritize') + '</button>');
+    actions.push(
+      '<button class="soft" data-action="clear">' +
+        (acquisition(c) ? 'Relocate · ' + acquisition(c) : 'Clear') +
+        '</button>',
+    );
+  } else if (selection.kind === 'building') {
     const b = world.buildings.get(selection.id);
     if (!b) return null;
     const def = BUILDINGS[b.kind];
@@ -474,6 +568,29 @@ function inspectHtml(): string | null {
                   ? t.carrierFetching
                   : t.carrying(load);
     blurb = (s.span ? t.spanBlurb : t.linkBlurb(s.len)) + ' Express doubles speed and adds one cargo slot.';
+    const stats = world.living.links.get(s.id);
+    const fault = world.living.faults.get(s.id);
+    if (stats)
+      blurb =
+        stats.load.toFixed(1) +
+        ' / ' +
+        stats.capacity.toFixed(1) +
+        ' Mbps · ' +
+        (stats.redundant ? 'Backup route' : 'Single route') +
+        ' · ' +
+        blurb;
+    if (fault) {
+      status =
+        fault.cause +
+        ' · ' +
+        Math.ceil(fault.remaining / (fault.depot === null ? 1 : 4) / (fault.priority ? 1.5 : 1)) +
+        's to repair';
+      actions.push(
+        '<button data-action="faultPriority">' +
+          (fault.priority ? '★ Repair first' : 'Prioritize repair') +
+          '</button>',
+      );
+    }
     if (!s.span) actions.push(`<button data-action="clear" class="soft">${t.clear}</button>`);
   } else {
     const tile = world.tile(selection);
@@ -496,9 +613,10 @@ function refreshInspect() {
   if (html === null && selection) {
     selection = null;
     renderer.focusBuilding = null;
+    renderer.focusClient = null;
     renderer.setSelection(null);
   }
-  hud.showInspect(html, selection);
+  hud.showInspect(html, selection?.kind === 'plot' ? null : selection);
 }
 
 // ------------------------------------------------------------------ hints

@@ -4,6 +4,9 @@ import { fromWorld, toWorld } from './hex';
 export class Soundscape {
   private context?: AudioContext;
   private sea?: GainNode;
+  private rain?: GainNode;
+  private thunder?: GainNode;
+  private lastStrike = -1;
   private beat = 0;
   private next = 0;
   enabled = typeof AudioContext !== 'undefined';
@@ -63,6 +66,16 @@ export class Soundscape {
       this.sea = a.createGain();
       this.sea.gain.value = 0;
       source.connect(filter).connect(this.sea).connect(this.master);
+      this.rain = a.createGain();
+      this.thunder = a.createGain();
+      this.thunder.gain.value = this.rain.gain.value = 0;
+      const rumble = a.createBiquadFilter();
+      rumble.frequency.value = 105;
+      const drops = a.createBiquadFilter();
+      drops.type = 'bandpass';
+      drops.frequency.value = 2600;
+      source.connect(drops).connect(this.rain).connect(this.master);
+      source.connect(rumble).connect(this.thunder).connect(this.master);
       source.start();
       this.cue('link');
     }
@@ -107,6 +120,20 @@ export class Soundscape {
     const t = this.context?.currentTime;
     if (!this.enabled || t == null || t < this.next) return;
     this.next = t + 0.64;
+    const front = w.living.weather;
+    const wet = front && (front.kind === 'rain' || front.kind === 'storm');
+    const near = wet ? Math.max(0, 1 - Math.hypot(front.x - target.x, front.z - target.z) / (front.radius * 2)) : 0;
+    this.rain?.gain.setTargetAtTime(near * (front?.kind === 'storm' ? 0.092 : 0.047), t, 0.45);
+    if (front?.kind === 'storm' && near && this.thunder) {
+      const hit = Math.floor((front.duration - front.remaining) / 5.7);
+      if (hit !== this.lastStrike) {
+        this.lastStrike = hit;
+        const gain = this.thunder.gain;
+        gain.cancelScheduledValues(t);
+        gain.setTargetAtTime(0.58 * near, t + 0.2, 0.07);
+        gain.setTargetAtTime(0.001, t + 0.49, 0.62);
+      }
+    } else this.lastStrike = -1;
     const beat = this.beat++ % 32;
     const bass = [146.83, 110, 123.47, 98][Math.floor(beat / 8)];
     let active = 0,

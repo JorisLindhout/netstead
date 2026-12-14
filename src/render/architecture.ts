@@ -1,3 +1,4 @@
+import { buildDepot } from './depot';
 import type { Group } from 'three';
 import { BUILDING_FAMILY, type BuildingKind } from '../defs';
 import { FAMILY_COLORS } from '../palette';
@@ -29,6 +30,7 @@ export function build(body: Group, k: BuildingKind, tier: number) {
   const hub = k === 'hub',
     pier = k === 'diver' || k === 'cableYard';
   const shed = [
+    'depot',
     'workshop',
     'editor',
     'streamer',
@@ -72,6 +74,9 @@ export function build(body: Group, k: BuildingKind, tier: number) {
     lamp(ball(p, brass, x, h, z, 0.074));
   };
   switch (k) {
+    case 'depot':
+      buildDepot(p);
+      break;
     case 'hub': {
       piece(p, 'dome', coral, 0, 0, 0, 0.69, 0.31, 0.69);
       drum(p, milk, 0, 0.28, 0, 0.23, 0.13);

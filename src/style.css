@@ -795,7 +795,9 @@ body {
   }
 }
 
-body.riot #hud > :not(.end), body.riot .dock, body.riot .land-banner {
+body.riot #hud > :not(.end),
+body.riot .dock,
+body.riot .land-banner {
   display: none;
 }
 body.riot canvas {
@@ -804,4 +806,155 @@ body.riot canvas {
 body.riot .end {
   align-items: flex-end;
   background: linear-gradient(transparent 35%, #30190d80);
+}
+
+/* The service summary opens client management, or dispatch during an incident. */
+.service-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 5px 8px 5px 12px;
+  border-radius: 99px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.service-chip > svg,
+.service-chip span:nth-child(3) {
+  color: #186853;
+}
+.service-chip span.declining,
+.service-chip .warning {
+  color: #99371c;
+}
+.weather-mark {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: #ffe4a4;
+  border-radius: 20px;
+  padding: 5px;
+  color: #875400;
+}
+.weather-mark.warning {
+  background: #ffddc2;
+}
+@media (min-width: 801px) and (max-width: 1320px) {
+  .service-chip {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 58px);
+    right: calc(env(safe-area-inset-right) + 10px);
+    max-width: 220px;
+  }
+}
+@media (max-width: 550px) {
+  .service-chip {
+    font-size: 11px;
+    gap: 5px;
+    padding: 4px 6px 4px 9px;
+  }
+  .service-chip > svg,
+  .chip-label {
+    display: none;
+  }
+  .hud-top {
+    gap: 4px;
+  }
+  .uptime-pill {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  .chip.hardware {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+  .weather-mark {
+    padding: 4px;
+  }
+}
+@media (max-width: 400px) {
+  .service-chip {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: 1fr 1fr;
+    gap: 0 3px;
+    line-height: 1.05;
+  }
+  .weather-mark {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}
+@media (max-width: 355px) {
+  .uptime-pill svg {
+    display: none;
+  }
+  .chip.hardware {
+    padding: 6px;
+  }
+}
+@media (max-height: 500px) and (max-width: 800px) {
+  .service-chip {
+    position: absolute;
+    left: calc(env(safe-area-inset-left) + 10px);
+    top: calc(env(safe-area-inset-top) + 55px);
+    gap: 4px;
+    font-size: 11px;
+    padding: 4px 6px;
+    min-height: 32px;
+  }
+  .service-chip > svg {
+    display: none;
+  }
+  .service-chip .weather-mark {
+    padding: 3px;
+  }
+  .tool-row:has(:nth-child(7)) .tool {
+    font-size: 10px;
+  }
+  .dock {
+    top: 94px;
+    max-height: calc(100dvh - 102px);
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+}
+@media (max-width: 490px) {
+  .tool-row:has(:nth-child(7)) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.goal-list .goal-section {
+  padding: 14px 10px 5px;
+  margin: 4px 0;
+  border-top: 1px solid #54615f30;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: #286254;
+}
+.goal-list button {
+  text-align: left;
+}
+.goal-list button > svg,
+.goal-list button > span {
+  flex: none;
+}
+@media (max-width: 1400px) {
+  .service-chip .forecast-time {
+    display: none;
+  }
+}
+@media (max-width: 630px) {
+  .hud-top {
+    gap: 4px;
+  }
+  .hud-top .chip-label {
+    display: none;
+  }
 }
