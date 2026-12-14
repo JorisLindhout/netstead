@@ -80,6 +80,7 @@ export function clientReport(w: World) {
       ${stat(gross.toFixed(1), 'Revenue/min')}
       ${stat(signed(l.income), 'Net/min')}
     </div>
+    <p><b>Client uptime · ${l.residentSeconds ? (100 * l.onlineSeconds / l.residentSeconds).toFixed(2) + '%' : '—'}</b><br>Share of time residents had a connection, counting each resident equally. Slow connections count as online.</p>
     <p>Upkeep costs ${Math.max(0, gross - l.income).toFixed(1)} credits per minute. Service measures how much demand you meet, with a penalty for slow connections.</p>
     <button data-id="service" class="row">Show client service →</button>
     <label class="report-select">Bandwidth priority

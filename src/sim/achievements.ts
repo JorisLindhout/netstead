@@ -3,6 +3,7 @@ import type { World } from './world';
 export const achievements = [
   { id: 'settlers', name: 'First neighborhood', goal: 'Bring 10 residents online.' },
   { id: 'growth', name: 'Small town', goal: 'Grow the population to 100.' },
+  { id: 'metropolis', name: 'Metropolis', goal: 'Bring 1,000 residents online at once.' },
   { id: 'regional', name: 'Island hopping', goal: 'Serve residents on three islands.' },
   { id: 'loop', name: 'Second way home', goal: 'Build a redundant Link with a backup route.' },
   { id: 'recovery', name: 'Back in business', goal: 'Complete a repair.' },
@@ -16,6 +17,7 @@ export function recordAchievements(w: World) {
   const earned = l.achievements;
   if (l.online >= 10) earned.settlers ??= w.time;
   if (l.population >= 100) earned.growth ??= w.time;
+  if (l.online >= 1000) earned.metropolis ??= w.time;
   if (l.repairs > 0) earned.recovery ??= w.time;
   if (l.income > 0) earned.profitable ??= w.time;
   if (!('loop' in earned) && [...l.links.values()].some((s) => s.redundant)) earned.loop = w.time;

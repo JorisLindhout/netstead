@@ -1,5 +1,6 @@
 // Run with node --import tsx scripts/town-check.ts. No browser or storage access.
 import assert from 'node:assert/strict';
+import { campaignReady } from '../src/ui/objectives';
 import { townDemo } from '../src/dev/town';
 import { distance } from '../src/hex';
 import { encode, History, restore } from '../src/session';
@@ -122,6 +123,17 @@ assert.deepEqual(saved.tiles, outage.tiles);
 assert.equal(saved.living.faults.size, 0);
 assert.equal(saved.living.repairs, 1);
 for (const c of offline) assert(saved.living.clients.get(c.id)!.served > 0);
+
+// A healthy but empty archipelago cannot complete the campaign.
+const campaign = new World(7);
+for (const land of campaign.lands) land.reached = true;
+assert(!campaignReady(campaign));
+campaign.living.online = campaign.living.population = 50;
+assert(!campaignReady(campaign));
+campaign.living.achievements = { loop: 10, regional: 20 };
+assert(campaignReady(campaign));
+campaign.living.uptime = 0.89;
+assert(!campaignReady(campaign));
 
 const repair = new World(7);
 townDemo(repair, 'repair');

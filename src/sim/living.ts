@@ -77,6 +77,9 @@ export interface Living {
   surgeUntil: number;
   population: number;
   online: number;
+  residentSeconds: number;
+  onlineSeconds: number;
+  /** Demand served adjusted for latency. Retain the original save key. */
   uptime: number;
   income: number;
   balance: number;
@@ -104,6 +107,8 @@ export function newLiving(): Living {
     surgeUntil: 0,
     population: 0,
     online: 0,
+    residentSeconds: 0,
+    onlineSeconds: 0,
     uptime: 1,
     income: 0,
     balance: 150,

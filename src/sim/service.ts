@@ -360,6 +360,8 @@ export function serve(w: World, dt: number): void {
       l.latency += c.latency * c.population;
     }
   }
+  l.residentSeconds += dt * l.population;
+  l.onlineSeconds += dt * l.online;
   if (l.online) l.latency /= l.online;
   l.uptime = l.population ? l.uptime / l.population : 1;
   l.balance = Math.max(0, l.balance + (dt / 60) * l.income);

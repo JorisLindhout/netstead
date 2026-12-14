@@ -170,6 +170,6 @@ export function tickTown(w: World, dt: number) {
   serve(w, 1);
   if (w.time >= l.nextGrowth) {
     l.nextGrowth = w.time + 20;
-    if (l.uptime >= 0.68 && w.meters.joy > 0.45) develop(w);
+    if (w.meters.joy > 0.45) develop(w);
   }
 }

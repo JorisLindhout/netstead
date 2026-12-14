@@ -138,7 +138,7 @@ export function controls(
     show(
       'Island report',
       reportTabs(tab, w) +
-        `<b>${w.meters.uptime}% uptime</b> · ${w.stats.staffed}/${w.stats.jobs} jobs filled
+        `<b>${w.meters.uptime}% settlement health</b> · ${w.stats.staffed}/${w.stats.jobs} jobs filled
       <svg viewBox="0 0 304 58" width="100%"><path d="M2 28H302" stroke="#ded6c3" stroke-dasharray="4 4"/><polyline fill="none" stroke="#287368" stroke-linejoin="round" stroke-width="3" points="${samples.map((s, i) => [2 + (300 * i) / Math.max(1, samples.length - 1), 54 - s.uptime * 0.5].join(',')).join(' ')}"/></svg>
       <h3>Construction · ${queue.length}</h3>${queue.map((b) => `<section>${button('inspect' + b.id, BUILDINGS[b.kind].name)} ${b.got}/${b.need} ${button('priority' + b.id, b.priority ? '★ First' : 'Prioritize', b.priority)}</section>`).join('')}
       <h3>Stock change · ${Math.round(w.time - (first?.time ?? w.time))}s</h3>${rows}<small>CPU per frame · Simulation ${simMs.toFixed(2)} ms · Drawing ${renderMs.toFixed(2)} ms</small>`,

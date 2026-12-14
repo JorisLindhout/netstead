@@ -2,7 +2,7 @@ import { copy } from '../copy';
 import { BUILDINGS, type BuildingKind, type Family, TUNING } from '../defs';
 import { PALETTE, css } from '../palette';
 import { icon } from './icons';
-import { objectives, serviceObjectives, urgentObjective, type Objective } from './objectives';
+import { campaignReady, objectives, serviceObjectives, urgentObjective, type Objective } from './objectives';
 import { diagnostics, type Target } from './diagnostics';
 import type { Meters, World } from '../sim/world';
 
@@ -114,7 +114,7 @@ export class Hud {
       dots.append(d);
       this.meterDots.set(m.key, d);
     }
-    pill.append(icon('pulse'), el('span', 'chip-label', 'Uptime'), this.uptimeValue, dots);
+    pill.append(icon('pulse'), el('span', 'chip-label', 'Health'), this.uptimeValue, dots);
 
     const panel = el('div', 'uptime-panel');
     const meters = el('div', 'meters');
@@ -297,7 +297,7 @@ export class Hud {
         : 'Request emergency supplies';
     }
     this.uptimeValue.textContent = `${m.uptime}%`;
-    this.uptimePill.setAttribute('aria-label', `Uptime ${m.uptime}%`);
+    this.uptimePill.setAttribute('aria-label', `Health ${m.uptime}%`);
     this.uptimePill.classList.toggle('riot', m.joy * 100 < TUNING.riotJoy);
     this.fittingsLabel.textContent = copy.hud.hardwareCount(hardware);
   }
@@ -376,7 +376,7 @@ export class Hud {
       this.renderTools();
     }
     const earned = Object.keys(w.living.achievements);
-    const key = `${w.version}:${reached}:${reached === w.lands.length && w.meters.uptime >= 90}:${earned.join(',')}`;
+    const key = `${w.version}:${reached}:${campaignReady(w)}:${earned.join(',')}`;
     if (key !== this.goalsKey) {
       this.goalsKey = key;
       const goals = objectives(w);
@@ -409,7 +409,7 @@ export class Hud {
     }
     this.hint.classList.toggle('complete', !next && !urgent && this.tool === 'look');
     let label = next?.label ?? '★ Archipelago complete';
-    let tip = next?.tip ?? `All ${reached} islands online · ${w.meters.uptime}% Uptime`;
+    let tip = next?.tip ?? `All ${reached} islands online · ${w.meters.uptime}% Health`;
     if (next && !next.tool && reached === w.lands.length) {
       const lowest = METERS.reduce((a, b) => (w.meters[a.key] < w.meters[b.key] ? a : b));
       tip = {

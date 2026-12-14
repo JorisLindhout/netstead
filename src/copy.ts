@@ -150,7 +150,7 @@ export const copy = {
   },
 
   hud: {
-    uptime: 'Uptime',
+    uptime: 'Health',
     hardwareTitle: 'Hardware in your Hub and Warehouses',
     hardwareCount: (n: number) => String(n),
     done: 'Done',

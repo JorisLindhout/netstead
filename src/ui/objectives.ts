@@ -27,6 +27,18 @@ const chain: BuildingKind[] = [
   'cableYard',
 ];
 
+export function campaignReady(w: World) {
+  const l = w.living;
+  return (
+    'loop' in l.achievements &&
+    'regional' in l.achievements &&
+    w.lands.every((land) => land.reached) &&
+    w.meters.uptime >= 90 &&
+    l.online >= 50 &&
+    l.uptime >= 0.9
+  );
+}
+
 export function objectives(w: World): Objective[] {
   const buildings = Array.from(w.buildings.values());
   const hub = buildings.find((b) => b.kind === 'hub')!;
@@ -63,6 +75,18 @@ export function objectives(w: World): Objective[] {
       done: reached > 1,
     },
     {
+      label: 'Build a backup route',
+      tip: 'Join two connected Nodes by a second path so a cut can be bypassed.',
+      tool: 'path',
+      done: 'loop' in w.living.achievements,
+    },
+    {
+      label: 'Serve three islands',
+      tip: 'Leave room for clients within two hexes of Nodes with spare bandwidth on three islands.',
+      tool: 'junction',
+      done: 'regional' in w.living.achievements,
+    },
+    {
       label: `Connect every island · ${reached}/${w.lands.length}`,
       tip: satellite
         ? 'A powered Satellite Station steadies long Sea Cables against fouls.'
@@ -71,20 +95,21 @@ export function objectives(w: World): Objective[] {
       done: reached === w.lands.length,
     },
     {
-      label: 'Reach 90% Uptime',
-      tip: 'Keep Power and Streams flowing and staff your buildings.',
-      done: reached === w.lands.length && w.meters.uptime >= 90,
+      label: 'Reach 90% Health and Service',
+      tip: 'Bring 50 residents online. Keep buildings staffed and add bandwidth where service is slow.',
+      done: campaignReady(w),
     },
   );
   return result;
 }
 
-// These side goals never block the original five-island campaign.
+// The campaign also uses the regional and backup route milestones.
 export function serviceObjectives(w: World): Objective[] {
   const depot = [...w.buildings.values()].find((b) => b.kind === 'depot');
   const steps: Record<(typeof achievements)[number]['id'], ToolId> = {
     settlers: 'junction',
     growth: 'path',
+    metropolis: 'junction',
     regional: 'span',
     loop: 'path',
     recovery: depot ? 'path' : 'depot',
