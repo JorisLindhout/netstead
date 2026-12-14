@@ -2,6 +2,9 @@
 On main, following 2ba8d44. Milestones 1–6 playable. Service capacity, paid settlement growth, eight client types, autonomous repairs, weather, overlays and nine demos integrated. Run npm run expansion for service and town checks. All checks, typecheck, production build and standard simulation suite passed after integration. Existing saves retain their old tiles, and new maps enlarge outlying islands.
 Next: check comparisons and heavy towns in browser, refine feedback and late-game objectives. Watch for crowding of land, difficulty of sustaining large settlements and performance on slower phones. No release or deployment.
 
+## Playability feedback pass
+Fixed day-zero Staffing so idle Hub crew no longer drag Health down before workplaces exist. Night now darkens scene background, fog and page tone. Player-facing copy avoids hex jargon, aligns first-Link tips, points Serve three islands at Links, and clarifies settlement Health versus client uptime and crew bunks. Compacted the objective card on narrow screens, shortened the Depot tray label, raised Incidents actions, softened dense ordinary Links and the hospital helipad. On 2026-12-14 npm run typecheck, npm run expansion, npm run sim and npm run build passed. Opening Health in sim seeds sits at 98–99%. No deployment.
+
 ## Milestone 7 — balance and verification
 Integrated in 7b2055f and 23e4d38, followed by the campaign and reporting pass. On 2026-12-14 npm run typecheck, npm run expansion, npm run build and npm run sim passed. Service tests include elapsed resident time and zero-time refresh. Town tests include mid-repair reload and campaign gates.
 
