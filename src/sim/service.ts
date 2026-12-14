@@ -2,7 +2,7 @@ import { productionRate } from './weather';
 import { distance, toWorld, type Hex } from '../hex';
 import type { Client, ClientKind, LinkStats } from './living';
 import type { World } from './world';
-import { recordAchievements } from './achievements';
+import { recordAchievements, trackReliability } from './achievements';
 
 // Per level-one building: residents, Mbps, tolerable round-trip ms, credits/minute.
 // Positive peak follows daylight. Residential/entertainment peaks after sunset.
@@ -393,6 +393,7 @@ export function serve(w: World, dt: number): void {
   if (l.online) l.latency /= l.online;
   l.uptime = l.population ? l.uptime / l.population : 1;
   l.balance = Math.max(0, l.balance + (dt / 60) * l.income);
+  if (dt > 0) trackReliability(w);
   if (w.time + EPS >= l.nextReport) {
     const { population, online, uptime, income, balance, latency } = l;
     l.history.push({ time: w.time, population, online, uptime, income, balance, latency });

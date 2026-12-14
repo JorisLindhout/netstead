@@ -25,7 +25,17 @@ export function startWeather(w: World, kind: Front['kind'], land: number): void 
   const radius = kind === 'storm' ? 9 : 7;
   delete l.warning;
   l.weather = { kind, land, x: center.x - 12, z: center.z, radius, duration, remaining: duration };
-  if (kind === 'storm') l.storms++;
+  delete l.stormTrial;
+  if (kind === 'storm') {
+    l.storms++;
+    if (
+      l.online === l.population &&
+      l.population >= 10 &&
+      [...l.clients.values()].some((c) => c.land === land && c.population)
+    ) {
+      l.stormTrial = { land, damaged: false };
+    }
+  }
   const gap = w.mode === 'cozy' ? 270 : w.mode === 'challenge' ? 115 : 180;
   l.nextWeather = w.time + duration + gap + Math.floor(rolls(w, 43)() * 60);
   notice(w, weatherName[kind] + ' moving across ' + island.name + '. Local bandwidth is reduced.');
@@ -41,6 +51,7 @@ export function damage(w: World, segment: number, cause: string): void {
   const mitigation = cause === 'Storm damage' && w.time < l.protectedUntil ? 0.5 : 1;
   const duration = Math.round(mitigation * scale * ((s.span ? 65 : 46) + Math.min(30, s.len * 2)));
   l.faults.set(segment, { segment, cause, duration, remaining: duration, priority: false, depot: null });
+  if (cause === 'Storm damage' && l.stormTrial) l.stormTrial.damaged = true;
   const backup = l.links.get(segment)?.redundant;
   notice(
     w,

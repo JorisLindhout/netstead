@@ -71,6 +71,9 @@ export interface Living {
   nodeFault?: { node: number; remaining: number };
   warning?: { land: number; at: number; message: string; kind: Front['kind'] };
   demandEvent?: { kind: ClientKind; until: number; name: string };
+  qualitySeconds: number;
+  availability: { residents: number; offline: number }[];
+  stormTrial?: { land: number; damaged: boolean };
   achievements: Record<string, number>;
   clients: Map<number, Client>;
   nextId: number;
@@ -106,6 +109,8 @@ export function newLiving(): Living {
     weatherResearch: false,
     protectedUntil: 0,
     achievements: {},
+    qualitySeconds: 0,
+    availability: [],
     clients: new Map(),
     nextId: 1,
     faults: new Map(),

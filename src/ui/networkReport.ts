@@ -237,13 +237,25 @@ export function historyReport(w: World) {
 }
 
 export function awardReport(w: World) {
-  const earned = w.living.achievements;
+  const l = w.living;
+  const earned = l.achievements;
+  const progress: Record<string, string> = {
+    reliable: l.qualitySeconds + ' / 120 seconds',
+    nines:
+      l.availability.length +
+      ' / 600 seconds sampled · ' +
+      l.availability.reduce((sum, s) => sum + s.offline, 0) +
+      ' resident-seconds offline',
+    stormproof: l.stormTrial
+      ? 'Tracking storm over ' + safe(w.lands[l.stormTrial.land].name)
+      : 'Waiting for an eligible storm',
+  };
   return `<h3>Milestones · ${Object.keys(earned).length}/${achievements.length}</h3>
     ${achievements
       .map(
         (a) => `<section class="award ${a.id in earned ? 'earned' : ''}">
       <span aria-hidden="true">${a.id in earned ? '★' : '☆'}</span>
-      <div><b>${a.name}</b><small>${a.goal}</small></div>
+      <div><b>${a.name}</b><small>${a.goal}</small>${!(a.id in earned) && progress[a.id] ? '<small>' + progress[a.id] + '</small>' : ''}</div>
       ${a.id in earned ? `<small>${clock(earned[a.id])}</small>` : ''}</section>`,
       )
       .join('')}
@@ -278,7 +290,10 @@ export function serviceChip(top: HTMLElement, w: World, open: (tab: ReportTab) =
     const weather = l.weather?.kind;
     const near = !!l.warning || l.nextWeather - w.time < 30;
     const surge = w.time < (l.demandEvent?.until ?? l.surgeUntil);
-    const count = `${compact(l.online)}/${compact(l.population)}`;
+    const count =
+      l.online < l.population && compact(l.online) === compact(l.population)
+        ? l.population - l.online + ' offline'
+        : `${compact(l.online)}/${compact(l.population)}`;
     const change = netIncome(l.income);
     const key = [count, change, risk, weather, near, surge, !risk && incident() ? Math.floor(w.time) : ''].join(':');
     if (key === last) return;

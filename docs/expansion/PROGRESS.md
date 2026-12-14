@@ -12,3 +12,6 @@ Development and upgrades now check full-route capacity, leave a 20% reserve and 
 
 ## Forecasts and emergency service
 Weather now affects local solar, uncooled processing and marine travel and repair times. Research at a connected working Depot extends normal forecasts. Emergency satellite mode reserves capacity for disconnected districts and lowers standby costs. Preventive contracts scale with population. Typecheck and targeted service and weather checks passed. At 390×710 in the isolated repair demo, purchasing research and maintenance deducted 300 credits, the Depot went online and emergency-only mode toggled on. Small-town affordability still depends on client income.
+
+## Reliability goals
+Steady signal now checks every service second. Stormproof and Five nines pay one-time bonuses and show progress in Goals. Tested dropped service between chart samples, repeat rewards, contract spend and undo, and mid-window reload. The standard campaign still met all objectives for 399 of 900 seconds. Typecheck, sim, expansion and build passed. Confirmed the Goals report at phone width.

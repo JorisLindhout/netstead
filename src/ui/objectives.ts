@@ -115,6 +115,8 @@ export function serviceObjectives(w: World): Objective[] {
     recovery: depot ? 'path' : 'depot',
     profitable: 'junction',
     reliable: 'path',
+    stormproof: 'path',
+    nines: 'path',
   };
   return achievements.map((a) => ({
     label: a.goal,
