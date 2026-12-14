@@ -84,8 +84,12 @@ body {
 }
 
 .menu-chip {
+  width: 40px;
   min-width: 40px;
-  padding: 8px 10px;
+  height: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
 }
 
 .menu-chip svg {
@@ -914,8 +918,9 @@ body.riot .end {
     padding: 4px;
   }
   .menu-chip {
+    width: 36px;
     min-width: 36px;
-    padding: 6px 8px;
+    height: 36px;
   }
 }
 @media (max-width: 355px) {
