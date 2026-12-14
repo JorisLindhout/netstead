@@ -270,18 +270,21 @@ export class LivingScene {
   private resident(c: Client, t: number, k: number, builder: boolean) {
     const i = (c.id + k) % 4;
     const home = toWorld(c);
-    const phase = t * (0.36 + c.satisfaction * 0.24) + c.id * 1.73 + k * Math.PI;
+    // A changing rate times the town's age teleports everyone on service ticks.
+    // Stable individual rhythms also survive culling, pauses and save restores.
+    const seed = c.id * 1.73 + k * 2.61;
+    const phase = t * (0.51 + 0.07 * Math.sin(seed)) + seed;
     const x = home.x + (builder ? 0.58 : Math.sin(phase) * 0.49);
     const z = home.z + (builder ? 0.64 : 0.606 + 0.112 * k);
-    const stride = Math.sin(phase * 11) * Math.cos(phase);
-    const y = 0.043 + Math.abs(stride) * 0.033;
+    const stride = builder ? 0 : Math.sin(phase * 11 + seed) * Math.cos(phase);
+    const y = 0.043 + stride * stride * 0.012;
     const p = this.people;
     for (const side of [-1, 1]) {
-      p.add(ink, x + side * (0.04 + stride * 0.038), y + 0.043, z, 0.038, 0.042, 0.057);
+      p.add(ink, x + side * (0.04 + stride * 0.038), 0.086 + Math.max(0, side * stride) * 0.024, z, 0.038, 0.042, 0.057);
       p.add(
         skin[i],
         x + side * 0.093,
-        y + 0.135 + (builder ? Math.sin(t * 9) * 0.07 : stride * side * 0.035),
+        y + 0.135 + (builder ? Math.sin(t * 8 + seed) * 0.07 : stride * side * 0.035),
         z,
         0.031,
         0.053,

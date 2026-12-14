@@ -252,7 +252,7 @@ export function pose(
 ) {
   const u = g.userData,
     sad = 1 - sat;
-  const stride = walking ? Math.sin(t * (6 + sat * 6) + id) * (0.45 + sat * 0.55) : 0;
+  const stride = walking ? Math.sin(t * 10 + id) * (0.45 + sat * 0.55) : 0;
   const greeting = !phone && (u.waveUntil > t || (!walking && (t + id * 4.3) % 14 < 1.6));
   u.eyes.scale.y = (t + id * 0.61) % 4.1 < 0.115 ? 0.08 : 1;
   u.arm.visible = u.leftArm.visible = !phone;

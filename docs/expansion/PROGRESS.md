@@ -21,3 +21,6 @@ Marked the reserved second tile during construction and added campus wings to de
 
 ## Compact HUD and pacing
 Reproduced a 12px overlap in landscape. The toolbar now clears the counter by 10px at 680×390. Checked 11 Chromium sizes and speed cycling. City and Metropolis open at half speed with Express reserved for busy routes and sea crossings. Slower, sparser traffic lights and calmer resident movement apply to all maps. Regular saves still start at 1×. Typecheck, build, sim and expansion passed. Physical devices with display cutouts remain untested.
+
+## Walking continuity
+Residents use a fixed per-person cadence and fractional simulation time. Crew poses no longer multiply elapsed time by changing satisfaction. Isolated Metropolis seed 7, 50 visible walkers over roughly two simulation seconds, measured 82 horizontal steps over 0.08 world units per frame before and zero after at half speed. Also zero at 1×. Typecheck, build, expansion and sim passed. Tests cover steady viewing, excluding camera jumps and save changes.

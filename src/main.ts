@@ -714,7 +714,7 @@ function frame(now: number) {
 
   const renderStart = performance.now();
   if (!world.lost) refreshHighlight();
-  renderer.render(dt);
+  renderer.render(dt, acc);
   renderer.draw();
   desk.measure(renderStart - simStart, performance.now() - renderStart);
 

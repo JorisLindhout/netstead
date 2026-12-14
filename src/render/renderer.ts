@@ -4,7 +4,7 @@ import { FRAME_AT } from './construction';
 import { animate } from './motion';
 import { CREW_SCALE, occupation, pose } from './props';
 import * as THREE from 'three';
-import { BUILDINGS, TUNING, moodPace, type Good, type BuildingKind } from '../defs';
+import { BUILDINGS, TUNING, type Good, type BuildingKind } from '../defs';
 import { type Hex, SQRT3, add, DOOR_DIR, fromWorld, hkey, toWorld } from '../hex';
 import { PALETTE } from '../palette';
 import type { Building, Segment, Worker, World } from '../sim/world';
@@ -631,7 +631,7 @@ export class Renderer {
 
   riotElapsed = 0;
 
-  render(dt: number): void {
+  render(dt: number, substep = 0): void {
     const w = this.world;
     if (w.version !== this.syncedVersion) {
       this.syncStatics();
@@ -660,7 +660,7 @@ export class Renderer {
     this.sun.intensity = 1.65 - dusk;
     this.sky.color.copy(this.daylight).lerp(this.twilight, dusk);
     this.coast.update(t, w.living.weather);
-    this.town.update(w, t, this.camera);
+    this.town.update(w, t + substep, this.camera);
     this.network.update(w, this.overlay, this.focusBuilding, this.followItem, this.focusClient);
 
     for (const p of this.patches) {
@@ -755,7 +755,7 @@ export class Renderer {
       const dx = ahead.x - target.x;
       const dz = ahead.z - target.z;
       if (dx * dx + dz * dz > 1e-6) g.rotation.y = Math.atan2(dx, dz);
-      const bob = Math.abs(Math.sin(t * (5 + 8 * moodPace(worker.sat)) + worker.id)) * 0.06 * CREW_SCALE;
+      const bob = Math.abs(Math.sin(t * 10 + worker.id)) * 0.06 * CREW_SCALE;
       target.y += bob;
     } else if (worker.state === 'job' && worker.job) {
       const job = this.world.buildings.get(worker.job);
