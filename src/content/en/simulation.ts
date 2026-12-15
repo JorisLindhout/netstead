@@ -46,6 +46,10 @@ export const messages = {
     'Keep the Hardware Factory running until it and connected stores have ' + cost + ' Hardware available.',
   relocation: (price: number) => 'Need ' + price + ' credits to relocate these clients.',
   research: (cost: number) => 'Weather Station research costs ' + cost + ' credits.',
+  fiberConditioned: (segment: number) => `Link #${segment} fiber conditioned by heavy traffic.`,
+  fiberHardened: (segment: number) => `Link #${segment} fiber hardened by sustained load.`,
+  roadPacked: (segment: number) => `Link #${segment} packed by freight traffic.`,
+  roadPaved: (segment: number) => `Link #${segment} paved by heavy freight.`,
 };
 export const weatherName = { storm: 'Storm', heat: 'Heat wave', fog: 'Fog', rain: 'Rain' };
 export const clientNames = {

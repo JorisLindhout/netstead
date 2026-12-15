@@ -95,3 +95,11 @@ Closed the four remaining maintenance gaps on top of the uncommitted closing pas
 - Client construction ages and warning badge timing live in `GROWTH` (`surveyUntil`, `excavationUntil`, `settledAge`, `warningBadTime`). Health, islands and logistics configs remain the scoring owners.
 
 Verification: `NETSTEAD_STRESS=1 npm run check` passed (244 workers, 140 staffed jobs, campaign first win 3,620s with 420 winning samples, ten matching digests). Compressed JS+CSS 277,998 gzip bytes. `COMPARE=reports/frozen npm run browser` matched all twelve screenshots; design, copy, icons, balance, scenarios, animations and gallery studio views passed. No deployment. Remaining risks unchanged: installed iOS, low-end phones, human campaign pacing.
+
+## Organic dual-track Link upgrades · 2026-12-15
+
+Phase 0 signal language: freight lightning pulses removed; digital load uses tinted bolts on the fiber shoulder; last-mile spheres unchanged. Phase 1 adds independent `digitalWear` / `roadWear` on land Links (sea cables track fiber only). Sustained Mbps utilization promotes Basic → Conditioned → Hardened fiber (mild capacity, latency, fault exposure). Sustained cargo use promotes Dirt → Packed → Paved roads (carrier speed, route cost, blocked patience). Paid Express unchanged. Visual beds/fibers and inspector progress update via `wearVersion` without invalidating routing. Save migration defaults missing wear to zero. `scripts/wear-check.ts` covers both tracks and legacy restore.
+
+Road beds use a separate instanced mesh with meadow-style world-space grain: dirt mottles most, packed is calmer, paved/Express nearly smooth. Fiber sleeves and door fittings stay untextured.
+
+Verification: typecheck, expansion (including wear-check), sim, content, saves, lint, format, deadcode, presentation, parity (digests refreshed for intentional gameplay), and build passed. Campaign first win now 3,850s with 171 subsequent winning samples (gate ≥90). Frozen Chromium screenshot baselines need a refresh before COMPARE runs. No deployment. Risks: campaign hold window is shorter than the pre-wear 420-sample baseline; human pacing and low-end phones still unverified.

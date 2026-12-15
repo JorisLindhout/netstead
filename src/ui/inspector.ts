@@ -9,6 +9,7 @@ import { clientNames } from '../content/en/simulation';
 import { FRAME_AT } from '../render/construction';
 import { copy } from '../copy';
 import type { World, Building } from '../sim/world';
+import { digitalProgress, roadProgress } from '../sim/wear';
 import {
   BUILDINGS,
   GOODS,
@@ -192,12 +193,24 @@ export function inspectHtml(world: World, selection: Selection | null): string |
     blurb = (s.span ? t.spanBlurb : t.linkBlurb(s.len)) + inspectorText.expressEffect;
     const stats = world.living.links.get(s.id);
     const fault = world.living.faults.get(s.id);
+    const fiber = digitalProgress(s.digitalWear);
+    const surface = roadProgress(s.roadWear);
+    const wear = s.span
+      ? `${inspectorText.fiberGrades[fiber.grade]} ${Math.round(fiber.progress * 100)}% · `
+      : inspectorText.wearLine(
+          inspectorText.fiberGrades[fiber.grade],
+          Math.round(fiber.progress * 100),
+          inspectorText.roadGrades[surface.grade],
+          Math.round(surface.progress * 100),
+        );
     if (stats)
       blurb =
+        wear +
         inspectorText.mbps(stats.load.toFixed(1), stats.capacity.toFixed(1)) +
         (stats.redundant ? inspectorText.backupRoute : inspectorText.singleRoute) +
         ' · ' +
         blurb;
+    else blurb = wear + blurb;
     if (fault) {
       status = inspectorText.repairTime(
         causeLabel(fault.cause),

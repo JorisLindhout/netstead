@@ -9,6 +9,10 @@ export const inspectorText = {
   backupRoute: 'Backup route',
   mbps: (load: string, capacity: string) => `${load} / ${capacity} Mbps · `,
   expressEffect: ` Express ${TUNING.expressSpeed === 2 ? 'doubles' : 'multiplies'} speed and adds ${countWord(TUNING.expressSlots)} cargo ${TUNING.expressSlots === 1 ? 'slot' : 'slots'}.`,
+  fiberGrades: ['Basic fiber', 'Conditioned fiber', 'Hardened fiber'] as const,
+  roadGrades: ['Dirt road', 'Packed road', 'Paved road'] as const,
+  wearLine: (fiber: string, fiberPct: number, road: string, roadPct: number) =>
+    `${fiber} ${fiberPct}% · ${road} ${roadPct}% · `,
   auto: 'Auto',
   cargoPriority: (priority: string) => `First · ${priority} ↻`,
   expressPrice: `Express · ${TUNING.expressHardware} Hardware`,

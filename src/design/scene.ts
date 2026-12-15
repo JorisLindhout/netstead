@@ -41,6 +41,8 @@ export const DIMENSIONS = {
   roadBed: 0.05,
   roadWidth: 0.34,
   denseRoadWidth: 0.28,
+  packedRoadWidth: 0.38,
+  pavedRoadWidth: 0.42,
   expressRoadWidth: 0.48,
   fiberWidth: 0.065,
   denseFiberWidth: 0.05,

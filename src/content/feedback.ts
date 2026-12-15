@@ -115,5 +115,9 @@ export function gameText(m: GameMessage, lands: readonly Land[]): string {
       return messages.planned(clientNames[m.client], lands[m.land].name);
     case 'riotWarning':
       return copy.toast.riotWarning(m.line);
+    case 'wear':
+      if (m.track === 'digital')
+        return m.grade === 2 ? messages.fiberHardened(m.segment) : messages.fiberConditioned(m.segment);
+      return m.grade === 2 ? messages.roadPaved(m.segment) : messages.roadPacked(m.segment);
   }
 }

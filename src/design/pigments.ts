@@ -26,9 +26,13 @@ export const SCENE_PALETTES = {
   roads: {
     denseBed: 0xe8c8a0,
     previewBed: 0xeebab0,
+    packedBed: 0xc4a078,
+    pavedBed: 0x9aa3a0,
     expressFiber: 0x95ffed,
     denseFiber: 0x4a8a96,
     fiber: 0x3a8a9a,
+    conditionedFiber: 0x4eb8c4,
+    hardenedFiber: 0x6ad4de,
     sleeve: 0x203b48,
     doorLead: 0x244458,
     doorLight: 0x65eed4,

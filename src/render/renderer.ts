@@ -83,6 +83,7 @@ export class Renderer {
   private preview = new THREE.Group();
   private selection: THREE.Mesh;
   private syncedVersion = -1;
+  private syncedWear = -1;
   private raycaster = new THREE.Raycaster();
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
@@ -320,6 +321,10 @@ export class Renderer {
     if (w.version !== this.syncedVersion) {
       this.syncStatics();
       this.syncedVersion = w.version;
+      this.syncedWear = w.wearVersion;
+    } else if (w.wearVersion !== this.syncedWear) {
+      this.streets.sync(w);
+      this.syncedWear = w.wearVersion;
     }
     if (w.lost && !document.hidden) {
       if (!this.riotElapsed) {
