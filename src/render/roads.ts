@@ -89,7 +89,7 @@ export class Roads {
     this.beds = new THREE.InstancedMesh(SHARED.box, bedMaterial, landCount * 24);
     this.corners = new THREE.InstancedMesh(SHARED.cyl, bedMaterial, world.tiles.size);
     this.detail = new THREE.InstancedMesh(SHARED.box, detailMaterial, landCount * 24);
-    this.joints = new THREE.InstancedMesh(SHARED.cyl, detailMaterial, landCount * 4);
+    this.joints = new THREE.InstancedMesh(SHARED.cyl, paintedSurface(), landCount * 4);
     this.beds.frustumCulled =
       this.corners.frustumCulled =
       this.detail.frustumCulled =
@@ -162,10 +162,11 @@ export class Roads {
             : dense
               ? DIMENSIONS.denseFiberWidth
               : DIMENSIONS.fiberWidth;
-        // Fiber runs edge-to-edge; round joints cover bends so corners do not open or stub.
+        // Overlap fiber through hex ends; mitered caps close the outer shoulder wedge at bends.
         const fiberThick = dense && !s.express && fiberGrade === 0 ? DIMENSIONS.denseFiberThick : DIMENSIONS.fiberThick;
         const shoulderDist = width / 2 - 0.027;
-        const fiberLen = SQRT3 + fiberWidth * 0.25;
+        const fiberLen = SQRT3 + fiberWidth * 1.85;
+        const edgeAngle = -Math.atan2(p.z - a.z, p.x - a.x);
         for (const side of s.express ? [-1, 1] : [1]) {
           color.setHex(fiberTint);
           stamp.position
@@ -173,7 +174,7 @@ export class Roads {
             .lerp(p, 0.5)
             .addScaledVector(shoulder, side * shoulderDist);
           stamp.position.y = DIMENSIONS.fiberLift;
-          stamp.rotation.y = -Math.atan2(p.z - a.z, p.x - a.x);
+          stamp.rotation.y = edgeAngle;
           stamp.scale.set(fiberLen, fiberThick, fiberWidth);
           place(this.detail);
         }
@@ -183,18 +184,19 @@ export class Roads {
           alongOut.y = 0;
           if (alongOut.lengthSq() > 1e-8) {
             alongOut.normalize();
-            const turn = along.x * alongOut.x + along.z * alongOut.z;
-            if (turn < 0.98) {
+            if (along.dot(alongOut) < 0.98) {
               const shoulderOut = new THREE.Vector3(-alongOut.z, 0, alongOut.x);
               for (const side of s.express ? [-1, 1] : [1]) {
-                const join = shoulder.clone().multiplyScalar(side).addScaledVector(shoulderOut, side);
+                const nIn = shoulder.clone().multiplyScalar(side);
+                const join = nIn.clone().addScaledVector(shoulderOut, side);
                 if (join.lengthSq() < 1e-6) continue;
                 join.normalize();
+                const miter = shoulderDist / Math.max(0.4, join.dot(nIn));
                 color.setHex(fiberTint);
-                stamp.position.copy(p).addScaledVector(join, shoulderDist);
+                stamp.position.copy(p).addScaledVector(join, miter);
                 stamp.position.y = DIMENSIONS.fiberLift;
                 stamp.rotation.set(0, 0, 0);
-                stamp.scale.set(fiberWidth * 0.72, fiberThick * 1.08, fiberWidth * 0.72);
+                stamp.scale.set(fiberWidth * 1.4, fiberThick * 1.08, fiberWidth * 1.4);
                 place(this.joints);
               }
             }
