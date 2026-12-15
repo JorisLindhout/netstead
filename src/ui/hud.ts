@@ -1,7 +1,14 @@
 import { copy } from '../copy';
 import { BUILDINGS, type BuildingKind, type Family, TUNING } from '../defs';
 import { icon } from './icons';
-import { campaignReady, objectives, serviceObjectives, urgentObjective, type Objective } from './objectives';
+import {
+  campaignReady,
+  objectives,
+  serviceObjectives,
+  tutorialDone,
+  urgentObjective,
+  type Objective,
+} from './objectives';
 import { diagnostics, type Target } from './diagnostics';
 import type { Meters, World } from '../sim/world';
 
@@ -57,6 +64,9 @@ export class Hud {
   private fittingsLabel: HTMLElement;
   private healthWarn: HTMLButtonElement;
   private hint = el('div', 'hint');
+  private goalDock = el('button', 'goal-dock');
+  private goalBadge = el('span', 'goal-badge hidden', '0');
+  private goalPanel = el('div', 'goal-panel');
   private goal = el('button', 'goal');
   private goalList = el('div', 'goal-list');
   private goalText = el('span', 'goal-text');
@@ -64,6 +74,10 @@ export class Hud {
   private goalAction = el('span', 'goal-action');
   private delivery = el('button', 'delivery');
   private expanded = false;
+  private peeking = false;
+  private canDock = false;
+  private unread = 0;
+  private lastSeenKey = '';
   private world?: World;
   private goalsKey = '';
   private current?: Objective;
@@ -116,16 +130,35 @@ export class Hud {
         this.chooseGoal(this.current);
       else this.expandGoals(!this.expanded);
     });
+    this.goalDock.type = 'button';
+    this.goalDock.setAttribute('aria-label', 'Objectives');
+    this.goalDock.title = 'Objectives';
+    this.goalDock.append(icon('flag', 18), this.goalBadge);
+    this.goalDock.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.expanded) this.expandGoals(false);
+      this.setPeek(!this.peeking);
+    });
     const toggle = el('button', 'goal-toggle');
+    toggle.type = 'button';
     toggle.append(icon('down', 16));
     toggle.setAttribute('aria-label', 'Show objectives');
-    toggle.addEventListener('click', () => this.expandGoals(!this.expanded));
-    this.hint.append(this.goal, toggle, this.goalList);
+    toggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.expandGoals(!this.expanded);
+    });
+    this.goalPanel.append(this.goal, toggle);
+    this.hint.append(this.goalDock, this.goalPanel, this.goalList);
     document.addEventListener('pointerdown', (e) => {
-      if (!this.hint.contains(e.target as Node)) this.expandGoals(false);
+      if (this.hint.contains(e.target as Node)) return;
+      this.expandGoals(false);
+      if (this.canDock) this.setPeek(false);
     });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') this.expandGoals(false);
+      if (e.key === 'Escape') {
+        this.expandGoals(false);
+        if (this.canDock) this.setPeek(false);
+      }
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || this.endShown || document.querySelector('dialog[open]'))
         return;
       if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
@@ -281,6 +314,11 @@ export class Hud {
     this.goalsKey = '';
     this.endShown = false;
     this.celebrated = false;
+    this.unread = 0;
+    this.lastSeenKey = '';
+    this.canDock = false;
+    this.setPeek(false);
+    this.expandGoals(false);
     this.endEl.classList.add('hidden');
   }
 
@@ -288,11 +326,55 @@ export class Hud {
     this.expanded = open;
     this.hint.classList.toggle('open', open);
     this.hint.querySelector('.goal-toggle')?.setAttribute('aria-expanded', String(open));
-    if (open) this.goalList.querySelector('.next-goal')?.scrollIntoView({ block: 'nearest' });
+    if (open) {
+      // Fully expanded stays open until the caret / outside / Esc collapses it.
+      this.setPeek(true);
+      this.markSeen();
+      this.goalList.querySelector('.next-goal')?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  private setPeek(on: boolean) {
+    if (!on && this.expanded) this.expandGoals(false);
+    this.peeking = on;
+    this.hint.classList.toggle('peek', on);
+    if (on) this.markSeen();
+    this.syncDock();
+  }
+
+  private markSeen() {
+    this.unread = 0;
+    this.lastSeenKey = `${this.goalText.textContent}\0${this.goalTip.textContent}`;
+    this.syncBadge();
+  }
+
+  private noteUnread(key: string) {
+    if (!this.canDock || this.peeking || this.expanded) {
+      this.lastSeenKey = key;
+      return;
+    }
+    if (this.lastSeenKey && this.lastSeenKey !== key) this.unread += 1;
+    this.lastSeenKey = key;
+    this.syncBadge();
+  }
+
+  private syncBadge() {
+    const n = this.unread;
+    this.goalBadge.textContent = n > 9 ? '9+' : String(n);
+    this.goalBadge.classList.toggle('hidden', n <= 0);
+    this.goalDock.classList.toggle('has-badge', n > 0);
+  }
+
+  private syncDock() {
+    const docked = this.canDock && !this.peeking && !this.expanded;
+    this.hint.classList.toggle('docked', this.canDock);
+    this.hint.classList.toggle('collapsed', docked);
+    this.goalDock.setAttribute('aria-expanded', String(this.peeking || this.expanded));
   }
 
   private chooseGoal(goal: Objective) {
     this.expandGoals(false);
+    if (this.canDock) this.setPeek(false);
     if (goal.tool) this.cb.selectTool(goal.tool);
   }
 
@@ -322,7 +404,13 @@ export class Hud {
       const goals = objectives(w);
       const sideGoals = serviceObjectives(w);
       const unlocked = sideGoals.filter((g) => g.done && !this.earned.has(g.tip));
-      if (unlocked.length && !w.lost && !w.riotAge) this.toast('★ ' + unlocked.map((g) => g.tip).join(' · '));
+      if (unlocked.length && !w.lost && !w.riotAge) {
+        this.toast('★ ' + unlocked.map((g) => g.tip).join(' · '));
+        if (this.canDock && !this.peeking && !this.expanded) {
+          this.unread += unlocked.length;
+          this.syncBadge();
+        }
+      }
       this.earned = new Set(sideGoals.filter((g) => g.done).map((g) => g.tip));
       this.current = goals.find((o) => !o.done);
       this.goalList.replaceChildren();
@@ -404,6 +492,23 @@ export class Hud {
     if (this.goalAction.textContent !== action) this.goalAction.textContent = action;
     if (this.goalText.textContent !== label) this.goalText.textContent = label;
     if (this.goalTip.textContent !== tip) this.goalTip.textContent = tip;
+
+    // After the home chain, collapse to a chip unless something urgent needs the bar.
+    const dock = tutorialDone(w) && !urgent;
+    if (dock !== this.canDock) {
+      this.canDock = dock;
+      if (!dock) {
+        this.peeking = false;
+        this.hint.classList.remove('peek');
+      } else if (!this.peeking && !this.expanded) {
+        this.lastSeenKey = `${label}\0${tip}`;
+        this.unread = 0;
+      }
+      this.syncDock();
+    } else {
+      this.syncDock();
+    }
+    this.noteUnread(`${label}\0${tip}`);
   }
 
   toast(text: string) {

@@ -103,6 +103,13 @@ export function objectives(w: World): Objective[] {
   return result;
 }
 
+/** Home build chain finished — island / service phase starts. */
+export function tutorialDone(w: World) {
+  const goals = objectives(w);
+  const idx = goals.findIndex((o) => o.label.startsWith('Connect a second'));
+  return idx >= 0 && goals.slice(0, idx).every((o) => o.done);
+}
+
 // The campaign also uses the regional and backup route milestones.
 export function serviceObjectives(w: World): Objective[] {
   const depot = [...w.buildings.values()].find((b) => b.kind === 'depot');

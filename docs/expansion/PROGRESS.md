@@ -8,6 +8,9 @@ Fixed day-zero Staffing so idle Hub crew no longer drag Health down before workp
 ## HUD declutter
 Top bar keeps residents status, Hardware and a gear Menu. Speed, sound, graphics, difficulty, saves and Trends moved into Menu. Left dock is pause, layers and map only, with a shorter pause glyph. Residents chip shows plain counts, income only when negative, and weather/incident badges only when relevant. Settlement Health meters and emergency relief live on the Island report; a Joy warning chip appears when riots loom. Late campaign objectives compact. Typecheck passed. No deployment.
 
+## Objectives dock
+After the home build chain, the objectives bar collapses to a pill chip matching Menu width (52px / 36px on narrow), with a terracotta unread badge. Click opens the card with width/opacity animation; the caret opens the list and keeps it pinned until collapsed or dismissed. Outside click / Esc closes. Onboarding and urgent riot states keep the full bar. Typecheck passed. Verified on `?demo=archipelago` and `?demo=home`. No deployment.
+
 ## Milestone 7 — balance and verification
 Integrated in 7b2055f and 23e4d38, followed by the campaign and reporting pass. On 2026-12-14 npm run typecheck, npm run expansion, npm run build and npm run sim passed. Service tests include elapsed resident time and zero-time refresh. Town tests include mid-repair reload and campaign gates.
 

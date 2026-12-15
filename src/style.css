@@ -426,11 +426,12 @@ body {
 }
 
 .hint {
+  --hint-width: min(414px, 100% - 480px);
   position: absolute;
   top: calc(env(safe-area-inset-top) + 10px);
   left: 50%;
   transform: translateX(-50%);
-  width: min(414px, 100% - 480px);
+  width: var(--hint-width);
   display: flex;
   align-items: stretch;
   background: var(--panel);
@@ -438,6 +439,114 @@ body {
   border-radius: 20px;
   z-index: 2;
   pointer-events: auto;
+  transition:
+    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.28s ease,
+    min-height 0.28s ease;
+}
+.hint.docked {
+  min-height: 40px;
+}
+.hint.collapsed {
+  /* Match .chip / Menu width (min-width: 52px), not a 40px circle. */
+  width: 52px;
+  min-width: 52px;
+  height: 40px;
+  border-radius: 99px;
+  align-items: center;
+  justify-content: center;
+}
+.goal-panel {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: stretch;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transform-origin: top center;
+  transition:
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hint.collapsed .goal-panel {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--hint-width);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px) scale(0.96);
+}
+.goal-dock {
+  display: grid;
+  position: relative;
+  width: 0;
+  height: 40px;
+  place-items: center;
+  color: var(--ink);
+  background: transparent;
+  flex-shrink: 0;
+  opacity: 0;
+  overflow: visible;
+  pointer-events: none;
+  transition:
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease;
+}
+.hint.collapsed .goal-dock {
+  width: 52px;
+  opacity: 1;
+  pointer-events: auto;
+}
+.hint:not(.docked) .goal-dock {
+  display: none;
+}
+.goal-dock svg {
+  color: #258376;
+  display: block;
+}
+.goal-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: #bd5a35;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 1px 2px #233a3b40;
+  transform: scale(1);
+  transform-origin: center;
+}
+.goal-badge:not(.hidden) {
+  animation: goal-badge-in 0.34s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+@keyframes goal-badge-in {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.hint.complete .goal-dock svg {
+  color: #854711;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint,
+  .goal-panel,
+  .goal-dock,
+  .goal-list,
+  .goal-badge:not(.hidden) {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 .goal,
 .goal-toggle {
@@ -490,7 +599,7 @@ body {
   color: #992e1c;
 }
 .goal-list {
-  display: none;
+  display: grid;
   position: absolute;
   top: calc(100% + 6px);
   width: 100%;
@@ -501,9 +610,21 @@ body {
   border-radius: 18px;
   overflow: auto;
   touch-action: pan-y;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top center;
+  transition:
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.28s;
 }
 .hint.open .goal-list {
-  display: grid;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
 }
 .goal-list button {
   display: flex;
@@ -657,14 +778,20 @@ body {
     max-width: 76vw;
   }
   .hint {
+    --hint-width: min(300px, 100% - 86px);
     top: calc(env(safe-area-inset-top) + 56px);
-    width: min(300px, 100% - 86px);
+    width: var(--hint-width);
     left: auto;
     right: calc(env(safe-area-inset-right) + 10px);
     transform: none;
   }
-  .hint.compact {
-    width: min(220px, 100% - 86px);
+  .hint.collapsed {
+    width: 52px;
+    min-width: 52px;
+  }
+  .hint.compact:not(.collapsed) {
+    --hint-width: min(220px, 100% - 86px);
+    width: var(--hint-width);
   }
   .goal {
     padding: 8px 0 8px 12px;
@@ -736,8 +863,9 @@ body {
   }
 }
 @media (max-height: 500px) and (min-width: 600px) {
-  .hint {
-    width: 45%;
+  .hint:not(.collapsed) {
+    --hint-width: 45%;
+    width: var(--hint-width);
     top: 8px;
     right: 23%;
   }
@@ -922,6 +1050,15 @@ body.riot .end {
     min-width: 36px;
     height: 36px;
   }
+  .hint.collapsed {
+    width: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .hint.collapsed .goal-dock {
+    width: 36px;
+    height: 36px;
+  }
 }
 @media (max-width: 355px) {
   .chip.hardware {
@@ -938,8 +1075,9 @@ body.riot .end {
     font-size: 10px;
   }
 }
-.hint.compact {
-  width: min(280px, 100% - 120px);
+.hint.compact:not(.collapsed) {
+  --hint-width: min(280px, 100% - 120px);
+  width: var(--hint-width);
 }
 .hint.compact .goal-tip {
   display: none;
