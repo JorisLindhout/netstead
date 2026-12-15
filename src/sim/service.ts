@@ -269,8 +269,6 @@ function prepare(w: World, c: Client): Flow {
   const size = 1 + (c.level - 1) * 0.6;
   c.population = c.status === 'abandoned' ? 0 : Math.round(plan.people * size);
   c.demand = plan.mbps * size * (1 + plan.peak * daylight) * (w.time < w.living.surgeUntil ? 1.6 : 1);
-  const event = w.living.demandEvent;
-  if (event && event.kind === c.kind && event.until > w.time) c.demand *= 2;
   c.served = c.income = c.latency = 0;
   c.route = [];
   c.node = null;

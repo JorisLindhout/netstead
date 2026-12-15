@@ -71,7 +71,6 @@ export interface Living {
   blackout?: { building: number; remaining: number; cause: string };
   nodeFault?: { node: number; remaining: number };
   warning?: { land: number; at: number; message: string; kind: Front['kind'] };
-  demandEvent?: { kind: ClientKind; until: number; name: string };
   qualitySeconds: number;
   availability: { residents: number; offline: number }[];
   stormTrial?: { land: number; damaged: boolean };

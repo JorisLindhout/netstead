@@ -229,7 +229,6 @@ export function tickIncidents(w: World): void {
   const l = w.living;
   if (l.blackout && (!w.buildings.has(l.blackout.building) || --l.blackout.remaining <= 0)) delete l.blackout;
   if (l.nodeFault && (!w.junctions.has(l.nodeFault.node) || --l.nodeFault.remaining <= 0)) delete l.nodeFault;
-  if (l.demandEvent && l.demandEvent.until <= w.time) delete l.demandEvent;
   repairs(w);
   const crossing = [...w.segments.values()].find((s) => s.span);
   weather(w, crossing);
@@ -240,21 +239,6 @@ export function tickIncidents(w: World): void {
     if (w.segments.size >= 3 && rng() < risk && !(crossing && equipmentFailure(w, rng))) failure(w, rng);
     const interval = w.mode === 'cozy' ? 420 : w.mode === 'challenge' ? 145 : 270;
     l.nextFault = w.time + interval + Math.floor(rng() * 100);
-  }
-  if (crossing && Math.round(w.time) % 300 === 35 && !l.demandEvent) {
-    const shows = [
-      { kind: 'gaming', name: 'New game release' },
-      { kind: 'office', name: 'Business conference' },
-      { kind: 'hotel', name: 'Holiday arrivals' },
-      { kind: 'house', name: 'Cup final' },
-      { kind: 'studio', name: 'Film festival' },
-    ] as const;
-    const eligible = shows.filter((show) => [...l.clients.values()].some((c) => c.kind === show.kind && c.population));
-    if (eligible.length) {
-      const event = pick(rolls(w, 192), [...eligible]);
-      l.demandEvent = { ...event, until: w.time + 40 };
-      notice(w, event.name + ' · ' + event.kind + ' demand doubled for 40s.');
-    }
   }
   // The evening peak is on the same 300-second cycle as the sun. Demand
   // surges apply to mature districts only, leaving the opening undisturbed.

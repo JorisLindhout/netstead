@@ -65,14 +65,13 @@ function notice(w: World) {
       badge: String(risk),
     };
   }
-  const event = l.demandEvent;
-  if ((event && event.until > w.time) || l.surgeUntil > w.time)
+  if (l.surgeUntil > w.time)
     return {
       section: 'demand' as const,
       mark: 'alert',
       warning: true,
-      label: event?.name ?? 'Demand surge',
-      badge: countdown((event?.until ?? l.surgeUntil) - w.time),
+      label: 'Demand surge',
+      badge: countdown(l.surgeUntil - w.time),
     };
   const front = l.weather ?? l.warning;
   if (front)
@@ -146,7 +145,6 @@ export function incidentReport(w: World) {
     .sort((a, b) => b[1].load / b[1].capacity - a[1].load / a[1].capacity);
   const faults = [...l.faults.values()].sort((a, b) => Number(b.priority) - Number(a.priority));
   const warning = l.warning;
-  const event = l.demandEvent;
   const conditions = front?.kind ?? warning?.kind;
   const station = weatherStation(w);
   const satellites = [...w.buildings.values()].filter((b) => b.kind === 'satellite' && b.working).length;
@@ -168,9 +166,10 @@ export function incidentReport(w: World) {
   const forecast = `<button class="row forecast" data-id="weather">${title} ↗<small>${weather}</small></button>
     ${conditions ? `<p>${weatherEffects[conditions]}</p>` : ''}
 `;
-  const demand = `${event && event.until > w.time ? `<p>${safe(event.name)} · ${clientNames[event.kind]} demand up for ${countdown(event.until - w.time)}</p>` : ''}
-    ${w.time < l.surgeUntil && !event ? `<p>Residents need 60% more bandwidth for ${countdown(l.surgeUntil - w.time)}. Check busy routes below.</p>` : ''}
-`;
+  const demand =
+    w.time < l.surgeUntil
+      ? `<p>Residents need 60% more bandwidth for ${countdown(l.surgeUntil - w.time)}. Check busy routes below.</p>`
+      : '';
   const repairs = `${l.blackout ? `<button class="row outage" data-id="inspect${l.blackout.building}">${safe(l.blackout.cause)} ↗<small>Building #${l.blackout.building} · ${countdown(l.blackout.remaining)} to recovery</small></button>` : ''}
     ${l.nodeFault ? `<p class="outage">Node #${l.nodeFault.node} offline · ${countdown(l.nodeFault.remaining)} to recovery</p>` : ''}
     <h3>Repairs · ${faults.length} active · ${l.repairs} complete</h3>

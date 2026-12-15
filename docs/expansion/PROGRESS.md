@@ -41,3 +41,6 @@ New islands use 15 player-paced lessons. The guide waits for construction, shows
 
 ## Mobile camera bounds
 Replaced the fixed pan rectangle with the loaded land extents plus two tile spacings. All camera moves share the limits, and pinch gestures preserve the ground point under the moving midpoint. In isolated Chrome demos, a small drag after selecting Cinder previously snapped from x=81.4 to x=55. It now moves to x=82.5. Verified centering all 1,900 land tiles across seeds 7, 42 and 1234 at maximum zoom, plus seed 7 in landscape and narrow portrait. Simulated two-finger pinch drift was below 0.000001 world units. Typecheck, build, expansion and sim passed. Physical standalone iOS remains unverified.
+
+## Special demand events removed
+Cut the five per-type demand events (New game release, Business conference, Holiday arrivals, Cup final, Film festival) from the simulation, the Incidents report and the service check. The evening rush is the only remaining demand surge. Saves made mid-event load normally and the leftover field is ignored. On 2026-12-14 typecheck, expansion, sim and build passed. The standard campaign still first wins at 3,620s and now holds all goals for 420 of the 900 following samples, up from 399. The Incidents report was not rechecked in a browser. No deployment.
