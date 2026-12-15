@@ -11,61 +11,82 @@ import { paintedSurface } from './materials';
 
 const pigment = SCENE_PALETTES.roads;
 
-/** Dirt mottling → packed wear → fine paved speckles. Pipelines stay untextured. */
+/**
+ * Sparse cell-hashed debris on an otherwise flat bed — rocks, pebbles, potholes.
+ * Warm dirt gets more clutter; paved/Express stay mostly clean.
+ */
 function roadBedMaterial() {
   const mat = paintedSurface();
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
-      'attribute float aGrain;\nvarying vec2 roadPos;\nvarying float roadGrain;\n' +
+      'varying vec2 roadPos;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nroadPos = (instanceMatrix * vec4( position, 1.0 ) ).xz;\nroadGrain = aGrain;',
+        '#include <begin_vertex>\n roadPos = (instanceMatrix * vec4(position, 1.)).xz;',
       );
     shader.fragmentShader =
-      'varying vec2 roadPos;\nvarying float roadGrain;\n' +
+      'varying vec2 roadPos;\nfloat roadHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        float g = clamp(roadGrain, 0.0, 1.0);
-        float freq = mix(2.6, 0.95, g);
-        vec2 p = roadPos * freq + 0.22 * sin(roadPos.yx * mix(3.1, 1.4, g));
-        float soft = sin(p.x * 0.86 + p.y * 0.35) * cos(p.y * 1.23) + 0.32 * sin(dot(p, vec2(3.6, -2.3)));
-        float fine = sin(dot(roadPos, vec2(9.4, 7.1))) * cos(dot(roadPos, vec2(-6.2, 8.5)));
-        float light = mix(fine, soft, smoothstep(0.15, 0.75, g));
-        diffuseColor.rgb *= 1.0 + vec3(0.12, 0.075, 0.055) * light * g;`,
+        float warm = clamp((diffuseColor.r - diffuseColor.b) * 2.8 + 0.2, 0.0, 1.0);
+        float cool = clamp((diffuseColor.b - diffuseColor.r) * 2.2, 0.0, 1.0);
+        float cellScale = mix(2.6, 1.55, warm);
+        vec2 cell = floor(roadPos * cellScale);
+        vec2 f = fract(roadPos * cellScale);
+        float roll = roadHash(cell);
+        vec2 center = 0.5 + (vec2(roadHash(cell + 1.7), roadHash(cell + 3.1)) - 0.5) * 0.55;
+        float d = length(f - center);
+        float rockChance = mix(0.9, 0.72, warm);
+        float holeChance = mix(0.97, 0.88, warm);
+        float pebbleChance = mix(0.78, 0.55, warm);
+        float rock = 0.0;
+        float hole = 0.0;
+        float pebble = 0.0;
+        if (roll > rockChance) {
+          float r = mix(0.1, 0.2, roadHash(cell + 4.2));
+          rock = smoothstep(r, r * 0.35, d);
+        } else if (roll > holeChance) {
+          float r = mix(0.16, 0.28, roadHash(cell + 5.5));
+          hole = smoothstep(r, r * 0.2, d);
+        } else if (roll > pebbleChance) {
+          float r = mix(0.04, 0.09, roadHash(cell + 6.8));
+          pebble = smoothstep(r, r * 0.25, d);
+        }
+        vec2 cell2 = floor(roadPos * (cellScale * 0.55) + 19.0);
+        float roll2 = roadHash(cell2 + 9.3);
+        if (roll2 > mix(0.94, 0.86, warm)) {
+          vec2 f2 = fract(roadPos * (cellScale * 0.55) + 19.0);
+          vec2 c2 = 0.5 + (vec2(roadHash(cell2 + 2.2), roadHash(cell2 + 7.7)) - 0.5) * 0.4;
+          rock = max(rock, smoothstep(0.18, 0.06, length(f2 - c2)) * 0.85);
+        }
+        float clutter = max(rock, max(hole, pebble));
+        clutter *= mix(0.25, 1.0, warm) * (1.0 - 0.7 * cool);
+        vec3 rockTint = diffuseColor.rgb * vec3(0.78, 0.74, 0.7);
+        vec3 holeTint = diffuseColor.rgb * vec3(0.55, 0.48, 0.4);
+        vec3 pebbleTint = diffuseColor.rgb * vec3(1.12, 1.08, 1.02);
+        vec3 detail = mix(mix(diffuseColor.rgb, holeTint, hole), rockTint, rock);
+        detail = mix(detail, pebbleTint, pebble);
+        diffuseColor.rgb = mix(diffuseColor.rgb, detail, clamp(clutter * 1.15, 0.0, 1.0));`,
       );
   };
-  // Instancing + custom attribute: avoid shader cache collisions with plain painted surfaces.
-  mat.customProgramCacheKey = () => 'road-bed-grain';
+  mat.customProgramCacheKey = () => 'road-bed-debris-v1';
   return mat;
-}
-
-function grainBuffer(geometry: THREE.BufferGeometry, capacity: number) {
-  const data = new Float32Array(capacity);
-  const attr = new THREE.InstancedBufferAttribute(data, 1);
-  attr.setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('aGrain', attr);
-  return data;
 }
 
 export class Roads {
   private beds: THREE.InstancedMesh;
   private corners: THREE.InstancedMesh;
   private detail: THREE.InstancedMesh;
-  private bedGrain: Float32Array;
-  private cornerGrain: Float32Array;
 
   constructor(scene: THREE.Scene, world: World) {
     const bedMaterial = roadBedMaterial();
     const detailMaterial = paintedSurface();
-    const landCount = [...world.tiles.values()].filter((t) => t.land >= 0).length;
-    const bedGeo = SHARED.box.clone();
-    const cornerGeo = SHARED.cyl.clone();
-    this.beds = new THREE.InstancedMesh(bedGeo, bedMaterial, landCount * 8);
-    this.corners = new THREE.InstancedMesh(cornerGeo, bedMaterial, world.tiles.size);
-    this.detail = new THREE.InstancedMesh(SHARED.box, detailMaterial, landCount * 20);
-    this.bedGrain = grainBuffer(bedGeo, landCount * 8);
-    this.cornerGrain = grainBuffer(cornerGeo, world.tiles.size);
+    const landCount = Math.max(32, [...world.tiles.values()].filter((t) => t.land >= 0).length);
+    // Beds only; fiber/sleeves/doors stay on the detail batch.
+    this.beds = new THREE.InstancedMesh(SHARED.box, bedMaterial, landCount * 24);
+    this.corners = new THREE.InstancedMesh(SHARED.cyl, bedMaterial, world.tiles.size);
+    this.detail = new THREE.InstancedMesh(SHARED.box, detailMaterial, landCount * 24);
     this.beds.frustumCulled = this.corners.frustumCulled = this.detail.frustumCulled = false;
     scene.add(this.beds, this.corners, this.detail);
   }
@@ -74,12 +95,11 @@ export class Roads {
     this.beds.count = this.corners.count = this.detail.count = 0;
     const stamp = new THREE.Object3D();
     const color = new THREE.Color();
-    const place = (mesh: THREE.InstancedMesh, grain?: Float32Array, amount = 0) => {
+    const place = (mesh: THREE.InstancedMesh) => {
+      if (mesh.count >= mesh.instanceMatrix.count) return;
       stamp.updateMatrix();
       mesh.setMatrixAt(mesh.count, stamp.matrix);
-      mesh.setColorAt(mesh.count, color);
-      if (grain) grain[mesh.count] = amount;
-      mesh.count++;
+      mesh.setColorAt(mesh.count++, color);
     };
     const dense = w.segments.size > VIEW.denseRoadThreshold;
     for (const s of w.segments.values()) {
@@ -95,8 +115,6 @@ export class Roads {
             : dense
               ? pigment.denseBed
               : PALETTE.clayLight;
-      // Dirt mottles most; packed mid; paved/express nearly calm.
-      const grain = s.express ? 0.12 : surface === 2 ? 0.22 : surface === 1 ? 0.55 : dense ? 0.85 : 1;
       color.setHex(bed);
       const width = s.express
         ? DIMENSIONS.expressRoadWidth
@@ -112,13 +130,13 @@ export class Roads {
         if (i < s.path.length - 1) {
           stamp.scale.set(width * 0.5, DIMENSIONS.roadBed, width * 0.5);
           stamp.position.copy(p);
-          place(this.corners, this.cornerGrain, grain);
+          place(this.corners);
         }
         const a = worldVec(s.path[i - 1], DIMENSIONS.roadHeight);
         stamp.position.copy(a).lerp(p, 0.5);
         stamp.scale.set(SQRT3, DIMENSIONS.roadBed, width);
         stamp.rotation.y = -Math.atan2(p.z - a.z, p.x - a.x);
-        place(this.beds, this.bedGrain, grain);
+        place(this.beds);
         const center = stamp.position.clone();
         const along = p.clone().sub(a).normalize();
         const shoulder = new THREE.Vector3(-along.z, 0, along.x);
@@ -184,9 +202,5 @@ export class Roads {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    const bedAttr = this.beds.geometry.getAttribute('aGrain');
-    const cornerAttr = this.corners.geometry.getAttribute('aGrain');
-    bedAttr.needsUpdate = true;
-    cornerAttr.needsUpdate = true;
   }
 }
