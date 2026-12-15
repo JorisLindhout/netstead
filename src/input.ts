@@ -80,8 +80,7 @@ export class Input {
         break;
       case 'pinch': {
         const next = this.pinchState();
-        this.renderer.zoomAt(this.pinch.dist / next.dist, next.x, next.y);
-        this.panFrom(this.pinch, next);
+        this.renderer.zoomAt(this.pinch.dist / next.dist, this.pinch.x, this.pinch.y, next.x, next.y);
         this.pinch = next;
         break;
       }

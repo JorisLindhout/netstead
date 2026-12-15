@@ -194,6 +194,9 @@ export class Renderer {
     this.scene.add(water);
 
     this.buildGround();
+    // Allow every shore tile to reach the center, with two tiles of
+    // breathing room for the HUD, even on narrow screens and older maps.
+    this.cameraBounds.expandByScalar(2 * SQRT3);
     const routeMaterial = new THREE.MeshLambertMaterial();
     // Six possible directions, seven stamps per edge and three per building.
     const landCount = [...world.tiles.values()].filter((t) => t.land >= 0).length;
@@ -236,6 +239,7 @@ export class Renderer {
 
   // ------------------------------------------------------------ camera
 
+  private readonly cameraBounds = new THREE.Box3();
   private aspect = 1;
   resize(): void {
     const { clientWidth: w, clientHeight: h } = this.gl.domElement;
@@ -248,6 +252,7 @@ export class Renderer {
   }
 
   updateCamera(): void {
+    this.cameraBounds.clampPoint(this.target, this.target);
     const aspect = this.aspect;
     this.viewH = Math.min(80, Math.max(7, this.viewH));
     const hw = (this.viewH * aspect) / 2;
@@ -259,6 +264,8 @@ export class Renderer {
     this.camera.position.copy(this.target).addScaledVector(CAM_DIR, 80);
     this.camera.lookAt(this.target);
     this.camera.updateProjectionMatrix();
+    // Pinch and pan can both raycast before the next render.
+    this.camera.updateMatrixWorld();
   }
 
   groundAt(clientX: number, clientY: number): THREE.Vector3 | null {
@@ -279,16 +286,15 @@ export class Renderer {
     this.followItem = null;
     this.target.x += dx;
     this.target.z += dz;
-    this.target.x = Math.max(-25, Math.min(55, this.target.x));
-    this.target.z = Math.max(-42, Math.min(32, this.target.z));
     this.updateCamera();
   }
 
-  zoomAt(factor: number, clientX: number, clientY: number): void {
+  // Keep the same piece of ground under the moving midpoint of a pinch.
+  zoomAt(factor: number, clientX: number, clientY: number, nextX = clientX, nextY = clientY): void {
     const before = this.groundAt(clientX, clientY);
     this.viewH *= factor;
     this.updateCamera();
-    const after = this.groundAt(clientX, clientY);
+    const after = this.groundAt(nextX, nextY);
     if (before && after) this.panBy(before.x - after.x, before.z - after.z);
   }
 
@@ -403,6 +409,7 @@ export class Renderer {
     const m = new THREE.Matrix4();
     tiles.forEach((t, i) => {
       const p = worldVec(t);
+      this.cameraBounds.expandByPoint(p);
       m.makeTranslation(p.x, -0.1, p.z);
       this.ground.setMatrixAt(i, m);
       this.groundIndex.set(hkey(t.q, t.r), i);
