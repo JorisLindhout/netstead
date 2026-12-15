@@ -166,14 +166,11 @@ export class Roads {
             fiberWidth,
           );
           place(this.detail);
+          // One mid-edge collar per fiber. End stamps used to stick out through bends.
           if (s.express || !dense || fiberGrade > 0) {
-            for (const sign of [-1, 1]) {
-              color.setHex(pigment.sleeve);
-              stamp.position.addScaledVector(along, sign * 0.615);
-              stamp.scale.set(0.14, 0.117, 0.13);
-              place(this.detail);
-              stamp.position.addScaledVector(along, -sign * 0.615);
-            }
+            color.setHex(pigment.sleeve);
+            stamp.scale.set(0.14, 0.117, 0.13);
+            place(this.detail);
           }
         }
         color.setHex(bed);
