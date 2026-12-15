@@ -5,6 +5,7 @@ import { productionRate } from './weather';
 import { distance, toWorld, type Hex } from '../hex';
 import { EPS, SOURCE, type Edge, type Graph, markResilient, shortest } from './bandwidth';
 import type { World } from './world';
+import { digitalEffects } from './wear';
 function stormAt(w: World, h: Hex) {
   const weather = w.living.weather;
   if (!weather) return 0;
@@ -36,7 +37,9 @@ export function network(w: World) {
   w.living.links.clear();
   for (const s of w.segments.values()) {
     const hit = stormAt(w, s.path[Math.floor(s.path.length / 2)]);
-    const capacity = (s.span ? NETWORK.sea : NETWORK.land) * (s.express ? NETWORK.express : 1) * (1 - hit);
+    const fiber = digitalEffects(s);
+    const capacity =
+      (s.span ? NETWORK.sea : NETWORK.land) * (s.express ? NETWORK.express : 1) * fiber.capacity * (1 - hit);
     const stats = { capacity, load: 0, redundant: false };
     w.living.links.set(s.id, stats);
     overhead += s.len * (s.span ? NETWORK.seaCost : NETWORK.landCost) * (s.express ? NETWORK.expressCost : 1);
@@ -45,7 +48,10 @@ export function network(w: World) {
       continue;
     }
     const ms =
-      (1 + s.len * (s.span ? NETWORK.seaMs : NETWORK.landMs)) * (s.express ? NETWORK.expressLatency : 1) * (1 + hit);
+      (1 + s.len * (s.span ? NETWORK.seaMs : NETWORK.landMs)) *
+      (s.express ? NETWORK.expressLatency : 1) *
+      fiber.latency *
+      (1 + hit);
     add({ id: s.id, a: s.a, b: s.b, ms, stats });
   }
   // An idle factory's current Power ratio can be 1 even on an island

@@ -8,6 +8,7 @@ import type { Fault, Front } from './living';
 import type { Building, Segment, World } from './world';
 
 import { DAMAGE, OUTAGE, type Incident, type Damage } from './events';
+import { digitalEffects } from './wear';
 import { MAINTENANCE } from '../config/network';
 import { WEATHER } from '../config/weather';
 import { DIFFICULTY } from '../config/difficulty';
@@ -76,7 +77,8 @@ function failure(w: World, rng: Rng, front?: Front) {
       Math.sqrt(s.len) *
       (1 + exposure.utilization * usage) *
       (s.span ? exposure.sea : 1) *
-      (s.express ? exposure.express : 1);
+      (s.express ? exposure.express : 1) *
+      digitalEffects(s).exposure;
     total += risk;
     if (rng() * total < risk) candidate = s;
   }

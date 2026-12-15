@@ -62,6 +62,10 @@ export interface Segment {
   span: boolean;
   /** Seconds remaining while a span is fouled and the carrier waits. */
   foul: number;
+  /** Sustained digital utilization toward fiber grade. */
+  digitalWear: number;
+  /** Sustained cargo use toward road surface grade. */
+  roadWear: number;
   carrier: Carrier;
 }
 
@@ -150,6 +154,8 @@ export class World {
   living = newLiving();
   /** Bumped on every structural change so views can resync static meshes. */
   version = 0;
+  /** Bumped when organic Link grades change; does not invalidate routing. */
+  wearVersion = 0;
   meters: Meters = { joy: 1, power: 1, flow: 1, capacity: 1, uptime: 100 };
   workers = new Map<number, Worker>();
   stats = { supply: 0, demand: 0, capacity: 0, neighbors: 0, jobs: 0, staffed: 0, charge: 0 };
@@ -438,6 +444,8 @@ export class World {
       const child = this.addSegment(path, false);
       child.express = seg.express;
       child.priority = seg.priority;
+      child.digitalWear = seg.digitalWear;
+      child.roadWear = seg.roadWear;
     }
     for (const item of load) arrive(this, item, j);
     this.markDirty();
@@ -457,6 +465,8 @@ export class World {
       len: path.length - 1,
       span,
       foul: 0,
+      digitalWear: 0,
+      roadWear: 0,
       carrier: { pos: 0.5, state: 'idle', end: 0, load: [], blocked: 0, moving: false, sat: 1, phone: true },
     };
     if (!span) for (let i = 1; i < path.length - 1; i++) this.tile(path[i])!.occ = { kind: 'road', id: s.id };

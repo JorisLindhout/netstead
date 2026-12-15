@@ -4,6 +4,7 @@ import { mulberry32 } from '../rng';
 import { TUNING, moodPace } from '../defs';
 import type { World, Segment, Item, Junction } from './world';
 import { arrive } from './logistics';
+import { roadEffects, tickRoadWear } from './wear';
 // All carriers in a component share its crew mood and lab boost.
 export function tickLogistics(world: World, dt: number): void {
   const moods = new Map<number, { total: number; n: number }>();
@@ -25,6 +26,7 @@ export function tickLogistics(world: World, dt: number): void {
     const mood = moods.get(root);
     tickCarrier(world, s, dt, mood ? mood.total / mood.n : world.meters.joy, boosted.has(root));
   }
+  tickRoadWear(world, dt);
 }
 
 function tickCarrier(world: World, s: Segment, dt: number, mood: number, boosted: boolean): void {
@@ -50,13 +52,16 @@ function tickCarrier(world: World, s: Segment, dt: number, mood: number, boosted
       }
     }
   }
+  const surface = roadEffects(s);
   const speed =
     (TUNING.carrierSpeed *
       (s.express ? TUNING.expressSpeed : 1) *
+      surface.speed *
       moodPace(c.sat) *
       (s.span ? TUNING.spanSpeedMult * seaSpeed(world, s, c.pos) : 1)) /
     Math.max(1, s.len);
   const cap = (s.span ? TUNING.spanLoad : boosted ? TUNING.labLoad : 1) + (s.express ? TUNING.expressSlots : 0);
+  const blockLimit = LOGISTICS.blockedSeconds * surface.blockedPatience;
   const ends = [world.junctions.get(s.a)!, world.junctions.get(s.b)!];
 
   const moveTo = (target: number): boolean => {
@@ -111,7 +116,7 @@ function tickCarrier(world: World, s: Segment, dt: number, mood: number, boosted
       const j = ends[c.end];
       const entering = c.load.filter((i) => world.buildings.get(i.dest)?.door === j.id).length;
       const capacity = TUNING.junctionCap - j.items.length;
-      if (c.load.length - entering > capacity && c.blocked < LOGISTICS.blockedSeconds) {
+      if (c.load.length - entering > capacity && c.blocked < blockLimit) {
         c.blocked += dt;
         return;
       }

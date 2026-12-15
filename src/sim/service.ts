@@ -5,6 +5,7 @@ import { prepare, settle } from './serviceQuality';
 import { EPS, SOURCE, type Flow, other, allocate } from './bandwidth';
 import type { World } from './world';
 import { recordAchievements, trackReliability } from './achievements';
+import { tickDigitalWear } from './wear';
 export { plans } from '../config/clients';
 /**
  * One-second service ledger. The 300s visual day drives each demand curve;
@@ -63,7 +64,10 @@ export function serve(w: World, dt: number): void {
   if (l.online) l.latency /= l.online;
   l.uptime = l.population ? l.uptime / l.population : 1;
   l.balance = Math.max(0, l.balance + (dt / 60) * l.income);
-  if (dt > 0) trackReliability(w);
+  if (dt > 0) {
+    trackReliability(w);
+    tickDigitalWear(w, dt);
+  }
   if (w.time + EPS >= l.nextReport) {
     const { population, online, uptime, income, balance, latency } = l;
     l.history.push({ time: w.time, population, online, uptime, income, balance, latency });

@@ -9,6 +9,7 @@ The shared tables live in `src/config`. `src/defs.ts` continues to expose buildi
 | islands.ts | Map bounds, island centers, coastline, clearance and resource reservations |
 | health.ts | Health penalties, minimum power coverage, congestion, smoothing and riot recovery |
 | logistics.ts | Transport costs, cache and depot reserves, carrier mood, dispatch timing and stranded cargo |
+| wear.ts | Organic digital and road wear thresholds, decay and delivery multipliers |
 | clients.ts | Client plans, growth timing, construction stage ages, warning badge timing, satisfaction thresholds, relocation, starting credits, neighborhood weights and candidate scoring |
 | network.ts | Link and provider throughput in Mbps, latency in ms, upkeep in credits per minute, quality thresholds and repairs |
 | resources.ts | Seeded patch order, initial wealth, grade thresholds, depletion and yield |

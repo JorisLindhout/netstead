@@ -1,5 +1,6 @@
 import { LOGISTICS } from '../config/logistics';
 import type { World, Segment, Junction, Item } from './world';
+import { roadEffects } from './wear';
 
 export function components(world: World) {
   const parent = new Map<number, number>();
@@ -21,7 +22,7 @@ export function components(world: World) {
 }
 
 function segCost(s: Segment, toward: Junction | undefined): number {
-  const base = s.len * (s.span ? LOGISTICS.seaCost : 1) * (s.express ? LOGISTICS.expressCost : 1);
+  const base = s.len * (s.span ? LOGISTICS.seaCost : 1) * (s.express ? LOGISTICS.expressCost : 1) * roadEffects(s).cost;
   return (
     base +
     (toward ? toward.items.length * LOGISTICS.queueCost : 0) +

@@ -159,7 +159,7 @@ export function validate(
         s.junctions.get(link.b)?.segs.includes(id),
     );
     check(Array.isArray(link.path) && link.path.length >= 2 && link.path.every(hex));
-    finite(link, 'len', 'foul');
+    finite(link, 'len', 'foul', 'digitalWear', 'roadWear');
     finite(link.carrier, 'pos', 'blocked');
     checkItems(link.carrier.load);
   }
