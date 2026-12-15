@@ -162,45 +162,68 @@ export class Roads {
             : dense
               ? DIMENSIONS.denseFiberWidth
               : DIMENSIONS.fiberWidth;
-        // Overhang past hex ends enough to reach outer miters; round caps fill the wedge.
+        // Inset fiber at true bends; fat caps sit on the actual butts so corners stay solid.
         const fiberThick = dense && !s.express && fiberGrade === 0 ? DIMENSIONS.denseFiberThick : DIMENSIONS.fiberThick;
         const shoulderDist = width / 2 - 0.027;
-        const fiberLen = SQRT3 + 0.34;
+        const bendPad = 0.12;
+        let pullStart = 0;
+        let pullEnd = 0;
+        let alongOut: THREE.Vector3 | null = null;
+        let shoulderOut: THREE.Vector3 | null = null;
+        if (i > 1) {
+          const prev = worldVec(s.path[i - 2], DIMENSIONS.roadHeight);
+          const alongIn = a.clone().sub(prev);
+          alongIn.y = 0;
+          if (alongIn.lengthSq() > 1e-8) {
+            alongIn.normalize();
+            if (alongIn.dot(along) < 0.98) pullStart = bendPad;
+          }
+        }
+        if (i < s.path.length - 1) {
+          const next = worldVec(s.path[i + 1], DIMENSIONS.roadHeight);
+          const alongNext = next.clone().sub(p);
+          alongNext.y = 0;
+          if (alongNext.lengthSq() > 1e-8) {
+            alongNext.normalize();
+            if (along.dot(alongNext) < 0.98) {
+              pullEnd = bendPad;
+              alongOut = alongNext;
+              shoulderOut = new THREE.Vector3(-alongNext.z, 0, alongNext.x);
+            }
+          }
+        }
+        const t0 = pullStart;
+        const t1 = 1 - pullEnd;
+        const fiberMid = a.clone().lerp(p, (t0 + t1) * 0.5);
+        const fiberLen = Math.max(0.2, (t1 - t0) * SQRT3);
         const edgeAngle = -Math.atan2(p.z - a.z, p.x - a.x);
-        const jointRad = Math.max(fiberWidth * 1.85, 0.12);
         for (const side of s.express ? [-1, 1] : [1]) {
           color.setHex(fiberTint);
-          stamp.position
-            .copy(a)
-            .lerp(p, 0.5)
-            .addScaledVector(shoulder, side * shoulderDist);
+          stamp.position.copy(fiberMid).addScaledVector(shoulder, side * shoulderDist);
           stamp.position.y = DIMENSIONS.fiberLift;
           stamp.rotation.y = edgeAngle;
           stamp.scale.set(fiberLen, fiberThick, fiberWidth);
           place(this.detail);
         }
-        if (i < s.path.length - 1) {
-          const next = worldVec(s.path[i + 1], DIMENSIONS.roadHeight);
-          const alongOut = next.clone().sub(p);
-          alongOut.y = 0;
-          if (alongOut.lengthSq() > 1e-8) {
-            alongOut.normalize();
-            if (along.dot(alongOut) < 0.98) {
-              const shoulderOut = new THREE.Vector3(-alongOut.z, 0, alongOut.x);
-              for (const side of s.express ? [-1, 1] : [1]) {
-                const nIn = shoulder.clone().multiplyScalar(side);
-                const join = nIn.clone().addScaledVector(shoulderOut, side);
-                if (join.lengthSq() < 1e-6) continue;
-                join.normalize();
-                const miter = shoulderDist / Math.max(0.4, join.dot(nIn));
-                color.setHex(fiberTint);
-                stamp.position.copy(p).addScaledVector(join, miter);
-                stamp.position.y = DIMENSIONS.fiberLift;
-                stamp.rotation.set(0, 0, 0);
-                stamp.scale.set(jointRad, fiberThick * 1.12, jointRad);
-                place(this.joints);
-              }
-            }
+        if (shoulderOut && alongOut) {
+          const back = bendPad * SQRT3;
+          const jointRad = Math.max(0.32, back * 1.35);
+          for (const side of s.express ? [-1, 1] : [1]) {
+            const buttIn = p
+              .clone()
+              .addScaledVector(along, -back)
+              .addScaledVector(shoulder, side * shoulderDist);
+            const buttOut = p
+              .clone()
+              .addScaledVector(alongOut, back)
+              .addScaledVector(shoulderOut, side * shoulderDist);
+            const elbow = buttIn.clone().add(buttOut).multiplyScalar(0.5);
+            color.setHex(fiberTint);
+            stamp.position.copy(elbow);
+            stamp.position.y = DIMENSIONS.fiberLift;
+            stamp.rotation.set(0, 0, 0);
+            stamp.scale.set(jointRad, fiberThick * 1.2, jointRad);
+            place(this.joints);
           }
         }
         color.setHex(bed);
