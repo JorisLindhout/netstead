@@ -41,6 +41,7 @@ const future = JSON.stringify({ ...state, schemaVersion: 2 });
 for (const data of [
   '{',
   future,
+  JSON.stringify({ ...state, living: undefined }),
   JSON.stringify({ ...state, seed: 1 + world.seed }),
   JSON.stringify({ ...state, buildings: { entriesMap: [] } }),
   JSON.stringify({
@@ -92,7 +93,7 @@ assert.equal(storage[backup], legacy);
 assert.deepEqual(session.list(), [seed]);
 assert.ok(session.save());
 assert.equal(storage[backup], legacy);
-storage[key] = '{';
+storage[key] = JSON.stringify({ ...state, living: undefined });
 const recovered = open();
 assert.ok(recovered.recovered && !recovered.failed);
 assert.equal(recovered.world.time, original.time);

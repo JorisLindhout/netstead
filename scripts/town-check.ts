@@ -28,6 +28,7 @@ function opening(seed: number) {
 const original = opening(7);
 advance(original, 8);
 const legacy = JSON.parse(encode(original));
+delete legacy.schemaVersion;
 delete legacy.living;
 const migrated = new World(original.seed);
 restore(migrated, JSON.stringify(legacy));

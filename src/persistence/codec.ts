@@ -1,12 +1,9 @@
-import { newLiving } from '../sim/living';
+import { migrate, SCHEMA_VERSION } from './migrations';
+export { UnsupportedSchema } from './migrations';
 import type { World } from '../sim/world';
 import { validate } from './validate';
 
-const SCHEMA_VERSION = 1;
 const transient = new Set(['events', 'patchTiles', 'comp', 'compDirty']);
-
-// An older build must never silently replace a newer settlement with a backup.
-export class UnsupportedSchema extends Error {}
 
 // Map insertion order breaks ties. Cached distances depend on load when sampled
 // and must survive until their original expiry, even across a rewind.
@@ -40,30 +37,6 @@ function revive(key: string, value: unknown) {
   }
   if ('infinity' in value && value.infinity === true) return Infinity;
   return value;
-}
-
-// Unversioned settlements may predate individual expansion fields or the entire
-// town. An absent town is also valid in snapshots of a pre-expansion island.
-function migrate(state: Record<string, unknown>) {
-  const version = Object.hasOwn(state, 'schemaVersion') ? state.schemaVersion : 0;
-  if (version !== 0 && version !== SCHEMA_VERSION) throw new UnsupportedSchema('Unsupported settlement schema');
-  if (typeof state.time !== 'number') throw Error('Invalid simulation time');
-  if (!Object.hasOwn(state, 'living')) {
-    const living = newLiving();
-    living.nextGrowth += state.time;
-    living.nextWeather += state.time;
-    living.nextFault += state.time;
-    living.nextReport += state.time;
-    state.living = living;
-  } else if (version === 0) {
-    if (!state.living || Object.getPrototypeOf(state.living) !== Object.prototype) throw Error('Invalid settlement');
-    state.living = { ...newLiving(), ...state.living };
-  }
-  if (version === 0) {
-    state.mode ??= 'standard';
-    state.recoveryCooldown ??= 0;
-    state.distCache ??= new Map();
-  }
 }
 
 export function restore(world: World, data: string) {

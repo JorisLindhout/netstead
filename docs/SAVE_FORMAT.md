@@ -6,12 +6,12 @@ A settlement is local to the browser profile and origin. `netstead.v2.<seed>` re
 
 `src/persistence/codec.ts` is shared by disk saves and command history. The root `schemaVersion` describes the JSON format. The separate `version` counter invalidates views after structural changes.
 
-- Unversioned snapshots are schema 0. They receive defaults for missing town fields. A settlement without a town starts its growth, report, weather and fault clocks relative to the saved time.
-- Schema 1 keeps existing IDs, the flat world shape and the tagged JSON representations for maps, sets and positive infinity. Insertion order affects simulation tie breaking.
+- Unversioned snapshots are schema 0. They receive defaults for missing town fields. Only an unversioned or schema 0 settlement without a town starts its growth, report, weather and fault clocks relative to the saved time.
+- A schema 1 save missing town data fails validation and triggers backup recovery. Schema 1 keeps existing IDs, the flat world shape and the tagged JSON representations for maps, sets and positive infinity. Insertion order affects simulation tie breaking.
 - Event queues, the patch index and connected components are transient. Restoration clears events, rebuilds the index and invalidates component data. Keep `distCache` and its age because the original distances depend on historical cargo loads.
 - Restore validates the seed, clocks, collections, graph links, inventories and town data before replacing world fields. It preserves the world instance and advances its revision. A newer schema disables writes so that an older client cannot overwrite it with an older backup.
 
-For a new schema, add a migration in the codec before validating the new shape. Preserve prior migration steps. Keep a representative old fixture in `scripts/fixtures` and test its subsequent simulation.
+For a new schema, add a migration in `src/persistence/migrations.ts` before validating the new shape. Preserve prior migration steps. Keep a representative old fixture in `scripts/fixtures` and test its subsequent simulation.
 
 ## Recovery
 
