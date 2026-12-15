@@ -1,3 +1,5 @@
+import { VIEW, LIGHTING, ILLUMINATION } from './design/scene';
+import { advancePreview } from './design/animation';
 import { galleryText as text } from './content/en/gallery';
 type Category = keyof typeof text.categories;
 import { signalGeometry } from './render/network';
@@ -45,9 +47,9 @@ const canvas = document.querySelector('canvas')!,
 const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 80);
-const key = new T.DirectionalLight(0xfff0df, 1.65);
+const key = new T.DirectionalLight(LIGHTING.galleryKey, ILLUMINATION.sun);
 key.position.set(-5, 10, 6);
-scene.add(new T.HemisphereLight(0xfffaff, 0xffdfc5, 1.78), key);
+scene.add(new T.HemisphereLight(LIGHTING.galleryFill, LIGHTING.galleryBounce, ILLUMINATION.gallerySky), key);
 await loadModels();
 interface Sample {
   category: Category;
@@ -165,7 +167,7 @@ for (const k of Object.keys(PATCH_NAMES) as PatchKind[]) {
 const selected = new Set<Sample>();
 let filter = 'All',
   spin = false,
-  playing = true,
+  playing = !matchMedia('(prefers-reduced-motion: reduce)').matches,
   actual = false,
   yaw = 0.36,
   tilt = 0.6,
@@ -278,6 +280,7 @@ button('reset').onclick = () => {
 };
 button('plus').onclick = () => magnify(1.18);
 button('minus').onclick = () => magnify(1 / 1.18);
+sync();
 renderGrid();
 function resize() {
   gl.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -308,7 +311,7 @@ let last = performance.now(),
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (playing) time += dt * speed;
+  time = advancePreview(time, dt, playing, speed);
   if (spin) yaw += dt * 0.5;
   gl.setScissorTest(false);
   gl.clear();
@@ -317,7 +320,8 @@ function frame(now: number) {
     const { left, top, width, height, bottom } = view.getBoundingClientRect();
     if (top > innerHeight || bottom < 0) continue;
     const size = actual
-      ? height * Math.min(80 / innerHeight, Math.max(23 / innerHeight, 21 / innerWidth))
+      ? height *
+        Math.min(VIEW.widest / innerHeight, Math.max(VIEW.initialHeight / innerHeight, VIEW.initialWidth / innerWidth))
       : (m.size * Math.max(1, height / width)) / zoom;
     const elevation = actual ? Math.atan2(1, 0.78) : tilt;
     camera.left = (-size * width) / height / 2;

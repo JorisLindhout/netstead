@@ -1,3 +1,4 @@
+import { ILLUMINATION, MODEL_COLORS } from '../design/scene';
 import { excavation, frame } from './construction';
 import * as T from 'three';
 import type { Glyph } from './glyphs';
@@ -16,7 +17,7 @@ export function animate(g: Glyph) {
       if (o.name.startsWith('wifi')) {
         o.material.transparent = true;
         o.material.depthWrite = false;
-        o.material.emissive.setHex(0x278e80);
+        o.material.emissive.setHex(MODEL_COLORS.signalGlow);
         signals.push(o.material);
       }
       if (o.userData.lit) lamps.push(o.material);
@@ -44,8 +45,16 @@ export function animate(g: Glyph) {
   fire.position.y = g.body.getObjectByName('wifi0') ? 0.49 : 0.28;
   fire.name = 'riotFire';
   g.root.add(fire);
-  const ember = new T.MeshLambertMaterial({ color: 0xff5a2a, emissive: new T.Color(0xff3a12), emissiveIntensity: 1.4 });
-  const tip = new T.MeshLambertMaterial({ color: 0xffc14a, emissive: new T.Color(0xff9a1a), emissiveIntensity: 1.1 });
+  const ember = new T.MeshLambertMaterial({
+    color: 0xff5a2a,
+    emissive: new T.Color(0xff3a12),
+    emissiveIntensity: ILLUMINATION.ember,
+  });
+  const tip = new T.MeshLambertMaterial({
+    color: 0xffc14a,
+    emissive: new T.Color(0xff9a1a),
+    emissiveIntensity: ILLUMINATION.flame,
+  });
   const smoke: T.Mesh[] = [];
   const flames: T.Mesh[] = [];
   for (const [x, z, h] of [
@@ -65,7 +74,7 @@ export function animate(g: Glyph) {
   const soot = new T.Color(0x2a2220);
   let last = -1,
     phase = 0;
-  return (time: number, state: Activity, input: number, output: number, stock = 0) => {
+  return (time: number, state: Activity, input: number, output: number, stock = 0, dayTime = time) => {
     const on = state === 'Working' || state === 'Congested',
       off = state === 'Offline',
       riot = state === 'Riot',
@@ -73,7 +82,7 @@ export function animate(g: Glyph) {
     if (last < 0 || last > time) phase = time;
     else phase += (time - last) * (on ? 1 : off || building || riot ? 0 : 0.075);
     last = time;
-    const day = (time * Math.PI) / 150;
+    const day = (dayTime * Math.PI) / ILLUMINATION.halfDay;
     if (previous !== state) {
       if (state === 'Pit' && !pit) {
         pit = excavation();
@@ -121,7 +130,11 @@ export function animate(g: Glyph) {
     for (const m of lamps)
       m.emissive
         .copy(m.color)
-        .multiplyScalar(off || building || riot ? 0 : (on ? 0.33 : 0.08) + 0.65 * Math.max(0, -Math.cos(day)));
+        .multiplyScalar(
+          off || building || riot
+            ? 0
+            : (on ? ILLUMINATION.lamp : ILLUMINATION.standby) + ILLUMINATION.nightBoost * Math.max(0, -Math.cos(day)),
+        );
     for (let i = 0; i < signals.length; i++) {
       const wave = (time + 3 - i * 0.32) % 3;
       const pulse = Math.sin(Math.PI * Math.min(1, wave / 1.45));

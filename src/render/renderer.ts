@@ -1,13 +1,13 @@
+import { sceneFrame, smoothStepWeight } from '../design/animation';
 import { LivingScene } from './living';
 import { walkout } from './walkout';
-import { FRAME_AT } from './construction';
-import { animate } from './motion';
+import { BuildingScene } from './buildingScene';
 import { CREW_SCALE, occupation, pose } from './props';
 import * as THREE from 'three';
-import { BUILDINGS, TUNING, type Good, type BuildingKind } from '../defs';
+import { type Good, type BuildingKind } from '../defs';
 import { type Hex, SQRT3, add, DOOR_DIR, fromWorld } from '../hex';
 import { PALETTE } from '../palette';
-import type { Building, Worker, World } from '../sim/world';
+import type { Worker, World } from '../sim/world';
 import {
   type Glyph,
   SHARED,
@@ -22,7 +22,7 @@ import {
 import { Coast } from './coast';
 import { Network, type Overlay } from './network';
 
-import { DIMENSIONS, LIGHTING, MOTION, crewStride } from '../design/scene';
+import { DIMENSIONS, LIGHTING, MOTION, VIEW, ILLUMINATION, crewStride } from '../design/scene';
 import { Roads } from './roads';
 import { SeaCables } from './seaCables';
 import { Terrain } from './terrain';
@@ -31,16 +31,10 @@ export { addSpanEnds, spanCurve } from './seaCables';
 
 const CAM_DIR = new THREE.Vector3(0, 1, 0.78).normalize();
 
-interface BuildingView {
-  glyph: Glyph;
-  tier: 1 | 2 | 3;
-  motion: ReturnType<typeof animate>;
-}
-
 export class Renderer {
   readonly gl: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  private town = new LivingScene(this.scene);
+  readonly town = new LivingScene(this.scene);
   focusClient: number | null = null;
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
   readonly target = new THREE.Vector3();
@@ -55,8 +49,9 @@ export class Renderer {
   );
   private readonly coast: Coast;
   private readonly network: Network;
-  private readonly sun = new THREE.DirectionalLight(LIGHTING.sunlight, 1.65);
-  private readonly sky = new THREE.HemisphereLight(LIGHTING.daylight, LIGHTING.bounce, 1.75);
+  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly sun = new THREE.DirectionalLight(LIGHTING.sunlight, ILLUMINATION.sun);
+  private readonly sky = new THREE.HemisphereLight(LIGHTING.daylight, LIGHTING.bounce, ILLUMINATION.sky);
   private readonly daylight = new THREE.Color(LIGHTING.daylight);
   private readonly twilight = new THREE.Color(LIGHTING.twilight);
   private readonly daySky = new THREE.Color(LIGHTING.daySky);
@@ -70,7 +65,7 @@ export class Renderer {
   private readonly world: World;
   private readonly streets: Roads;
   private readonly cables: SeaCables;
-  private buildings = new Map<number, BuildingView>();
+  private readonly buildings = new BuildingScene(this.scene);
   private junctions = new Map<number, THREE.Group>();
   private carriers = new Map<number, THREE.Group>();
   private crew = new Map<number, THREE.Group>();
@@ -146,14 +141,14 @@ export class Renderer {
     this.aspect = w / h;
     this.gl.setSize(w, h, false);
     const aspect = w / h;
-    if (this.syncedVersion === -1) this.viewH = Math.max(23, 21 / aspect);
+    if (this.syncedVersion === -1) this.viewH = Math.max(VIEW.initialHeight, VIEW.initialWidth / aspect);
     this.updateCamera();
   }
 
   updateCamera(): void {
     this.terrain.cameraBounds.clampPoint(this.target, this.target);
     const aspect = this.aspect;
-    this.viewH = Math.min(80, Math.max(7, this.viewH));
+    this.viewH = Math.min(VIEW.widest, Math.max(VIEW.closest, this.viewH));
     const hw = (this.viewH * aspect) / 2;
     const hh = this.viewH / 2;
     this.camera.left = -hw;
@@ -292,26 +287,7 @@ export class Renderer {
       this.junctions.set(j.id, g);
     }
 
-    for (const [id, v] of this.buildings) {
-      const b = w.buildings.get(id);
-      if (!b || b.tier !== v.tier) {
-        this.scene.remove(v.glyph.root);
-        this.buildings.delete(id);
-      }
-    }
-    for (const b of w.buildings.values()) {
-      if (this.buildings.has(b.id)) continue;
-      const def = BUILDINGS[b.kind];
-      const glyph = makeBuildingGlyph(b.kind, b.tier, def.input, def.output);
-      glyph.root.position.copy(worldVec(b));
-      this.scene.add(glyph.root);
-      this.buildings.set(b.id, {
-        glyph,
-        tier: b.tier,
-        motion: animate(glyph),
-      });
-    }
-
+    this.buildings.sync(w);
     for (const [id, g] of this.carriers) {
       if (!w.segments.has(id) || !g.userData.phone) {
         this.scene.remove(g);
@@ -356,24 +332,25 @@ export class Renderer {
       }
       this.riotElapsed += dt;
     }
-    const t = w.time + this.riotElapsed;
-    this.selection.rotation.z += dt * 0.6;
-    const angle = (t * Math.PI) / 150;
+    const frame = sceneFrame(w.time, this.riotElapsed, substep, dt, this.reducedMotion.matches);
+    const t = frame.time;
+    this.selection.rotation.z += frame.decorationDelta * 0.6;
+    const angle = (t * Math.PI) / ILLUMINATION.halfDay;
     const dusk = Math.max(0, -Math.cos(angle));
-    this.sun.position.x = Math.sin(angle - 0.6) * 11;
-    this.sun.intensity = 1.65 - dusk * 1.35;
-    this.sky.intensity = 1.75 - dusk * 0.95;
+    this.sun.position.x = Math.sin(angle - 0.6) * ILLUMINATION.orbitRadius;
+    this.sun.intensity = ILLUMINATION.sun - dusk * ILLUMINATION.sunDrop;
+    this.sky.intensity = ILLUMINATION.sky - dusk * ILLUMINATION.skyDrop;
     this.sky.color.copy(this.daylight).lerp(this.twilight, dusk);
     this.skyBackdrop.copy(this.daySky).lerp(this.nightSky, dusk);
     this.gl.setClearColor(this.skyBackdrop, 1);
     this.scene.fog!.color.copy(this.dayFog).lerp(this.nightFog, dusk);
     document.documentElement.style.setProperty('--dusk', dusk.toFixed(3));
     this.coast.update(t, w.living.weather);
-    this.town.update(w, t + substep, this.camera);
+    this.town.update(w, frame.actors, this.camera);
     this.network.update(w, this.overlay, this.focusBuilding, this.followItem, this.focusClient);
 
-    this.terrain.update(t);
-    for (const [id, v] of this.buildings) this.animateBuilding(w.buildings.get(id)!, v, t);
+    this.terrain.update(frame.decoration);
+    this.buildings.update(w, this.riotElapsed, frame.decoration, frame.time);
 
     if (w.lost) {
       if (!this.crew.size) this.syncCrew(t);
@@ -485,46 +462,10 @@ export class Renderer {
     pose(g, t, worker.id, worker.phone, worker.state === 'walk' && !walk?.seg.span, worker.sat);
   }
 
-  private animateBuilding(b: Building, v: BuildingView, t: number): void {
-    const def = BUILDINGS[b.kind];
-    const project =
-      b.kind === 'cableYard' && this.world.project && this.world.cableYardFor(this.world.project.from)?.id === b.id
-        ? this.world.project
-        : null;
-    const input = def.input ? b.inv[def.input] : (project?.copper ?? 0);
-    const output = project?.hardware ?? b.out;
-    const offline =
-      this.world.living.blackout?.building === b.id || b.state === 'empty' || (b.wantWork && b.warm < 0.12);
-    const queue = this.world.junctions.get(b.door)?.items.length ?? 0;
-    const rioting = this.world.lost && this.riotElapsed > (b.kind === 'hub' ? 1 : 1.25 + (b.id % 11) * 0.16);
-    const state =
-      b.state === 'site'
-        ? b.buildProgress < FRAME_AT
-          ? 'Pit'
-          : 'Frame'
-        : b.state === 'upgrading'
-          ? 'Upgrade'
-          : rioting
-            ? 'Riot'
-            : offline
-              ? 'Offline'
-              : queue >= 6
-                ? 'Congested'
-                : b.out >= TUNING.outputCap
-                  ? 'Full'
-                  : b.working
-                    ? 'Working'
-                    : def.input && !input
-                      ? 'Starved'
-                      : 'Idle';
-    const stock = def.storeCap ? Object.values(b.inv).reduce((a, b) => a + b, 0) : 0;
-    v.motion(t, state, input, output, stock);
-  }
-
   private animateItems(dt: number): void {
     const w = this.world;
     const seen = new Set<number>();
-    const k = 1 - Math.exp(-dt * 14);
+    const k = smoothStepWeight(dt, 14);
     const target = new THREE.Vector3();
 
     for (const j of w.junctions.values()) {
@@ -559,9 +500,11 @@ export class Renderer {
     if (cargo) {
       this.cargoRing.position.copy(cargo.position);
       this.cargoRing.quaternion.copy(this.camera.quaternion);
-      this.cargoRing.scale.setScalar(Math.max(0.31, this.viewH * 0.017) + Math.sin(w.time * 5) * 0.04);
+      this.cargoRing.scale.setScalar(
+        Math.max(0.31, this.viewH * 0.017) + (this.reducedMotion.matches ? 0 : Math.sin(w.time * 5) * 0.04),
+      );
       target.copy(cargo.position).setY(0);
-      this.target.lerp(target, 1 - Math.exp(-dt * 10));
+      this.target.lerp(target, smoothStepWeight(dt, 10));
       this.updateCamera();
     }
     for (const [id, m] of this.items) {

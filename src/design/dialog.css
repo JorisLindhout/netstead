@@ -101,7 +101,7 @@
 .desk button.active,
 .dock button.active {
   background: var(--action-selected);
-  color: white;
+  color: var(--white);
 }
 .desk .row {
   width: 100%;

@@ -52,7 +52,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--c);
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.12);
+  box-shadow: inset 0 -1px 0 var(--shadow-inset);
 }
 
 .uptime-dot.low {
@@ -102,7 +102,7 @@
 .meter-bar {
   height: 8px;
   border-radius: var(--radius-99);
-  background: rgba(59, 63, 74, 0.1);
+  background: var(--overlay-status);
   overflow: hidden;
 }
 

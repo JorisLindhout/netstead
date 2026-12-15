@@ -100,7 +100,7 @@
 @media (hover: hover) {
   .group:hover,
   .tool:hover {
-    background: color-mix(in srgb, var(--mark) 45%, white);
+    background: color-mix(in srgb, var(--mark) 45%, var(--white));
   }
   .goal-list button:not(:disabled):hover,
   .speed-chip:hover,
@@ -110,7 +110,7 @@
 }
 .group.on,
 .tool.on {
-  color: white;
+  color: var(--white);
   background: var(--ink);
 }
 .tool.on svg,

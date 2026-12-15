@@ -6,7 +6,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-24);
-  background: rgba(59, 63, 74, 0.28);
+  background: var(--overlay-end);
   pointer-events: auto;
 }
 

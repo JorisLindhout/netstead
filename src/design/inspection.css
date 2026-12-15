@@ -57,7 +57,7 @@
 }
 
 .inspect-actions button.soft {
-  background: rgba(201, 123, 90, 0.18);
+  background: var(--overlay-inspector);
 }
 
 .inspect .x {

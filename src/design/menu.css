@@ -36,7 +36,7 @@
 }
 .desk .health-card > button {
   background: var(--protection-action);
-  color: white;
+  color: var(--white);
   min-height: 44px;
 }
 .desk .health-card > button:disabled {

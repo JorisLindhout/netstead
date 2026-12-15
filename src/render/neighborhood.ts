@@ -1,3 +1,4 @@
+import { ILLUMINATION } from '../design/scene';
 import * as T from 'three';
 import { Instances } from './instances';
 import { type Client, type ClientKind } from '../sim/living';
@@ -278,7 +279,7 @@ export class Neighborhood {
     const vacant = c.status === 'abandoned';
     const tint = this.tint.setScalar(vacant ? 0.37 : 0.68 + c.satisfaction * 0.32);
     this.draw(home.children[0], x, z, angle, tint);
-    const night = Math.cos((t * Math.PI) / 150) < -0.04;
+    const night = Math.cos((t * Math.PI) / ILLUMINATION.halfDay) < -0.04;
     this.draw(
       home.children[1],
       x,

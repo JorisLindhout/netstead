@@ -1,3 +1,4 @@
+import { SHELL } from '../design/scene';
 import { buildDepot } from './depot';
 import type { Group } from 'three';
 import { BUILDING_FAMILY, type BuildingKind } from '../defs';
@@ -40,8 +41,16 @@ export function build(body: Group, k: BuildingKind, tier: number) {
     'recycler',
     'fiberworks',
   ].includes(k);
-  const r = hub ? 0.68 : shed || pier ? 0.438 : 0.52,
-    y = hub ? 0.55 : pier ? 0.18 : shed ? 0.28 : k === 'hotspot' ? 0.21 : 0.32;
+  const r = hub ? SHELL.radius.hub : shed || pier ? SHELL.radius.compact : SHELL.radius.round,
+    y = hub
+      ? SHELL.height.hub
+      : pier
+        ? SHELL.height.pier
+        : shed
+          ? SHELL.height.shed
+          : k === 'hotspot'
+            ? SHELL.height.house
+            : SHELL.height.round;
   // A ceramic plinth, enamel fascia, dark inset door and a brass plug facing the door Node.
   if (pier) {
     for (const x of signs) for (const z of signs) drum(body, ink, x * 0.446, 0.114, z * 0.339, 0.071, 0.229);
@@ -52,19 +61,28 @@ export function build(body: Group, k: BuildingKind, tier: number) {
     box(body, c, 0, y + 0.06, 0, 1.133, 0.08, 0.932);
     for (const sign of signs) lamp(box(body, teal, sign * 0.344, 0.199, 0.417, 0.202, 0.119, 0.03));
   } else {
-    drum(body, ink, 0, 0.06, 0, r + 0.06, 0.12);
+    drum(body, ink, 0, 0.06, 0, r + 0.06, SHELL.foundation);
     drum(body, milk, 0, y / 2 + 0.06, 0, r, y);
-    drum(body, c, 0, y + 0.06, 0, r + 0.035, 0.086);
+    drum(body, c, 0, y + 0.06, 0, r + 0.035, SHELL.fascia);
   }
   const entry = group(body, 'port');
   entry.rotation.y = shed ? 0 : Math.PI / 6;
   box(entry, wood, 0, 0.055, r + 0.105, 0.36, 0.09, 0.25);
-  box(entry, ink, 0, 0.158, r, 0.21, 0.245, 0.068);
+  box(entry, ink, 0, 0.158, r, ...SHELL.door);
   lamp(box(entry, brass, 0, 0.26, r + 0.043, 0.155, 0.045, 0.04));
   for (const i of [-2, -1, 1, 2, 3, 4, 5, 6, 7, 8]) {
     if (shed || pier || (!hub && Math.abs(i) > 1)) continue;
     const a = i * 0.55;
-    const glass = box(entry, teal, Math.sin(a) * r, y * 0.55 + 0.045, Math.cos(a) * r, 0.15, y * 0.47, 0.043);
+    const glass = box(
+      entry,
+      teal,
+      Math.sin(a) * r,
+      y * 0.55 + 0.045,
+      Math.cos(a) * r,
+      SHELL.window.width,
+      y * SHELL.window.heightRatio,
+      SHELL.window.depth,
+    );
     glass.rotation.y = a;
     lamp(glass);
   }

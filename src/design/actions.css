@@ -37,7 +37,7 @@
 .delivery {
   background: var(--ink);
   border-radius: var(--radius-14);
-  color: white;
+  color: var(--white);
   padding: var(--space-12);
   font-weight: var(--weight-700);
 }

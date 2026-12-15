@@ -82,6 +82,10 @@
   --forecast: #ffe4a4;
   --outage: #ffe6d4;
   --white: #fff;
+  --overlay-end: rgba(59, 63, 74, 0.28);
+  --overlay-status: rgba(59, 63, 74, 0.1);
+  --overlay-inspector: rgba(201, 123, 90, 0.18);
+  --shadow-inset: rgba(0, 0, 0, 0.12);
   --butter: #fff0bf;
   --pale-yellow: #fff3c2;
   --glass: #fff8;

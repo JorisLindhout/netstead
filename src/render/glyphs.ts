@@ -1,3 +1,4 @@
+import { DIMENSIONS, MODEL_COLORS, VIEW } from '../design/scene';
 import { group, piece, ball, milk, mint } from './kit';
 import { build } from './architecture';
 export { cargo as makeGood, character as makeCrew, node as makeJunction } from './props';
@@ -13,9 +14,9 @@ import {
 import { FAMILY_COLORS } from '../palette';
 
 const G = {
-  sphere: new THREE.SphereGeometry(1, 24, 16),
+  sphere: new THREE.SphereGeometry(1, ...VIEW.silhouetteSphere),
   dome: new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-  cyl: new THREE.CylinderGeometry(1, 1, 1, 24),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, VIEW.silhouetteCylinder),
   torus: new THREE.TorusGeometry(1, 0.22, 10, 32),
   thinRing: new THREE.TorusGeometry(1, 0.06, 8, 48),
   box: new THREE.BoxGeometry(1, 1, 1),
@@ -128,7 +129,7 @@ export function makePatchGlyph(kind: PatchKind, seed: number) {
   } else if (kind === 'spring') {
     const sun = group(body, 'float', 0, 0.69);
     sun.rotation.x = -0.81;
-    ball(sun, 0xffce32, 0, 0, 0, 0.29).material.emissive.setHex(0x814100);
+    ball(sun, 0xffce32, 0, 0, 0, 0.29).material.emissive.setHex(MODEL_COLORS.sunGlow);
     for (const [grade, count] of [
       ['thin', 4],
       ['okay', 6],
@@ -168,7 +169,7 @@ export function makePatchGlyph(kind: PatchKind, seed: number) {
       piece(bulb, 'cyl', 0x23284f, 0, -0.29, 0, 0.135, 0.23, 0.135);
       for (const y of [-0.24, -0.32]) piece(bulb, 'cyl', 0xa1b6ef, 0, y, 0, 0.146, 0.037, 0.146);
       piece(bulb, 'funnel', 0xffedab, 0, -0.075, 0, 0.26, 0.25, 0.26);
-      ball(bulb, 0xffefae, 0, 0.125, 0, 0.292).material.emissive.setHex(0x504020);
+      ball(bulb, 0xffefae, 0, 0.125, 0, 0.292).material.emissive.setHex(MODEL_COLORS.ideaGlow);
       for (const sign of [-1, 1]) {
         piece(glow, 'box', 0xffdd66, sign * 0.23, 0.495, 0, 0.064, 0.16, 0.065, 0, 0, -sign * 0.55);
         piece(glow, 'box', 0xffdd66, sign * 0.43, 0.08, 0, 0.061, 0.125, 0.06, 0, 0, sign * 1.48);
@@ -199,7 +200,7 @@ export function updatePatchGlyph(g: THREE.Group, wealth: number, t = 0) {
     g.userData.wealth = wealth;
     const grade = patchGrade(wealth);
     const amount = THREE.MathUtils.clamp((wealth - PATCH_WEALTH_FLOOR) / (1 - PATCH_WEALTH_FLOOR), 0, 1);
-    body.scale.setScalar(0.68 + 0.39 * amount);
+    body.scale.setScalar(DIMENSIONS.resourceBase + DIMENSIONS.resourceGrowth * amount);
     if (g.userData.grade !== grade) {
       g.userData.grade = grade;
       body.traverse((o: THREE.Object3D) => {
@@ -208,7 +209,10 @@ export function updatePatchGlyph(g: THREE.Group, wealth: number, t = 0) {
         if (o.name.startsWith('rich')) o.visible = grade === 'rich';
       });
     }
-    if (pivot) pivot.scale.setScalar(grade === 'rich' ? 1.16 : grade === 'okay' ? 1 : 0.9);
+    if (pivot)
+      pivot.scale.setScalar(
+        grade === 'rich' ? DIMENSIONS.resourceRich : grade === 'okay' ? 1 : DIMENSIONS.resourceThin,
+      );
   }
   if (pivot) pivot.position.y = 0.71 + 0.045 * Math.sin(t * 1.8 + g.position.x);
 }

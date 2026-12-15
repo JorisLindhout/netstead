@@ -21,7 +21,7 @@
 }
 .desk button[aria-pressed='true'] {
   background: var(--action-selected);
-  color: white;
+  color: var(--white);
 }
 .desk .report-stats {
   display: grid;
@@ -160,7 +160,7 @@
 }
 .desk .protection button {
   background: var(--protection-action);
-  color: white;
+  color: var(--white);
   min-height: 44px;
   white-space: normal;
 }

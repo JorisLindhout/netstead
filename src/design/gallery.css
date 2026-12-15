@@ -76,11 +76,11 @@ button:hover:enabled,
 .active,
 .selected button {
   background: var(--teal-deep);
-  color: white;
+  color: var(--white);
 }
 aside button,
 select {
-  background: white;
+  background: var(--white);
 }
 main {
   display: grid;
