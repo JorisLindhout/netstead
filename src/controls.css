@@ -406,3 +406,34 @@
   background: #d0dbcd;
   color: #45534b;
 }
+
+.desk .incident-focus {
+  padding: 12px;
+  border-radius: 18px;
+  margin: 8px 0 12px;
+  color: #875400;
+  background: #ffe4a4;
+}
+.desk .incident-focus.warning {
+  color: #99371c;
+  background: #ffddc2;
+}
+.incident-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+}
+.desk .incident-focus :is(.outage, .forecast) {
+  background: #fff9ef;
+  margin-top: 8px;
+  border: 0;
+}
+.desk .incident-focus p {
+  margin: 6px 0 0;
+  color: inherit;
+}
+.desk .incident-focus h3 {
+  margin: 8px 0;
+  font-size: 13px;
+}

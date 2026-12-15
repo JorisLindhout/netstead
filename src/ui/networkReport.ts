@@ -51,11 +51,46 @@ function incidentCount(w: World) {
   return l.faults.size + Number(!!l.nodeFault) + Number(!!l.blackout);
 }
 
+// The chip and report must agree on what needs attention, even during overlapping events.
+function notice(w: World) {
+  const l = w.living;
+  const risk = incidentCount(w);
+  if (risk) {
+    const cause = l.blackout?.cause ?? (l.nodeFault ? 'Node offline' : l.faults.values().next().value?.cause);
+    return {
+      section: 'repairs' as const,
+      mark: 'alert',
+      warning: true,
+      label: risk === 1 ? (cause ?? 'Incident') : risk + ' active incidents',
+      badge: String(risk),
+    };
+  }
+  const event = l.demandEvent;
+  if ((event && event.until > w.time) || l.surgeUntil > w.time)
+    return {
+      section: 'demand' as const,
+      mark: 'alert',
+      warning: true,
+      label: event?.name ?? 'Demand surge',
+      badge: countdown((event?.until ?? l.surgeUntil) - w.time),
+    };
+  const front = l.weather ?? l.warning;
+  if (front)
+    return {
+      section: 'forecast' as const,
+      mark: front.kind,
+      warning: false,
+      label: weatherNames[front.kind] + (l.weather ? ' now' : ' approaching'),
+      badge: countdown(l.weather?.remaining ?? l.nextWeather - w.time),
+    };
+  return null;
+}
+
 export function reportTabs(tab: ReportTab, w: World) {
   return `<nav class="report-tabs" aria-label="Report sections">${Object.entries(tabs)
     .map(
       ([k, name]) =>
-        `<button data-id="tab-${k}" aria-pressed="${tab === k}">${name}${k === 'repairs' && incidentCount(w) ? ' •' : ''}</button>`,
+        `<button data-id="tab-${k}" aria-pressed="${tab === k}">${name}${k === 'repairs' && notice(w) ? ' •' : ''}</button>`,
     )
     .join('')}</nav>`;
 }
@@ -126,12 +161,18 @@ export function incidentReport(w: World) {
     : warning
       ? `${safe(warning.message)} · ${countdown(warning.at - w.time)}`
       : `Next front in ${countdown(l.nextWeather - w.time)}`;
-  return `<button class="row forecast" data-id="weather">${title} ↗<small>${weather}</small></button>
+  const current = notice(w);
+  const heading = current
+    ? `<div class="incident-heading">${icon(current.mark, 20).outerHTML}${safe(current.label)}</div>`
+    : '';
+  const forecast = `<button class="row forecast" data-id="weather">${title} ↗<small>${weather}</small></button>
     ${conditions ? `<p>${weatherEffects[conditions]}</p>` : ''}
-    ${l.blackout ? `<button class="row outage" data-id="inspect${l.blackout.building}">${safe(l.blackout.cause)} ↗<small>Building #${l.blackout.building} · ${countdown(l.blackout.remaining)} to recovery</small></button>` : ''}
+`;
+  const demand = `${event && event.until > w.time ? `<p>${safe(event.name)} · ${clientNames[event.kind]} demand up for ${countdown(event.until - w.time)}</p>` : ''}
+    ${w.time < l.surgeUntil && !event ? `<p>Residents need 60% more bandwidth for ${countdown(l.surgeUntil - w.time)}. Check busy routes below.</p>` : ''}
+`;
+  const repairs = `${l.blackout ? `<button class="row outage" data-id="inspect${l.blackout.building}">${safe(l.blackout.cause)} ↗<small>Building #${l.blackout.building} · ${countdown(l.blackout.remaining)} to recovery</small></button>` : ''}
     ${l.nodeFault ? `<p class="outage">Node #${l.nodeFault.node} offline · ${countdown(l.nodeFault.remaining)} to recovery</p>` : ''}
-    ${event && event.until > w.time ? `<p>${safe(event.name)} · ${clientNames[event.kind]} demand up for ${countdown(event.until - w.time)}</p>` : ''}
-    ${w.time < l.surgeUntil && !event ? `<p>Demand surge · ${countdown(l.surgeUntil - w.time)} left</p>` : ''}
     <h3>Repairs · ${faults.length} active · ${l.repairs} complete</h3>
     ${
       faults
@@ -140,7 +181,7 @@ export function incidentReport(w: World) {
           const label = link?.span ? 'Sea Cable' : 'Link';
           const source = f.depot !== null ? w.buildings.get(f.depot) : undefined;
           const coverage = source ? BUILDINGS[source.kind].name + ' #' + source.id : 'Slow fallback repair';
-          return `<section class="desk-record">
+          return `<section class="desk-record outage">
         <button data-id="link:${f.segment}">${label} #${f.segment} ↗
           <small>${safe(f.cause)} · ${coverage} · ${countdown(f.remaining / repairRate(w, f))} left</small>
           <progress max="${f.duration}" value="${Math.max(0, f.duration - f.remaining)}" aria-label="Repair progress"></progress>
@@ -150,7 +191,17 @@ export function incidentReport(w: World) {
         })
         .join('') || '<p>All Links are clear.</p>'
     }
+`;
+  const primary = current?.section ?? 'forecast';
+  const sections = { repairs, demand, forecast };
+  const focus = current
+    ? `<div class="incident-focus${current.warning ? ' warning' : ''}">${heading}${sections[primary]}</div>`
+    : forecast;
+  return `${focus}
+    ${primary !== 'repairs' ? repairs : ''}
     <small>Prioritize a repair to speed up dispatch. Depots handle land routes and Cable Yards support sea crossings.</small>
+    ${primary !== 'demand' ? demand : ''}
+    ${primary !== 'forecast' ? forecast : ''}
     <div class="incident-actions">
     <div class="protection" tabindex="-1" role="status">
       <strong>Preventive maintenance</strong>
@@ -274,25 +325,10 @@ export function serviceChip(top: HTMLElement, w: World, open: (tab: ReportTab) =
   button.append(icon('neighbors', 16), population, income, conditions);
   top.insertBefore(button, top.querySelector('.hardware'));
   let last = '';
-  function incident() {
-    const l = w.living;
-    return (
-      incidentCount(w) ||
-      l.warning ||
-      l.demandEvent ||
-      l.weather ||
-      l.surgeUntil > w.time ||
-      l.nextWeather - w.time < 30
-    );
-  }
-  button.onclick = (e) => open(incident() || conditions.contains(e.target as Node) ? 'repairs' : 'customers');
+  button.onclick = () => open(notice(w) ? 'repairs' : 'customers');
   return () => {
     const l = w.living;
-    const risk = incidentCount(w);
-    const weather = l.weather?.kind;
-    const near = !!l.warning || l.nextWeather - w.time < 30;
-    const surge = w.time < (l.demandEvent?.until ?? l.surgeUntil);
-    const alert = !!(risk || surge || weather || near);
+    const alert = notice(w);
     const offline = Math.max(0, l.population - l.online);
     const count = !l.population
       ? 'No residents'
@@ -301,7 +337,7 @@ export function serviceChip(top: HTMLElement, w: World, open: (tab: ReportTab) =
         : `${compact(l.population)} residents`;
     const losing = l.income < -0.05;
     const change = netIncome(l.income);
-    const key = [count, losing ? change : '', risk, weather, near, surge, alert ? Math.floor(w.time) : ''].join(':');
+    const key = [count, losing ? change : '', alert?.mark, alert?.label, alert?.badge].join(':');
     if (key === last) return;
     last = key;
     population.textContent = count;
@@ -311,27 +347,14 @@ export function serviceChip(top: HTMLElement, w: World, open: (tab: ReportTab) =
     conditions.hidden = !alert;
     conditions.replaceChildren();
     if (alert) {
-      conditions.append(icon(risk || surge ? 'alert' : weather || (near ? 'fog' : 'heat'), 17));
-      conditions.classList.toggle('warning', !!risk || surge);
-      if (risk) conditions.append(String(risk));
-      else if (near || surge || weather) {
-        const timer = document.createElement('span');
-        timer.className = 'forecast-time';
-        timer.textContent = countdown(
-          l.weather?.remaining ?? (surge ? (l.demandEvent?.until ?? l.surgeUntil) : l.nextWeather) - w.time,
-        );
-        conditions.append(timer);
-      }
+      conditions.append(icon(alert.mark, 17));
+      conditions.classList.toggle('warning', alert.warning);
+      const badge = document.createElement('span');
+      if (!incidentCount(w)) badge.className = 'forecast-time';
+      badge.textContent = alert.badge;
+      conditions.append(badge);
     }
-    const event = risk
-      ? risk + (risk === 1 ? ' incident' : ' incidents')
-      : surge
-        ? (l.demandEvent?.name ?? 'Demand surge')
-        : weather
-          ? weatherNames[weather]
-          : near
-            ? 'Weather approaching'
-            : '';
+    const event = alert?.label;
     button.title = losing ? `${count} · ${change} credits/min` : count;
     button.ariaLabel = event ? `${count}. ${event}.` : count;
     conditions.setAttribute('aria-label', event || 'All clear');
