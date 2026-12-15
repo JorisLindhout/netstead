@@ -1,3 +1,5 @@
+import { countWord } from './numbers';
+import { TUNING } from '../../config/economy';
 // Each lesson follows a real construction order. Players can build ahead and
 // return to the explanation, or skip the guide without changing objectives.
 export const lessons = [
@@ -29,7 +31,7 @@ export const lessons = [
     'Crew',
     'Make room for workers',
     'We need more hands to build our own supplies. Give the crew a home close to their jobs.',
-    'A Crew House adds three bunks. Watch the new crew walk to open jobs.',
+    `A Crew House adds ${countWord(TUNING.crewHouseCapacity)} bunks. Watch the new crew walk to open jobs.`,
   ],
   [
     'Hardware',

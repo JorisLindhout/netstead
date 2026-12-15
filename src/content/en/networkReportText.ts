@@ -1,3 +1,5 @@
+import { multiply } from './numbers';
+import { countWord } from './numbers';
 import { NETWORK, MAINTENANCE } from '../../config/network';
 import { WEATHER } from '../../config/weather';
 import { GOALS } from '../../config/progression';
@@ -40,7 +42,7 @@ export const networkReportText = {
   noDepots: 'Build a Maintenance Depot from Network and connect its door.',
   idle: 'Idle',
   onDuty: 'On duty',
-  noBusyRoutes: 'No routes at 85% capacity or higher.',
+  noBusyRoutes: `No routes at ${percent(NETWORK.busyThreshold)}% capacity or higher.`,
   singleRoute: 'Single route',
   backupAvailable: 'Backup available',
   linkFull: (id: number, load: string) => `Link #${id} · ${load} full ↗`,
@@ -48,7 +50,7 @@ export const networkReportText = {
   repairTip:
     'Prioritize a repair to speed up dispatch. Depots handle land routes and Cable Yards support sea crossings.',
   preventiveMaintenance: 'Preventive maintenance',
-  protectionTip: `Halves fault risk and storm repair times for ${MAINTENANCE.duration / 60} minutes across the network. Costs ${MAINTENANCE.blockCost} credits per ${MAINTENANCE.residents} residents, minimum ${MAINTENANCE.minimum}.`,
+  protectionTip: `${MAINTENANCE.protection === 0.5 ? 'Halves' : 'Reduces'} fault risk and storm repair times for ${MAINTENANCE.duration / 60} minutes across the network. Costs ${MAINTENANCE.blockCost} credits per ${MAINTENANCE.residents} residents, minimum ${MAINTENANCE.minimum}.`,
   balanceCredits: (amount: number) => `Balance · ${amount} credits`,
   stationLead: (seconds: number) => `Weather station · ${seconds}s warning`,
   researchTip: `Research once to extend forecasts from ${WEATHER.lead} to ${WEATHER.extendedLead} seconds while a Maintenance Depot on the Hub network is working. The first storm still arrives quickly after the first crossing.`,
@@ -90,8 +92,7 @@ export const networkReportText = {
   showClientService: 'Show client service →',
   bandwidthPriority: 'Bandwidth priority',
   equalShare: 'Equal share',
-  priorityTip:
-    'Favor a type or star a client to double its share of scarce bandwidth. Both together give four times the weight.',
+  priorityTip: `Favor a type or star a client to ${multiply(NETWORK.priority)} its share of scarce bandwidth. Both together give ${countWord(NETWORK.priority ** 2)} times the weight.`,
   clientsLeastSatisfiedFirst: (count: number) => `${count} clients · least satisfied first`,
   showDevelopmentOpportunities: 'Show development opportunities →',
   favor: '☆ First',

@@ -1,3 +1,4 @@
+import { countWord } from './numbers';
 import { GOALS } from '../../config/progression';
 export const objectivesText = {
   joyTip: 'Supply Streams or call for a delivery.',
@@ -8,8 +9,8 @@ export const objectivesText = {
   satelliteTip: 'Long crossings foul more. A Satellite Station steadies them.',
   satelliteEffect: 'A powered Satellite Station steadies long Sea Cables against fouls.',
   connectEveryIsland: (reached: number, islands: number) => `Connect every island · ${reached}/${islands}`,
-  regionalTip: 'Leave open lots near Nodes and keep spare bandwidth so clients settle on three islands.',
-  regionalGoal: 'Serve three islands',
+  regionalTip: `Leave open lots near Nodes and keep spare bandwidth so clients settle on ${countWord(GOALS.islands)} islands.`,
+  regionalGoal: `Serve ${countWord(GOALS.islands)} islands`,
   backupTip: 'Join two connected Nodes by a second path so a cut can be bypassed.',
   buildABackupRoute: 'Build a backup route',
   shoreTip: 'Drag from a shore Node across open water.',

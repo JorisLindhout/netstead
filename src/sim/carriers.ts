@@ -51,11 +51,11 @@ function tickCarrier(world: World, s: Segment, dt: number, mood: number, boosted
   }
   const speed =
     (TUNING.carrierSpeed *
-      (s.express ? 2 : 1) *
+      (s.express ? TUNING.expressSpeed : 1) *
       moodPace(c.sat) *
       (s.span ? TUNING.spanSpeedMult * seaSpeed(world, s, c.pos) : 1)) /
     Math.max(1, s.len);
-  const cap = (s.span ? TUNING.spanLoad : boosted ? 2 : 1) + (s.express ? 1 : 0);
+  const cap = (s.span ? TUNING.spanLoad : boosted ? TUNING.labLoad : 1) + (s.express ? TUNING.expressSlots : 0);
   const ends = [world.junctions.get(s.a)!, world.junctions.get(s.b)!];
 
   const moveTo = (target: number): boolean => {

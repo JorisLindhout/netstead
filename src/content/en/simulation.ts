@@ -1,3 +1,4 @@
+import { countWord } from './numbers';
 import { TUNING } from '../../config/economy';
 import { NETWORK } from '../../config/network';
 import { GOALS } from '../../config/progression';
@@ -64,14 +65,14 @@ export const achievements = [
     name: `Metropolis`,
     goal: `Bring ${GOALS.metropolis.toLocaleString('en-US')} residents online at once.`,
   },
-  { id: 'regional', name: 'Island hopping', goal: 'Serve residents on three islands.' },
+  { id: 'regional', name: 'Island hopping', goal: `Serve residents on ${countWord(GOALS.islands)} islands.` },
   { id: 'loop', name: 'Second way home', goal: 'Build a redundant Link with a backup route.' },
   { id: 'recovery', name: 'Back in business', goal: 'Complete a repair.' },
   { id: 'profitable', name: 'In the black', goal: 'Earn positive net income.' },
   {
     id: `reliable`,
     name: `Steady signal`,
-    goal: `Keep service at 95% or higher for two minutes with ${GOALS.first} residents.`,
+    goal: `Keep service at ${GOALS.steady * 100}% or higher for ${countWord(GOALS.steadySeconds / 60)} minutes with ${GOALS.first} residents.`,
   },
   {
     id: 'stormproof',
@@ -81,13 +82,13 @@ export const achievements = [
   {
     id: 'nines',
     name: 'Five nines',
-    goal: `Maintain 99.999% uptime over ten minutes with ${GOALS.uptimeResidents}+ residents. Earn ${GOALS.uptimeReward} credits.`,
+    goal: `Maintain ${100 - 100 / GOALS.uptimeDenominator}% uptime over ${countWord(GOALS.uptimeSeconds / 60)} minutes with ${GOALS.uptimeResidents}+ residents. Earn ${GOALS.uptimeReward} credits.`,
   },
 ] as const;
 
 export const feedback = {
   regular: 'Select a regular Link.',
-  hardware: 'Bank 2 Hardware in a connected Hub or Warehouse.',
+  hardware: `Bank ${TUNING.expressHardware} Hardware in a connected Hub or Warehouse.`,
   relief: 'Relief arrived. The crew rested and the Hub recharged.',
   advanced: 'Connect another island to unlock advanced buildings.',
   slowdown: 'Work slowdown. Restore Streams or call for relief.',

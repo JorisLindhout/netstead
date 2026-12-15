@@ -1,12 +1,13 @@
+import { TUNING } from '../../config/economy';
 export const hintsCopy = {
   hint: {
     firstLink: 'Network → Link, then drag from the Hub’s Node (lower-right) onto open ground.',
     power: 'Power: Solar Panel by a Sunspot → Battery Works → Power Station. Link their Nodes.',
     hardware: 'Place a Sand Sifter near a Sand Dune. Link it to Glassworks and a Hardware Factory.',
     streams: 'Link a Recording Studio near an Idea Pool to an Editing Suite and a Broadcast Studio.',
-    riot: 'Crew riot. Joy stayed under 50%.',
-    riotWarn: 'Joy is under 50%. Get Streams to the whole crew or they will riot.',
-    emptyJobs: 'Buildings are sitting empty. A Crew House adds room for 3 crew.',
+    riot: `Crew riot. Joy stayed under ${TUNING.riotJoy}%.`,
+    riotWarn: `Joy is under ${TUNING.riotJoy}%. Get Streams to the whole crew or they will riot.`,
+    emptyJobs: `Buildings are sitting empty. A Crew House adds room for ${TUNING.crewHouseCapacity} crew.`,
     phones: 'Crew are glued to empty tablets. Get Streams moving.',
     lowPower: 'Running low on Power. More Batteries, another Power Station, or an upgrade.',
     congestion: 'Goods are congested at a Node. Split long Links with Nodes, or add a second route.',

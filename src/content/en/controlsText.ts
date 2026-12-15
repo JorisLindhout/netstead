@@ -1,6 +1,7 @@
+import { TUNING } from '../../config/economy';
 export const controlsText = {
   networkLayers: 'Network layers',
-  emptySaves: 'No local saves yet. Islands save every 20 seconds.',
+  emptySaves: `No local saves yet. Islands save every ${TUNING.autosaveSeconds} seconds.`,
   island: (seed: number) => `Island ${seed}`,
   savedIslands: 'Saved islands',
   prioritize: 'Prioritize',
@@ -18,8 +19,8 @@ export const controlsText = {
   graphicsHigh: 'Graphics · High',
   graphicsLow: 'Graphics · Low',
   trendsConstruction: 'Trends & construction',
-  challengeDescription: 'Higher demand and just 24 seconds to avert a riot.',
-  standardDescription: '90 seconds to restore Joy before a riot.',
+  challengeDescription: `Higher demand and just ${TUNING.riotGrace} seconds to avert a riot.`,
+  standardDescription: `${TUNING.standardRiotGrace} seconds to restore Joy before a riot.`,
   cozyDescription: 'Relaxed demand and no riots.',
   undo: '↶ Undo',
   redo: '↷ Redo',

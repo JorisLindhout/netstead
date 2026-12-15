@@ -1,3 +1,4 @@
+import { TUNING } from '../../config/economy';
 export const interfaceCopy = {
   title: 'Netstead',
   shortDepot: 'Depot',
@@ -36,7 +37,7 @@ export const interfaceCopy = {
   end: {
     kicker: 'Joy collapsed',
     title: 'Crew riot',
-    blurb: 'Joy stayed under 50%. The crew walked out and set the settlement ablaze.',
+    blurb: `Joy stayed under ${TUNING.riotJoy}%. The crew walked out and set the settlement ablaze.`,
     retry: 'Retry this island',
   },
 };

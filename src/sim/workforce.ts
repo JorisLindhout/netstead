@@ -204,14 +204,14 @@ function tickCrewJob(world: World, w: Worker, dt: number): void {
     return;
   }
   const def = BUILDINGS[b.kind];
-  w.sat = Math.max(0, w.sat - dt * crewDecay(world) * (b.working ? 1.2 : 0.45));
-  const snack = !b.working || w.sat < 0.45;
-  if (snack && w.sat < 0.7 && b.inv.streams > 0) {
+  w.sat = Math.max(0, w.sat - dt * crewDecay(world) * (b.working ? TUNING.workingDecay : TUNING.idleDecay));
+  const snack = !b.working || w.sat < TUNING.breakThreshold;
+  if (snack && w.sat < TUNING.streamThreshold && b.inv.streams > 0) {
     b.inv.streams--;
     w.sat = Math.min(1, w.sat + TUNING.crewScrollGain);
     b.pulse = Math.max(b.pulse, 0.45);
   } else if (def.output === 'streams' && b.working) {
-    w.sat = Math.min(1, w.sat + dt * 0.12);
+    w.sat = Math.min(1, w.sat + dt * TUNING.restGain);
   }
   w.phone = !b.working || w.sat < TUNING.crewPhoneBelow;
   b.sat = w.sat;
@@ -219,8 +219,8 @@ function tickCrewJob(world: World, w: Worker, dt: number): void {
 
 /** Idle crew collect Streams from their nearest home. */
 function tickCrewHome(world: World, w: Worker, dt: number): void {
-  w.sat = Math.max(0, w.sat - dt * crewDecay(world) * 0.45);
-  if (w.sat < 0.7) {
+  w.sat = Math.max(0, w.sat - dt * crewDecay(world) * TUNING.idleDecay);
+  if (w.sat < TUNING.streamThreshold) {
     const home = world.buildings.get(w.home);
     if (home && home.inv.streams > 0) {
       home.inv.streams--;

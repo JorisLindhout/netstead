@@ -1,3 +1,4 @@
+import { TUNING } from '../../config/economy';
 export const guideText = {
   placementTip: ' Tap a highlighted tile. Leave its door facing open ground.',
   firstLinkTip:
@@ -7,7 +8,7 @@ export const guideText = {
   cableYardConnected: 'Cable Yard connected',
   waitingForBatteries: 'Waiting for Batteries',
   generatingPower: 'Generating power',
-  crewLivingHere: (count: number) => `Crew living here · ${count} / 3`,
+  crewLivingHere: (count: number) => `Crew living here · ${count} / ${TUNING.crewHouseCapacity}`,
   waitingForTheFirstBatch: 'Waiting for the first batch',
   firstBatch: (progress: number) => `First batch · ${progress}%`,
   produced: (good: string, count: number) => `${good} produced · ${count}`,

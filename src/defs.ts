@@ -1,3 +1,4 @@
+import { RESOURCES } from './config/resources';
 import { TUNING } from './config/economy';
 export { TUNING, START_STOCK } from './config/economy';
 export { BUILDINGS } from './config/buildings';
@@ -108,13 +109,13 @@ export const PATCH_HARVESTER: Record<PatchKind, BuildingKind> = {
 };
 
 /** Lowest wealth a patch will shrink to — still a trickle, never a hole. */
-export const PATCH_WEALTH_FLOOR = 0.22;
+export const PATCH_WEALTH_FLOOR = RESOURCES.floor;
 
 export type PatchGrade = 'thin' | 'okay' | 'rich';
 
 export function patchGrade(wealth: number): PatchGrade {
-  if (wealth >= 0.7) return 'rich';
-  if (wealth >= 0.4) return 'okay';
+  if (wealth >= RESOURCES.rich) return 'rich';
+  if (wealth >= RESOURCES.okay) return 'okay';
   return 'thin';
 }
 
@@ -126,7 +127,7 @@ export const PATCH_FLOW_NAMES: Record<PatchGrade, string> = copy.patchFlows;
 /** Harvest speed: trickle ~0.4 at the floor, stream ~1.75 at full. */
 export function patchYield(wealth: number): number {
   const t = (wealth - PATCH_WEALTH_FLOOR) / (1 - PATCH_WEALTH_FLOOR);
-  return 0.4 + Math.max(0, Math.min(1, t)) * 1.35;
+  return RESOURCES.minimumRate + Math.max(0, Math.min(1, t)) * RESOURCES.rateRange;
 }
 
 /** Walk, haul, and work speed scale with sat. 1 when happy, `crewSpeedFloor` when miserable. */

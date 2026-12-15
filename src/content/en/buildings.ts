@@ -1,3 +1,7 @@
+import { multiply } from './numbers';
+import { countWord } from './numbers';
+import { MAINTENANCE } from '../../config/network';
+import { TUNING } from '../../config/economy';
 import type { BuildingKind } from '../../defs';
 export const buildingsCopy = {
   buildings: {
@@ -11,7 +15,7 @@ export const buildingsCopy = {
     },
     hotspot: {
       name: 'Crew House',
-      blurb: 'Houses 3 more crew. Link it to workplaces so they can walk to their jobs.',
+      blurb: `Houses ${TUNING.crewHouseCapacity} more crew. Link it to workplaces so they can walk to their jobs.`,
     },
     solarPanel: {
       name: 'Solar Panel',
@@ -51,7 +55,7 @@ export const buildingsCopy = {
     },
     depot: {
       name: 'Maintenance Depot',
-      blurb: 'Dispatches a repair truck to damaged Links. Each repair uses 1 Hardware.',
+      blurb: `Dispatches a repair truck to damaged Links. Each repair uses ${MAINTENANCE.truckCost} Hardware.`,
     },
     diver: {
       name: 'Copper Mine',
@@ -59,23 +63,23 @@ export const buildingsCopy = {
     },
     cableYard: {
       name: 'Cable Yard',
-      blurb: 'Lays Sea Cables with Copper, Hardware and 6 Power. Dispatches repair boats for 5 credits.',
+      blurb: `Lays Sea Cables with Copper, Hardware and ${TUNING.cableYardPower} Power. Dispatches repair boats for ${MAINTENANCE.boatCost} credits.`,
     },
     datacenter: {
       name: 'Data Center',
-      blurb: 'Produces three Streams per Content and provides local bandwidth. Uses 4 Power.',
+      blurb: `Produces ${countWord(TUNING.datacenterBatch)} Streams per Content and provides local bandwidth. Uses ${TUNING.datacenterPower} Power.`,
     },
     cooler: {
       name: 'Cooling Tower',
-      blurb: 'Speeds up nearby processors by 35%.',
+      blurb: `Speeds up nearby processors by ${Math.round((TUNING.coolerMultiplier - 1) * 100)}%.`,
     },
     lab: {
       name: 'Research Lab',
-      blurb: 'Uses Content every 30 seconds to double Link capacity across this network.',
+      blurb: `Uses Content every ${TUNING.labDuration} seconds to ${multiply(TUNING.labLoad)} Link capacity across this network.`,
     },
     recycler: {
       name: 'Recycling Center',
-      blurb: 'Recovers half the Hardware from buildings cleared on this network.',
+      blurb: `Recovers ${TUNING.recyclerRefund === 0.5 ? 'half' : TUNING.recyclerRefund * 100 + '% of'} the Hardware from buildings cleared on this network.`,
     },
     satellite: {
       name: 'Satellite Station',

@@ -1,6 +1,7 @@
 // All durations are seconds on the simulation clock.
 export const DIFFICULTY = {
   cozy: {
+    recoveryCooldown: 60,
     frontDuration: 32,
     gap: 270,
     repairScale: 0.55,
@@ -14,6 +15,7 @@ export const DIFFICULTY = {
     crewDecay: 0.5,
   },
   standard: {
+    recoveryCooldown: 300,
     frontDuration: 50,
     gap: 180,
     repairScale: 1,
@@ -27,6 +29,7 @@ export const DIFFICULTY = {
     crewDecay: 1,
   },
   challenge: {
+    recoveryCooldown: 600,
     frontDuration: 72,
     gap: 115,
     repairScale: 1.35,

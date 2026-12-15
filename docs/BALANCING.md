@@ -8,6 +8,9 @@ The shared tables live in `src/config`. `src/defs.ts` continues to expose buildi
 | economy.ts | Starting inventory, tiers, travel, sea construction, specialty bonuses, morale and uptime weights |
 | clients.ts | Client plans, growth timing, satisfaction thresholds, relocation and starting credits |
 | network.ts | Link and provider throughput in Mbps, latency in ms, upkeep in credits per minute, quality thresholds and repairs |
+| resources.ts | Seeded patch order, initial wealth, grade thresholds, depletion and yield |
+| workforce.ts | Crew walking, morale, phone use and emergency supplies |
+| incidents.ts | Repair times, exposure weights, front movement, failure selection and peak timing |
 | weather.ts | Bandwidth loss, production and repair multipliers, research and forecast lead times |
 | difficulty.ts | Per-mode incident probabilities, durations in simulation seconds and crew decay |
 | progression.ts | Achievement thresholds, observation windows, rewards and final goals |

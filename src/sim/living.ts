@@ -1,6 +1,6 @@
 import { GROWTH } from '../config/clients';
 import type { Damage, Outage } from './events';
-import { MAINTENANCE } from '../config/network';
+import { MAINTENANCE, NETWORK } from '../config/network';
 import type { Hex } from '../hex';
 import { clientNames } from '../content/en/simulation';
 export { clientNames };
@@ -128,7 +128,7 @@ export function newLiving(): Living {
     storms: 0,
     clock: 0,
     nextGrowth: GROWTH.firstPlot,
-    nextReport: 10,
+    nextReport: NETWORK.reportInterval,
   };
 }
 

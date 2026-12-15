@@ -1,6 +1,21 @@
+import { WORKFORCE } from './workforce';
+import { RESOURCES } from './resources';
 import type { Good } from '../defs';
 
 export const TUNING = {
+  autosaveSeconds: 20,
+  standardRiotGrace: 90,
+  recyclerRefund: 0.5,
+  expressSpeed: 2,
+  expressSlots: 1,
+  expressHardware: 2,
+  crewHouseCapacity: 3,
+  cableYardPower: 6,
+  datacenterPower: 4,
+  datacenterBatch: 3,
+  coolerMultiplier: 1.35,
+  labDuration: 30,
+  labLoad: 2,
   specialtyMultiplier: 1.5,
   junctionCap: 8,
   outputCap: 3,
@@ -39,15 +54,8 @@ export const TUNING = {
   neighborSpawnEvery: 18,
   harvestReach: 2,
   /** Wealth lost per second while a harvester is working the patch. */
-  patchDrain: 0.00042,
-  crewDecay: 1 / 265,
-  crewScrollGain: 0.55,
-  crewScrollCap: 1,
-  workerSpeed: 1.15,
-  /** Fraction of walk/haul speed when sat is 0. */
-  crewSpeedFloor: 0.58,
-  /** Pull the phone out while walking or hauling below this sat. */
-  crewPhoneBelow: 0.45,
+  patchDrain: RESOURCES.drain,
+  ...WORKFORCE,
   /** Joy % below this starts a riot countdown. Uptime can still look fine. */
   riotJoy: 50,
   /** Seconds Joy must stay under `riotJoy` before the crew walk off. */

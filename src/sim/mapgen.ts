@@ -1,3 +1,4 @@
+import { deposits } from '../config/resources';
 import type { PatchKind } from '../defs';
 import { type Hex, SQRT3, distance, hkey, neighbors, toWorld, DOOR_DIR, add } from '../hex';
 import { type Rng, mulberry32, shuffle } from '../rng';
@@ -165,7 +166,7 @@ export function generateMap(seed: number): GeneratedMap {
     );
 
   /** `facing` picks the shore hexes closest to that point, so the reef is visible across the water. */
-  const placePatches = (land: number, kind: PatchKind, shore: boolean, wealths: number[], facing?: Hex) => {
+  const placePatches = (land: number, kind: PatchKind, shore: boolean, wealths: readonly number[], facing?: Hex) => {
     let placed = 0;
     const list = candidates(land, land === 0 ? 3 : 1);
     if (facing) list.sort((a, b) => distance(a, facing) - distance(b, facing));
@@ -192,26 +193,13 @@ export function generateMap(seed: number): GeneratedMap {
     }
   };
 
-  // Boot Key: okay vs thin so you learn to read the land. Bin Key holds the fat patches.
-  placeNeighborSpots(0, 3);
-  placePatches(0, 'shell', true, [0.46], farCenter);
-  placePatches(0, 'spring', false, [0.6, 0.34]);
-  placePatches(0, 'grove', false, [0.62, 0.32]);
-  placePatches(0, 'wellspring', false, [0.58, 0.36]);
-
-  // Far land: streams, plus a fat reef on the near shore as a tease. A crowd of new Neighbors once reached.
-  placeNeighborSpots(1, 6);
-  placePatches(1, 'shell', true, [0.96], homeCenter);
-  placePatches(1, 'shell', true, [0.84]);
-  placePatches(1, 'spring', false, [0.92, 0.76]);
-  placePatches(1, 'grove', false, [0.95, 0.88, 0.7]);
-  placePatches(1, 'wellspring', false, [0.98, 0.86, 0.72]);
-
-  placePatches(2, 'spring', false, [1, 1, 0.95]);
-  placePatches(2, 'shell', true, [0.9]);
-  placePatches(3, 'wellspring', false, [1, 1, 0.95]);
-  placePatches(3, 'grove', false, [0.9]);
-  placePatches(4, 'grove', false, [1, 0.95]);
-  placePatches(4, 'shell', true, [1, 0.95]);
+  for (const patch of deposits) {
+    if ('neighbors' in patch) {
+      placeNeighborSpots(patch.island, patch.neighbors);
+      continue;
+    }
+    const facing = 'facing' in patch ? (patch.facing === 'homeCenter' ? homeCenter : farCenter) : undefined;
+    placePatches(patch.island, patch.kind, patch.shore, patch.wealth, facing);
+  }
   return { tiles, lands, hub: homeCenter };
 }

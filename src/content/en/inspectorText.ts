@@ -1,3 +1,5 @@
+import { countWord } from './numbers';
+import { TUNING } from '../../config/economy';
 export const inspectorText = {
   prioritizeRepair: 'Prioritize repair',
   repairFirst: '★ Repair first',
@@ -6,10 +8,10 @@ export const inspectorText = {
   singleRoute: 'Single route',
   backupRoute: 'Backup route',
   mbps: (load: string, capacity: string) => `${load} / ${capacity} Mbps · `,
-  expressEffect: ' Express doubles speed and adds one cargo slot.',
+  expressEffect: ` Express ${TUNING.expressSpeed === 2 ? 'doubles' : 'multiplies'} speed and adds ${countWord(TUNING.expressSlots)} cargo ${TUNING.expressSlots === 1 ? 'slot' : 'slots'}.`,
   auto: 'Auto',
   cargoPriority: (priority: string) => `First · ${priority} ↻`,
-  expressPrice: 'Express · 2 Hardware',
+  expressPrice: `Express · ${TUNING.expressHardware} Hardware`,
   express: 'Express ',
   link: (id: number) => `Link #${id}`,
   reserve: (cached: string) => `Reserve · ${cached} ↻`,

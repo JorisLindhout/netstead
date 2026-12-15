@@ -1,3 +1,5 @@
+import { countWord } from './numbers';
+import { TUNING } from '../../config/economy';
 export const messagesCopy = {
   toast: {
     dragLink: 'Drag from the Hub’s Node (lower-right) onto open ground.',
@@ -15,7 +17,7 @@ export const messagesCopy = {
     islandOffline: 'That island is offline — lay a Sea Cable to it first.',
     patchHex: (patch: string) => `That tile is a ${patch}.`,
     hexTaken: 'That tile is taken.',
-    tooClose: 'Leave one tile of space between buildings.',
+    tooClose: `Leave ${countWord(TUNING.buildingClearance - 1)} ${TUNING.buildingClearance === 2 ? 'tile' : 'tiles'} of space between buildings.`,
     needDoorLand: 'Needs open land on its lower-right for a door.',
     doorTaken: 'That door Node already serves a building.',
     doorOnSpan: 'Can’t put a door on a Sea Cable.',
