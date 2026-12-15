@@ -162,11 +162,12 @@ export class Roads {
             : dense
               ? DIMENSIONS.denseFiberWidth
               : DIMENSIONS.fiberWidth;
-        // Overlap fiber through hex ends; mitered caps close the outer shoulder wedge at bends.
+        // Overhang past hex ends enough to reach outer miters; round caps fill the wedge.
         const fiberThick = dense && !s.express && fiberGrade === 0 ? DIMENSIONS.denseFiberThick : DIMENSIONS.fiberThick;
         const shoulderDist = width / 2 - 0.027;
-        const fiberLen = SQRT3 + fiberWidth * 1.85;
+        const fiberLen = SQRT3 + 0.34;
         const edgeAngle = -Math.atan2(p.z - a.z, p.x - a.x);
+        const jointRad = Math.max(fiberWidth * 1.85, 0.12);
         for (const side of s.express ? [-1, 1] : [1]) {
           color.setHex(fiberTint);
           stamp.position
@@ -196,7 +197,7 @@ export class Roads {
                 stamp.position.copy(p).addScaledVector(join, miter);
                 stamp.position.y = DIMENSIONS.fiberLift;
                 stamp.rotation.set(0, 0, 0);
-                stamp.scale.set(fiberWidth * 1.4, fiberThick * 1.08, fiberWidth * 1.4);
+                stamp.scale.set(jointRad, fiberThick * 1.12, jointRad);
                 place(this.joints);
               }
             }
