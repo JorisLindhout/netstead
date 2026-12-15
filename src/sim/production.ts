@@ -1,41 +1,15 @@
 import { SPECIALTY } from './mapgen';
 import { productionRate } from './weather';
-import { BUILDINGS, needsCrew, TUNING, PATCH_WEALTH_FLOOR, moodPace, patchYield, type PatchKind } from '../defs';
+import { BUILDINGS, TUNING, PATCH_WEALTH_FLOOR, moodPace, patchYield, type PatchKind } from '../defs';
 import { distance, type Hex } from '../hex';
-import { copy } from '../copy';
+import { tickConstruction } from './construction';
 import type { World, Building, Tile } from './world';
 
 export function tickBuilding(world: World, b: Building, dt: number): void {
   b.pulse = Math.max(0, b.pulse - dt * 2.5);
   const def = BUILDINGS[b.kind];
 
-  if (b.state === 'site' || b.state === 'upgrading') {
-    b.wantWork = false;
-    b.working = false;
-    if (b.got >= b.need) {
-      const time = b.state === 'site' ? TUNING.buildTime : TUNING.upgradeTime;
-      b.buildProgress += dt / time;
-      if (b.buildProgress >= 1) {
-        world.events.push({ type: 'built' });
-        if (b.state === 'upgrading') {
-          b.tier = b.tier === 1 ? 2 : 3;
-          b.state = world.crewAt(b) ? 'active' : 'empty';
-        } else if (needsCrew(b.kind)) b.state = 'empty';
-        else {
-          b.state = 'active';
-          world.fillBeds(b);
-          if (b.kind === 'hotspot') {
-            const n = world.occupantsOf(b.id);
-            if (n) world.events.push({ type: 'toast', text: copy.toast.crewMovedIn(n) });
-          }
-        }
-        b.buildProgress = 0;
-        b.pulse = 1;
-        world.version++;
-      }
-    }
-    return;
-  }
+  if (b.state === 'site' || b.state === 'upgrading') return tickConstruction(world, b, dt);
 
   if (b.state === 'empty') {
     b.wantWork = false;
@@ -115,7 +89,7 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
         distance(b, other) <= 3 &&
         world.compOf(b.door) === world.compOf(other.door)
       ) {
-        yieldMul *= 1.35;
+        yieldMul *= TUNING.coolerMultiplier;
         break;
       }
     }
