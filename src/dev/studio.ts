@@ -7,7 +7,8 @@ import { storageText } from '../content/en/storage';
 import { galleryText } from '../content/en/gallery';
 import { icon, iconNames, dockIcons } from '../ui/icons';
 import { el } from '../ui/components';
-import { townDemos } from './town';
+import { scenarios } from './scenarios';
+import { MODEL_COLORS, LIGHTING, DIMENSIONS, MOTION } from '../design/scene';
 import { GOOD_COLORS, FAMILY_COLORS, PALETTE, css } from '../palette';
 
 const pages = ['design', 'icons', 'copy', 'balance', 'scenarios', 'animations'];
@@ -43,8 +44,9 @@ function color(name: string, value: string) {
 }
 switch (page) {
   case 'design':
+    list({ DIMENSIONS, MOTION });
     for (const [, name, value] of tokens.matchAll(/(--[\w-]+):\s*([^;]+);/g)) color(name, value);
-    for (const [family, colors] of Object.entries({ PALETTE, GOOD_COLORS, FAMILY_COLORS }))
+    for (const [family, colors] of Object.entries({ PALETTE, GOOD_COLORS, FAMILY_COLORS, MODEL_COLORS, LIGHTING }))
       for (const [key, n] of Object.entries(colors)) color(family + '.' + key, css(n));
     break;
   case 'copy':
@@ -62,7 +64,7 @@ switch (page) {
     }
     break;
   case 'scenarios':
-    for (const demo of ['guide', 'home', 'wide', 'span', 'archipelago', 'riot', ...townDemos]) {
+    for (const demo of scenarios) {
       const a = el('a', '', 'Open ↗');
       a.href = '?seed=7&demo=' + demo;
       row(demo, 'Seed 7', a);

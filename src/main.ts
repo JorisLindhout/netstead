@@ -1,3 +1,4 @@
+import { townDemos } from './dev/scenarios';
 import { storageText } from './content/en/storage';
 import { mainText } from './content/en/mainText';
 import { acquisition } from './sim/growth';
@@ -44,7 +45,7 @@ if (island.demo && demo === 'riot') {
   for (const worker of world.workers.values()) worker.sat = 0;
 }
 const demoFocus =
-  import.meta.env.DEV && island.demo && demo && !['guide', 'wide', 'archipelago', 'home', 'span', 'riot'].includes(demo)
+  import.meta.env.DEV && island.demo && demo && townDemos.some((name) => name === demo)
     ? (await import('./dev/town')).townDemo(world, demo)
     : null;
 const renderer = new Renderer(canvas, world);

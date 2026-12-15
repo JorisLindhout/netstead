@@ -1,28 +1,11 @@
+import { scenarios } from './dev/scenarios';
 import { World } from './sim/world';
 import { encode, restore, UnsupportedSchema } from './persistence/codec';
 import { storageText } from './content/en/storage';
 
 const prefix = 'netstead.v2.';
 export function openIsland(params: URLSearchParams) {
-  const demo =
-    import.meta.env?.DEV === true &&
-    [
-      'guide',
-      'village',
-      'city',
-      'congestion',
-      'outage',
-      'redundancy',
-      'storm',
-      'repair',
-      'night',
-      'metropolis',
-      'wide',
-      'home',
-      'span',
-      'archipelago',
-      'riot',
-    ].includes(params.get('demo') ?? '');
+  const demo = import.meta.env?.DEV === true && scenarios.includes(params.get('demo') ?? '');
   let seed = Number(params.get('seed'));
   let failed = false;
   try {

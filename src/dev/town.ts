@@ -6,18 +6,6 @@ import { serve } from '../sim/service';
 import type { Tile, World } from '../sim/world';
 import { autobuild } from './autobuild';
 
-export const townDemos = [
-  'village',
-  'city',
-  'congestion',
-  'outage',
-  'redundancy',
-  'storm',
-  'repair',
-  'night',
-  'metropolis',
-] as const;
-
 function open(w: World, land: number) {
   return [...w.tiles.values()].filter((t) => t.land === land && !t.occ && !t.patch);
 }
