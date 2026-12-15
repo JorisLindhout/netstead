@@ -109,7 +109,14 @@ export class Coast {
       forest.setColorAt(n++, color.setHex(tint));
     };
     for (const [key, tile] of world.tiles) {
-      if (tile.land < 0 || this.cleared.has(key) || tile.occ || tile.patch || tile.q * tile.q + tile.r * tile.r < 5)
+      if (
+        tile.land < 0 ||
+        tile.height > 0 ||
+        this.cleared.has(key) ||
+        tile.occ ||
+        tile.patch ||
+        tile.q * tile.q + tile.r * tile.r < 5
+      )
         continue;
       const rng = mulberry32(world.seed ^ (key * 31));
       const shore = world.isShore(tile);

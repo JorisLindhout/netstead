@@ -42,6 +42,7 @@ export type GameMessage =
   | 'recharging'
   | 'regular'
   | 'relief'
+  | 'riseHex'
   | 'repairComplete'
   | 'researched'
   | 'slowdown'

@@ -23,4 +23,12 @@ export const ARCHIPELAGO = {
     { k: 3, base: 0.05, range: 0.05 },
     { k: 5, base: 0.02, range: 0.03 },
   ],
+  // Isolated terrain stream (seed ^ TERRAIN_STREAM) owns lagoons and rises.
+  terrain: {
+    homeLagoons: { chance: 0.25, max: 1 },
+    outerLagoons: { min: 1, max: 3 },
+    homeRises: { max: 1, cluster: 2 },
+    outerRises: { min: 2, max: 5, cluster: 3 },
+    minFlat: 22,
+  },
 } as const;

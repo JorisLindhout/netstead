@@ -253,10 +253,20 @@ export class World {
   /** How a path being drawn may use this hex: walk through it, end on it, or not at all. */
   pathStep(h: Hex): 'open' | 'end' | 'blocked' {
     const t = this.tile(h);
-    if (!t || t.land < 0 || !this.lands[t.land].reached) return 'blocked';
+    if (!t || t.land < 0 || t.height > 0 || !this.lands[t.land].reached) return 'blocked';
     if (t.occ?.kind === 'junction') return 'end';
     if (t.occ?.kind === 'road') return this.segments.get(t.occ.id)?.span ? 'blocked' : 'end';
     return t.occ || t.patch ? 'blocked' : 'open';
+  }
+
+  /** Drop exhausted resource outcrops from the harvest index. */
+  clearExhaustedPatch(tile: Tile): void {
+    if (tile.wealth > 0 || !tile.patch) return;
+    tile.patch = null;
+    tile.wealth = 0;
+    const i = this.patchTiles.indexOf(tile);
+    if (i >= 0) this.patchTiles.splice(i, 1);
+    this.version++;
   }
 
   junctionAt(h: Hex): Junction | undefined {

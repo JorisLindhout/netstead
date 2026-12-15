@@ -31,6 +31,10 @@ function assertConnectedSupply(w: World) {
 // Map coverage, deterministic generation, and progression gates.
 for (let seed = 1; seed <= 100; seed++) {
   const w = new World(seed);
+  for (const land of w.lands) {
+    const flat = [...w.tiles.values()].filter((t) => t.land === land.id && t.height === 0).length;
+    assert(flat >= 18, `seed ${seed} land ${land.id} has only ${flat} flat hexes`);
+  }
   for (const k of ['solarPanel', 'sifter', 'recorder', 'diver'] as const)
     assert(
       [...w.tiles.values()].some((t) => !w.canPlace(k, t)),
@@ -213,6 +217,7 @@ if (process.env.NETSTEAD_STRESS) {
   const grid = new World(7);
   for (const t of grid.tiles.values()) {
     t.land = 0;
+    t.height = 0;
     t.patch = null;
   }
   grid.patchTiles.length = 0;

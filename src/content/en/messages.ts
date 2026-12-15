@@ -16,6 +16,7 @@ export const messagesCopy = {
     needLand: 'Buildings need land.',
     islandOffline: 'That island is offline — lay a Sea Cable to it first.',
     patchHex: (patch: string) => `That tile is a ${patch}.`,
+    riseHex: 'That tile is too steep to build on.',
     hexTaken: 'That tile is taken.',
     tooClose: `Leave ${countWord(TUNING.buildingClearance - 1)} ${TUNING.buildingClearance === 2 ? 'tile' : 'tiles'} of space between buildings.`,
     needDoorLand: 'Needs open land on its lower-right for a door.',

@@ -17,7 +17,14 @@ function escapeRoute(world: World, start: Vector3, id: number) {
     const around = neighbors(tile);
     for (let i = 0; i < 6; i++) {
       const next = world.tile(around[(i + id) % 6]);
-      if (!next || next.land !== origin.land || previous.has(next) || next.occ?.kind === 'building' || next.patch)
+      if (
+        !next ||
+        next.land !== origin.land ||
+        next.height > 0 ||
+        previous.has(next) ||
+        next.occ?.kind === 'building' ||
+        next.patch
+      )
         continue;
       previous.set(next, tile);
       queue.push(next);

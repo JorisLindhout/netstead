@@ -17,8 +17,10 @@ export interface Tile {
   r: number;
   /** Land id, or -1 for Deep. */
   land: number;
+  /** 0 flat buildable land, 1 rise (blocks buildings and land links). */
+  height: 0 | 1;
   patch: PatchKind | null;
-  /** 0 when empty. Fat patches sit near 1, thin ones near the trickle floor. */
+  /** 0 when empty or exhausted. Fat patches sit near 1. */
   wealth: number;
   occ: Occ | null;
 }
@@ -73,8 +75,20 @@ function makeShape(rng: Rng, center: Hex, radiusHexes: number): LandShape {
   };
 }
 
+/** Isolated from deposit shuffle so terrain can change without reshuffling patch order draws. */
+const TERRAIN_STREAM = 0x72697365;
+
+function varyWealth(rng: Rng, wealths: readonly number[]): number[] {
+  if (wealths.length <= 1) return [...wealths];
+  let n = wealths.length;
+  if (rng() < 0.45) n = Math.max(1, n - 1);
+  if (n > 1 && rng() < 0.3) n = Math.max(1, n - 1);
+  return wealths.slice(0, n);
+}
+
 export function generateMap(seed: number): GeneratedMap {
   const rng = mulberry32(seed);
+  const terrainRng = mulberry32(seed ^ TERRAIN_STREAM);
   const homeCenter: Hex = { ...ARCHIPELAGO.home };
   const { crossing, bounds } = ARCHIPELAGO;
   // Bin Key stays the short first crossing.
@@ -105,7 +119,7 @@ export function generateMap(seed: number): GeneratedMap {
         const d = Math.hypot(dx, dz);
         if (d < shapeRadius(s, Math.atan2(dz, dx))) land = i;
       });
-      tiles.set(hkey(q, r), { q, r, land, patch: null, wealth: 0, occ: null });
+      tiles.set(hkey(q, r), { q, r, land, height: 0, patch: null, wealth: 0, occ: null });
     }
   }
 
@@ -152,17 +166,122 @@ export function generateMap(seed: number): GeneratedMap {
   };
   const get = (h: Hex) => tiles.get(hkey(h.q, h.r));
   const isShore = (t: Tile) => neighbors(t).some((n) => (get(n)?.land ?? -1) < 0);
+  const flatCount = (land: number) =>
+    [...tiles.values()].filter((t) => t.land === land && t.height === 0).length;
 
   reserve(homeCenter, ARCHIPELAGO.reservation);
   reserve(add(homeCenter, DOOR_DIR), ARCHIPELAGO.reservation);
+
+  // Fjords / coastal notches that stay connected to Deep — dedicated terrain stream.
+  // Isolated inland lakes are avoided so Sea Cable shores remain ocean-reachable.
+  const { terrain } = ARCHIPELAGO;
+  for (let land = 0; land < lands.length; land++) {
+    const clearance = land === 0 ? ARCHIPELAGO.homeClearance : ARCHIPELAGO.outerClearance;
+    const shoreStarts = shuffle(
+      terrainRng,
+      [...tiles.values()].filter(
+        (t) =>
+          t.land === land &&
+          isShore(t) &&
+          distance(t, lands[land].center) >= clearance &&
+          !reserved.has(hkey(t.q, t.r)),
+      ),
+    );
+    const budget =
+      land === 0
+        ? terrainRng() < terrain.homeLagoons.chance
+          ? terrain.homeLagoons.max
+          : 0
+        : terrain.outerLagoons.min + Math.floor(terrainRng() * (terrain.outerLagoons.max - terrain.outerLagoons.min + 1));
+    let carved = 0;
+    for (const mouth of shoreStarts) {
+      if (carved >= budget) break;
+      if (mouth.land !== land || reserved.has(hkey(mouth.q, mouth.r))) continue;
+      const channel = [mouth];
+      let tip = mouth;
+      const depth = 1 + Math.floor(terrainRng() * 2);
+      for (let step = 0; step < depth; step++) {
+        const next = shuffle(terrainRng, neighbors(tip))
+          .map(get)
+          .find(
+            (n) =>
+              n &&
+              n.land === land &&
+              !isShore(n) &&
+              !reserved.has(hkey(n.q, n.r)) &&
+              distance(n, lands[land].center) >= clearance,
+          );
+        if (!next) break;
+        channel.push(next);
+        tip = next;
+      }
+      if (flatCount(land) - channel.length < terrain.minFlat) continue;
+      for (const t of channel) {
+        t.land = -1;
+        t.height = 0;
+        carved++;
+      }
+    }
+  }
 
   const candidates = (land: number, minDist: number) =>
     shuffle(
       rng,
       [...tiles.values()].filter(
-        (t) => t.land === land && distance(t, lands[land].center) >= minDist && !reserved.has(hkey(t.q, t.r)),
+        (t) =>
+          t.land === land &&
+          t.height === 0 &&
+          distance(t, lands[land].center) >= minDist &&
+          !reserved.has(hkey(t.q, t.r)),
       ),
     );
+
+  // Rises after lagoons, before deposits — reserved so patches and neighbors skip them.
+  for (let land = 0; land < lands.length; land++) {
+    const clearance = land === 0 ? ARCHIPELAGO.homeClearance : ARCHIPELAGO.outerClearance;
+    const pool = shuffle(
+      terrainRng,
+      [...tiles.values()].filter(
+        (t) =>
+          t.land === land &&
+          t.height === 0 &&
+          distance(t, lands[land].center) >= clearance &&
+          !reserved.has(hkey(t.q, t.r)),
+      ),
+    );
+    const budget =
+      land === 0
+        ? Math.floor(terrainRng() * (terrain.homeRises.max + 1))
+        : terrain.outerRises.min +
+          Math.floor(terrainRng() * (terrain.outerRises.max - terrain.outerRises.min + 1));
+    const clusterMax = land === 0 ? terrain.homeRises.cluster : terrain.outerRises.cluster;
+    let placed = 0;
+    for (const start of pool) {
+      if (placed >= budget) break;
+      if (start.land !== land || start.height !== 0 || reserved.has(hkey(start.q, start.r))) continue;
+      const cluster = [start];
+      const size = 1 + Math.floor(terrainRng() * clusterMax);
+      for (const n of shuffle(terrainRng, neighbors(start))) {
+        if (cluster.length >= size) break;
+        const t = get(n);
+        if (
+          !t ||
+          t.land !== land ||
+          t.height !== 0 ||
+          reserved.has(hkey(t.q, t.r)) ||
+          distance(t, lands[land].center) < clearance
+        )
+          continue;
+        cluster.push(t);
+      }
+      if (flatCount(land) - cluster.length < terrain.minFlat) continue;
+      for (const t of cluster) {
+        t.height = 1;
+        reserve(t, ARCHIPELAGO.reservation);
+        placed++;
+      }
+    }
+  }
 
   /** `facing` picks the shore hexes closest to that point, so the reef is visible across the water. */
   const placePatches = (land: number, kind: PatchKind, shore: boolean, wealths: readonly number[], facing?: Hex) => {
@@ -185,7 +304,7 @@ export function generateMap(seed: number): GeneratedMap {
       if (lands[land].neighborSpots.length >= count) break;
       if (reserved.has(hkey(t.q, t.r))) continue;
       const door = get(add(t, DOOR_DIR));
-      if (!door || door.land !== land || reserved.has(hkey(door.q, door.r))) continue;
+      if (!door || door.land !== land || door.height !== 0 || reserved.has(hkey(door.q, door.r))) continue;
       lands[land].neighborSpots.push({ q: t.q, r: t.r });
       reserve(t, ARCHIPELAGO.reservation);
       reserve(door, ARCHIPELAGO.reservation);
@@ -198,7 +317,7 @@ export function generateMap(seed: number): GeneratedMap {
       continue;
     }
     const facing = 'facing' in patch ? (patch.facing === 'homeCenter' ? homeCenter : farCenter) : undefined;
-    placePatches(patch.island, patch.kind, patch.shore, patch.wealth, facing);
+    placePatches(patch.island, patch.kind, patch.shore, varyWealth(terrainRng, patch.wealth), facing);
   }
   return { tiles, lands, hub: homeCenter };
 }

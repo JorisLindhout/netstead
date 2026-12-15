@@ -5,7 +5,8 @@ export const RESOURCES = {
   okay: 0.4,
   minimumRate: 0.4,
   rateRange: 1.35,
-  drain: 0.00042,
+  // ~0.6 wealth lasts about an hour under one harvester; relocate before it hits 0.
+  drain: 0.00015,
 } as const;
 // Generation order consumes the seeded random stream. Keep island order and repeated patches intact.
 export const deposits = [

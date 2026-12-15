@@ -192,8 +192,8 @@ export function makePatchGlyph(kind: PatchKind, seed: number) {
   return g;
 }
 
-// The inspector and visible layers share the same thresholds. A depleted
-// patch still yields a trickle, so its identifying feature always remains.
+// The inspector and visible layers share the same thresholds. Glyphs shrink
+// with wealth and are removed from the scene once the outcrop is exhausted.
 export function updatePatchGlyph(g: THREE.Group, wealth: number, t = 0) {
   const body = (g.userData.body ??= g.getObjectByName('body'));
   if (!body) return;

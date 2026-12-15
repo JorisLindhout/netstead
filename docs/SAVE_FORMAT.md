@@ -7,7 +7,8 @@ A settlement is local to the browser profile and origin. `netstead.v2.<seed>` re
 `src/persistence/codec.ts` is shared by disk saves and command history. The root `schemaVersion` describes the JSON format. The separate `version` counter invalidates views after structural changes.
 
 - Unversioned snapshots are schema 0. They receive defaults for missing town fields. Only an unversioned or schema 0 settlement without a town starts its growth, report, weather and fault clocks relative to the saved time.
-- A schema 1 save missing town data fails validation and triggers backup recovery. Schema 1 keeps existing IDs, the flat world shape and the tagged JSON representations for maps, sets and positive infinity. Insertion order affects simulation tie breaking.
+- Schema 1 adds town defaults for unversioned settlements. A schema 1 save missing town data fails validation and triggers backup recovery. Schema 1 keeps existing IDs, the flat world shape and the tagged JSON representations for maps, sets and positive infinity. Insertion order affects simulation tie breaking.
+- Schema 2 adds discrete tile `height` (`0` flat, `1` rise). Older saves receive `height: 0` on every tile without rewriting land under occupancy.
 - Event queues, the patch index and connected components are transient. Restoration clears events, rebuilds the index and invalidates component data. Keep `distCache` and its age because the original distances depend on historical cargo loads.
 - Restore validates the seed, clocks, collections, graph links, inventories and town data before replacing world fields. It preserves the world instance and advances its revision. A newer schema disables writes so that an older client cannot overwrite it with an older backup.
 

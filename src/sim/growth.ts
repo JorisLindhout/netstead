@@ -11,7 +11,7 @@ import { plans, serve } from './service';
 import { tickIncidents } from './incidents';
 
 export function settlePlot(w: World, t: Tile, kind: ClientKind): Client {
-  if (t.land < 0 || t.patch || t.occ) throw Error('Occupied client site');
+  if (t.land < 0 || t.height > 0 || t.patch || t.occ) throw Error('Occupied client site');
   const l = w.living;
   const c: Client = {
     id: l.nextId++,
@@ -40,7 +40,8 @@ export function settlePlot(w: World, t: Tile, kind: ClientKind): Client {
 }
 
 export function reserveAnnex(c: Client, tile: Tile) {
-  if (tile.occ || tile.patch || tile.land !== c.land || distance(c, tile) !== 1) throw Error('Invalid campus site');
+  if (tile.occ || tile.patch || tile.height > 0 || tile.land !== c.land || distance(c, tile) !== 1)
+    throw Error('Invalid campus site');
   c.annex = { q: tile.q, r: tile.r };
   tile.occ = { kind: 'client', id: c.id };
 }
@@ -75,7 +76,7 @@ function industry(w: World, t: Hex) {
 }
 
 export function plotInfo(w: World, t: Tile): [number, GameMessage] {
-  if (t.land < 0 || t.occ || t.patch || !w.lands[t.land].reached) return [0, 'noPlot'];
+  if (t.land < 0 || t.height > 0 || t.occ || t.patch || !w.lands[t.land].reached) return [0, 'noPlot'];
   if (w.project && distance(w.project.to, t) === 0) return [0, 'landing'];
   // Preserve a first extraction plot and its entrance at each local source.
   for (const patch of w.patchTiles) {
@@ -160,7 +161,7 @@ function develop(w: World) {
     for (const a of neighbors(j))
       for (const h of neighbors(a)) {
         const t = w.tile(h);
-        if (t && !t.occ && !t.patch && t.land >= 0) candidates.set(hkey(t.q, t.r), t);
+        if (t && !t.occ && !t.patch && t.land >= 0 && t.height === 0) candidates.set(hkey(t.q, t.r), t);
       }
   }
   const rng = mulberry32(w.seed ^ Math.floor(w.time));

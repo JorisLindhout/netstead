@@ -107,3 +107,9 @@ Verification: typecheck, expansion (including wear-check), sim, content, saves, 
 ## Wear toast clarity · 2026-12-15
 
 Dropped organic wear toasts entirely — packed/paved roads and conditioned/hardened fiber are already visible on the map and in the inspector. Toasts stay reserved for incidents and other easy-to-miss feedback. HUD still queues toasts (~3.6s). Typecheck, presentation, content and deadcode passed. No deployment.
+
+## Terrain-driven puzzle layouts · 2026-12-15
+
+On branch `feat/terrain-puzzle-layouts`. Seeded **rises** (`Tile.height` 0|1) block buildings and land links; **ocean-connected fjords** carve Deep notches without isolated lakes; resource patches **exhaust to 0** and clear (drain 0.00015). Visuals: stepped meadow pedestals with clay sidewalls; lagoons remove land plates; depleted glyphs disappear. Schema **2** defaults missing height to 0; historical outage fixture unchanged; added `schema1-seed7.json.gz`.
+
+Verification: typecheck, saves, sim, expansion, parity (`--capture`), and build passed. Campaign first win ~2,950s with 180 subsequent winning samples on this geography. Browser screenshot baselines not recaptured yet — seed-7 demos will differ. Same-seed new games diverge from old localStorage maps. No merge to main, no deployment.

@@ -34,6 +34,13 @@ export const DIMENSIONS = {
   plateRadius: 0.7,
   hubPlateRadius: 0.95,
   plateHeight: 0.07,
+  /** Flat meadow cylinder center Y. */
+  groundY: -0.1,
+  /** Rise pedestal: body height, body center Y, meadow cap height and center Y. */
+  riseBodyHeight: 0.52,
+  riseBodyY: 0.06,
+  riseCapHeight: 0.1,
+  riseCapY: 0.36,
   shadowWidth: 1.2,
   hubShadowWidth: 1.7,
   shadowHeight: 0.075,

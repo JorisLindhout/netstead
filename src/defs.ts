@@ -108,7 +108,7 @@ export const PATCH_HARVESTER: Record<PatchKind, BuildingKind> = {
   shell: 'diver',
 };
 
-/** Lowest wealth a patch will shrink to — still a trickle, never a hole. */
+/** Wealth at or below this reads as a thin trickle before the outcrop is exhausted. */
 export const PATCH_WEALTH_FLOOR = RESOURCES.floor;
 
 export type PatchGrade = 'thin' | 'okay' | 'rich';
@@ -124,8 +124,10 @@ export const PATCH_GRADE_NAMES: Record<PatchGrade, string> = copy.patchGrades;
 /** Settlers-style yield names: fat patch = stream, skinny = trickle. */
 export const PATCH_FLOW_NAMES: Record<PatchGrade, string> = copy.patchFlows;
 
-/** Harvest speed: trickle ~0.4 at the floor, stream ~1.75 at full. */
+/** Harvest speed: nothing at 0, trickle near the floor, stream near full. */
 export function patchYield(wealth: number): number {
+  if (wealth <= 0) return 0;
+  if (wealth < PATCH_WEALTH_FLOOR) return RESOURCES.minimumRate * (wealth / PATCH_WEALTH_FLOOR);
   const t = (wealth - PATCH_WEALTH_FLOOR) / (1 - PATCH_WEALTH_FLOOR);
   return RESOURCES.minimumRate + Math.max(0, Math.min(1, t)) * RESOURCES.rateRange;
 }

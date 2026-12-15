@@ -61,22 +61,32 @@ export function autobuild(
     return true;
   };
 
-  const place = (kind: BuildingKind, near: Hex, land = 0, anchor: () => Hex = hubDoor): void => {
-    const tiles = [...w.tiles.values()]
-      .filter((t) => t.land === land)
-      .sort((x, y) => distance(x, near) - distance(y, near));
-    for (const t of tiles) {
-      if (w.canPlace(kind, t)) continue;
-      w.placeBuilding(kind, t);
-      const b = w.buildingAt(t)!;
-      if (!connect(w.junctions.get(b.door)!, anchor())) {
-        w.demolishAt(t);
-        continue;
+  const place = (
+    kind: BuildingKind,
+    near: Hex | undefined,
+    land = 0,
+    anchor: () => Hex = hubDoor,
+    required = true,
+  ): void => {
+    const focus = near ?? hub;
+    const lands = [land, ...w.lands.filter((l) => l.reached && l.id !== land).map((l) => l.id)];
+    for (const landId of lands) {
+      const tiles = [...w.tiles.values()]
+        .filter((t) => t.land === landId && t.height === 0)
+        .sort((x, y) => distance(x, focus) - distance(y, focus));
+      for (const t of tiles) {
+        if (w.canPlace(kind, t)) continue;
+        w.placeBuilding(kind, t);
+        const b = w.buildingAt(t)!;
+        if (!connect(w.junctions.get(b.door)!, anchor())) {
+          w.demolishAt(t);
+          continue;
+        }
+        if (stage !== 'campaign' && stage !== 'opening') w.rushBuild(b);
+        return;
       }
-      if (stage !== 'campaign' && stage !== 'opening') w.rushBuild(b);
-      return;
     }
-    log(`could not place ${kind}`);
+    if (required) log(`could not place ${kind}`);
   };
 
   const run = (seconds: number) => {
@@ -145,14 +155,15 @@ export function autobuild(
   place('hotspot', hub);
   place('cableYard', hub);
   place('powerStation', hub);
-  place('solarPanel', patch('spring'));
+  // A second panel is nice when the spring still has room; terrain puzzles may not.
+  place('solarPanel', patch('spring'), 0, hubDoor, false);
   place('batteryWorks', hub);
   run(stage === 'campaign' ? 240 : 60);
 
   const homeShore = [...w.tiles.values()]
-    .filter((t) => t.land === 0 && w.isShore(t) && !t.occ && !t.patch)
+    .filter((t) => t.land === 0 && t.height === 0 && w.isShore(t) && !t.occ && !t.patch)
     .sort((a, b) => b.q - a.q);
-  const farTiles = [...w.tiles.values()].filter((t) => t.land === 1 && !t.patch && !t.occ);
+  const farTiles = [...w.tiles.values()].filter((t) => t.land === 1 && t.height === 0 && !t.patch && !t.occ);
   let done = false;
   for (const s of homeShore) {
     if (done) break;
@@ -195,7 +206,9 @@ export function autobuild(
   if (stage !== 'archipelago' && stage !== 'campaign') return;
   // Extend the existing network across the shortest available shore crossings.
   for (const target of w.lands.slice(2)) {
-    const shores = [...w.tiles.values()].filter((t) => t.land >= 0 && w.isShore(t) && !t.occ && !t.patch);
+    const shores = [...w.tiles.values()].filter(
+      (t) => t.land >= 0 && t.height === 0 && w.isShore(t) && !t.occ && !t.patch,
+    );
     const reachedShores = shores.filter((t) => w.lands[t.land].reached);
     const routes = reachedShores
       .flatMap((from) =>
@@ -221,12 +234,14 @@ export function autobuild(
     }
     if (!laid && !w.project) return log('no route to ' + target.name);
     // Long crossings need more copper, hardware, and lay time.
-    for (let i = 0; i < 80 && w.project; i++) {
+    for (let i = 0; i < 160 && w.project; i++) {
       const p = w.project;
       const yard = p && w.cableYardFor(p.from);
       if (stage !== 'campaign' && p && yard) {
         if (p.copper < (p.copperNeed ?? TUNING.spanCopper)) p.copper++;
         if (p.hardware < (p.hardwareNeed ?? TUNING.spanHardware)) p.hardware++;
+        // Keep the yard powered when early solar is thinning.
+        if (yard.warm < 1) yard.warm = 1;
       }
       run(30);
     }
