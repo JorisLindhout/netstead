@@ -1,0 +1,209 @@
+@media (max-width: 800px) {
+  .toast {
+    top: calc(env(safe-area-inset-top) + 108px);
+    max-width: 76vw;
+  }
+  .hint {
+    --hint-width: min(300px, 100% - 86px);
+    top: calc(env(safe-area-inset-top) + 56px);
+    width: var(--hint-width);
+    left: auto;
+    right: calc(env(safe-area-inset-right) + 10px);
+    transform: none;
+  }
+  .hint.collapsed {
+    width: 52px;
+    min-width: 52px;
+  }
+  .hint.compact:not(.collapsed) {
+    --hint-width: min(220px, 100% - 86px);
+    width: var(--hint-width);
+  }
+  .goal {
+    padding: var(--space-8) 0 var(--space-8) var(--space-12);
+    gap: var(--space-8);
+  }
+  .goal-tip {
+    -webkit-line-clamp: 1;
+  }
+  .group-row {
+    width: min(465px, 100%);
+    padding: var(--space-4);
+    gap: 1px;
+  }
+  .group {
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: var(--space-6) 0;
+    font-size: clamp(var(--font-10), 2.85vw, var(--font-12));
+  }
+  .group-mark {
+    width: 29px;
+    height: 29px;
+  }
+  .tool-row {
+    width: min(540px, 100%);
+    gap: var(--space-2);
+    padding: var(--space-4);
+  }
+  .tool {
+    flex: 1;
+    font-size: var(--font-11);
+    padding: var(--space-8) 1px;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    word-break: normal;
+  }
+  .tool.done {
+    flex: 0.65;
+  }
+  .uptime-dots {
+    display: none;
+  }
+}
+@media (max-width: 490px) {
+  .chip-label {
+    display: none;
+  }
+  .goal {
+    gap: var(--space-8);
+    padding: var(--space-9) 0 var(--space-9) var(--space-12);
+  }
+  .goal-text {
+    font-size: var(--font-13);
+  }
+  .goal-tip {
+    font-size: var(--font-11);
+  }
+  .goal-toggle {
+    width: 34px;
+  }
+  .tool-row:has(:nth-child(6)) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .tool-row:has(:nth-child(6)) .tool {
+    width: auto;
+    padding: var(--space-6) var(--space-2);
+  }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .hint:not(.collapsed) {
+    --hint-width: 45%;
+    width: var(--hint-width);
+    top: 8px;
+    right: 23%;
+  }
+}
+@media (max-height: 500px) {
+  .chip-label,
+  .uptime-dots {
+    display: none;
+  }
+  .goal {
+    padding: var(--space-6);
+  }
+  .goal-tip {
+    font-size: var(--font-11);
+  }
+  .group {
+    flex-direction: row;
+    font-size: var(--font-11);
+  }
+  .group-mark {
+    width: 23px;
+    height: 23px;
+    border-radius: var(--radius-8);
+  }
+  .inspect {
+    max-height: 32dvh;
+  }
+  .tool {
+    padding: var(--space-4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud *,
+  #hud *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.goal-action {
+  background: var(--action);
+  color: white;
+  margin-left: auto;
+  padding: var(--space-7) var(--space-10);
+  border-radius: var(--radius-12);
+  font-size: var(--font-12);
+  font-weight: var(--weight-750);
+  max-width: 104px;
+}
+.goal-action:empty {
+  display: none;
+}
+.hint.urgent .goal-action {
+  background: var(--warning-deep);
+}
+.inspect-actions {
+  flex-wrap: wrap;
+}
+#hud .goal-list button:disabled {
+  cursor: default;
+}
+@media (max-width: 440px) {
+  .goal-action {
+    font-size: var(--font-11);
+    padding: var(--space-7);
+    max-width: 74px;
+  }
+  .goal > svg {
+    display: none;
+  }
+  .inspect-actions button {
+    padding: var(--space-8);
+  }
+}
+
+.hint.complete {
+  background: var(--butter);
+  box-shadow:
+    0 0 0 3px var(--gold),
+    0 8px 22px var(--shadow-amber);
+}
+.hint.complete .goal-text,
+.hint.complete .goal svg {
+  color: var(--caution);
+}
+#hud:has(.end:not(.hidden)) ~ .dock {
+  visibility: hidden;
+}
+@media (max-width: 590px) {
+  .inspect {
+    width: calc(100% - 48px);
+    align-self: flex-end;
+  }
+}
+@media (max-height: 520px) {
+  .hud-bottom {
+    margin-left: 51px;
+  }
+  .inspect {
+    width: min(440px, 100%);
+    align-self: center;
+  }
+}
+
+body.riot #hud > :not(.end),
+body.riot .dock,
+body.riot .land-banner {
+  display: none;
+}
+body.riot canvas {
+  pointer-events: none;
+}
+body.riot .end {
+  align-items: flex-end;
+  background: linear-gradient(transparent 35%, var(--shadow-warm));
+}

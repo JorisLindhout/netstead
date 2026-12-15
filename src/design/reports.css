@@ -1,0 +1,177 @@
+.desk:has(.report-tabs) {
+  width: min(470px, 95vw);
+  font-variant-numeric: tabular-nums;
+}
+.desk .report-tabs {
+  display: flex;
+  position: sticky;
+  top: -20px;
+  z-index: 1;
+  padding: var(--space-9) 0;
+  margin: -8px 0 var(--space-10);
+  background: var(--report);
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--divider-muted);
+}
+.desk .report-tabs button {
+  flex: auto;
+  padding: var(--space-10) var(--space-3);
+  background: transparent;
+  font-size: clamp(var(--font-11), 3vw, var(--font-13));
+}
+.desk button[aria-pressed='true'] {
+  background: var(--action-selected);
+  color: white;
+}
+.desk .report-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-15) var(--space-5);
+  padding: var(--space-14) var(--space-6);
+  background: var(--success-pale);
+  border-radius: var(--radius-16);
+  text-align: center;
+}
+.report-stats b {
+  font-size: var(--font-17);
+}
+.desk .report-stats small {
+  font-size: var(--font-12);
+}
+.desk .report-select {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: var(--space-14) 0 var(--space-8);
+  gap: var(--space-6);
+  font-weight: var(--weight-700);
+}
+.report-select select {
+  background: var(--field);
+  font: inherit;
+  color: inherit;
+  font-size: var(--font-14);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-10);
+  padding: var(--space-8);
+}
+.desk .desk-record {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: var(--space-4) 0;
+}
+.desk-record button:first-child {
+  text-align: left;
+  padding: var(--space-9) var(--space-7);
+  border-radius: var(--radius-10);
+  background: transparent;
+}
+.desk-record button:first-child:hover {
+  background: var(--record-hover);
+}
+.desk-record progress {
+  accent-color: var(--progress);
+  width: 100%;
+  height: 12px;
+}
+.desk button.forecast {
+  background: var(--forecast-card);
+  padding: var(--space-14);
+  font-size: var(--font-16);
+}
+.status-abandoned,
+.status-unstable,
+.status-offline {
+  color: var(--danger);
+}
+.status-slow {
+  color: var(--advisory);
+}
+.status-good,
+.status-excellent {
+  color: var(--success-deep);
+}
+.service-chart {
+  margin: var(--space-16) 0;
+  padding: var(--space-14);
+  background: var(--meadow);
+  border-radius: var(--radius-16);
+}
+.service-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-weight: var(--weight-650);
+}
+.service-chart svg {
+  display: block;
+  width: 100%;
+  margin: var(--space-6) 0;
+}
+.desk .award {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-12);
+}
+.award > span {
+  color: var(--muted);
+  font-size: 23px;
+  text-align: center;
+  width: 32px;
+}
+.award.earned > span {
+  color: var(--amber);
+  background: var(--honey);
+  border-radius: 50%;
+}
+@media (max-width: 420px) {
+  .desk:has(.report-tabs) {
+    padding: var(--space-12);
+  }
+  .desk .report-tabs {
+    top: -12px;
+  }
+  .desk .desk-record small {
+    font-size: var(--font-12);
+  }
+  .desk-record button {
+    padding: var(--space-9) var(--space-8);
+  }
+  .desk .report-stats small {
+    font-size: var(--font-11);
+  }
+  .report-stats b {
+    font-size: var(--font-15);
+  }
+}
+.desk .incident-actions {
+  display: grid;
+  gap: var(--space-12);
+  margin: var(--space-14) 0 var(--space-8);
+}
+.desk .protection {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: var(--space-14);
+  background: var(--protection);
+  border-radius: var(--radius-16);
+  scroll-margin-bottom: 24px;
+}
+.desk .protection button {
+  background: var(--protection-action);
+  color: white;
+  min-height: 44px;
+  white-space: normal;
+}
+.desk .protection button:disabled {
+  cursor: default;
+  background: var(--disabled);
+  color: var(--disabled-ink);
+}
+.desk .outage {
+  margin: var(--space-8) 0;
+  border-radius: var(--radius-12);
+  background: var(--outage);
+  padding: var(--space-10);
+}

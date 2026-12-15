@@ -1,3 +1,4 @@
+import { MOTION } from '../design/scene';
 import * as THREE from 'three';
 import { BUILDINGS, TUNING } from '../defs';
 import { toWorld, type Hex } from '../hex';
@@ -201,7 +202,7 @@ export class Network {
     for (const s of world.segments.values()) {
       const c = s.carrier;
       if (!c.load.length || !c.moving || s.span) continue;
-      const progress = (world.time * 0.78 + s.id * 0.45) % s.len;
+      const progress = (world.time * MOTION.cargo + s.id * 0.45) % s.len;
       const d = c.end ? progress : s.len - progress;
       const i = Math.min(s.len - 1, Math.floor(d));
       const a = toWorld(s.path[i]),

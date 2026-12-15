@@ -1,19 +1,12 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-export const ink = 0x193445,
-  milk = 0xffefd0,
-  coral = 0xf2603e,
-  brass = 0xffbb32,
-  mint = 0x41d7b3,
-  teal = 0x207d86,
-  plum = 0x654499,
-  lilac = 0xba96ff,
-  blue = 0x397ec0,
-  wood = 0xb9673e;
+import { DIMENSIONS, MODEL_COLORS } from '../design/scene';
+
+export const { ink, milk, coral, brass, mint, teal, plum, lilac, blue, wood } = MODEL_COLORS;
 export const half = Math.PI / 2;
 const forms = {
-  box: new RoundedBoxGeometry(1, 1, 1, 1, 0.14),
+  box: new RoundedBoxGeometry(1, 1, 1, 1, DIMENSIONS.roundedEdge),
   ball: new T.SphereGeometry(1, 14, 10),
   dome: new T.SphereGeometry(1, 20, 7, 0, Math.PI * 2, 0, half),
   cyl: new T.CylinderGeometry(1, 1, 1, 18),

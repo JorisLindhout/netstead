@@ -1,0 +1,144 @@
+/* Keep the current lesson readable while leaving the map interactive. */
+.hint.guided {
+  --hint-width: min(428px, 100% - 460px);
+}
+.guide {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-10) 0 var(--space-10) var(--space-15);
+}
+.lesson-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+.lesson-row:last-child:has(.lesson-action.hidden):has(.lesson-locate.hidden) {
+  display: none;
+}
+.guide .chapter {
+  color: var(--chapter);
+  font-size: var(--font-11);
+  font-weight: var(--weight-800);
+}
+.lesson-title {
+  display: block;
+  font-size: var(--font-16);
+}
+.lesson-why,
+.lesson-status {
+  font-size: var(--font-13);
+  line-height: 1.35;
+  color: var(--soft-ink);
+  margin-top: var(--space-4);
+}
+.lesson-status {
+  color: var(--success);
+  font-weight: var(--weight-750);
+}
+.guide button {
+  background: transparent;
+  color: var(--lesson-action);
+  font-size: var(--font-12);
+  font-weight: var(--weight-750);
+  padding: var(--space-7) 0;
+}
+.guide .lesson-action {
+  border-radius: var(--radius-12);
+  background: var(--action);
+  color: var(--white);
+  padding: var(--space-8) var(--space-12);
+  margin-left: auto;
+}
+.guide .lesson-skip {
+  font-size: var(--font-11);
+  color: var(--lesson-muted);
+}
+.guide .lesson-row:last-child {
+  margin-top: var(--space-6);
+}
+.hint.guided .goal-toggle {
+  align-items: flex-start;
+  padding-top: 17px;
+}
+@media (max-width: 800px) {
+  .hint.guided {
+    --hint-width: min(390px, 100% - 74px);
+    width: var(--hint-width);
+  }
+}
+@media (max-height: 500px) {
+  .hint.guided:not(.collapsed) {
+    --hint-width: min(294px, 41vw);
+    left: auto;
+    transform: none;
+    right: calc(env(safe-area-inset-right) + 10px);
+    top: calc(env(safe-area-inset-top) + 56px);
+  }
+}
+
+.hint.guided ~ .toast {
+  top: calc(env(safe-area-inset-top) + 202px);
+}
+@media (max-width: 800px) and (min-height: 501px) {
+  .hint.guided ~ .toast {
+    top: calc(env(safe-area-inset-top) + 262px);
+  }
+}
+@media (max-width: 370px), (max-height: 500px) {
+  .guide {
+    padding: var(--space-4) 0 var(--space-6) var(--space-10);
+  }
+  .lesson-why,
+  .lesson-status {
+    font-size: var(--font-12);
+    line-height: 1.25;
+  }
+  .lesson-title {
+    font-size: var(--font-14);
+  }
+  .hint.guided .goal-toggle {
+    width: 28px;
+    padding: var(--space-10) 0 0;
+  }
+  .guide .lesson-action {
+    padding: var(--space-7) var(--space-9);
+  }
+}
+@media (max-height: 500px) {
+  .hint.guided.open .guide {
+    display: none;
+  }
+  .hint.guided.open .goal {
+    display: flex !important;
+  }
+  .hint.guided .goal-list {
+    max-height: 44dvh;
+  }
+  .hint.guided ~ .toast {
+    top: calc(env(safe-area-inset-top) + 65px);
+    left: 12%;
+    max-width: 42%;
+  }
+}
+
+.guide .chapter::before {
+  content: '−';
+  margin-right: var(--space-5);
+}
+.guide.folded .chapter::before {
+  content: '+';
+}
+.guide.folded > :not(:first-child),
+.guide.folded .lesson-skip {
+  display: none;
+}
+.guide.folded {
+  padding-block: var(--space-5);
+}
+.hint.guided:has(.folded) {
+  width: min(228px, 100% - 76px);
+}
+.hint.guided:has(.folded) .goal-toggle {
+  padding-top: var(--space-10);
+}

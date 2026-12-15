@@ -5,9 +5,9 @@ import { animate } from './motion';
 import { CREW_SCALE, occupation, pose } from './props';
 import * as THREE from 'three';
 import { BUILDINGS, TUNING, type Good, type BuildingKind } from '../defs';
-import { type Hex, SQRT3, add, DOOR_DIR, fromWorld, hkey, toWorld } from '../hex';
+import { type Hex, SQRT3, add, DOOR_DIR, fromWorld } from '../hex';
 import { PALETTE } from '../palette';
-import type { Building, Segment, Worker, World } from '../sim/world';
+import type { Building, Worker, World } from '../sim/world';
 import {
   type Glyph,
   SHARED,
@@ -17,12 +17,17 @@ import {
   makeGood,
   makeJunction,
   makeLaunch,
-  makePatchGlyph,
-  updatePatchGlyph,
 } from './prefabs';
 
 import { Coast } from './coast';
 import { Network, type Overlay } from './network';
+
+import { DIMENSIONS, LIGHTING, MOTION, crewStride } from '../design/scene';
+import { Roads } from './roads';
+import { SeaCables } from './seaCables';
+import { Terrain } from './terrain';
+import { worldVec } from './coordinates';
+export { addSpanEnds, spanCurve } from './seaCables';
 
 const CAM_DIR = new THREE.Vector3(0, 1, 0.78).normalize();
 
@@ -30,84 +35,6 @@ interface BuildingView {
   glyph: Glyph;
   tier: 1 | 2 | 3;
   motion: ReturnType<typeof animate>;
-}
-
-interface SpanView {
-  group: THREE.Group;
-  mesh: THREE.Mesh;
-  curve: THREE.CatmullRomCurve3;
-  beads: THREE.Mesh[];
-  connectedAt: number;
-}
-
-function worldVec(h: Hex, y = 0): THREE.Vector3 {
-  const w = toWorld(h);
-  return new THREE.Vector3(w.x, y, w.z);
-}
-
-function waterTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(266, 250, 2, 266, 250, 95);
-  g.addColorStop(0, '#94e2cf');
-  g.addColorStop(0.28, '#61bace');
-  g.addColorStop(0.62, '#549bbd');
-  g.addColorStop(1, '#46799e');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 512, 512);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function spanMaterial(ghost: boolean): THREE.Material {
-  if (ghost) {
-    return new THREE.MeshBasicMaterial({
-      color: PALETTE.accent,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-    });
-  }
-  return new THREE.MeshLambertMaterial({
-    color: PALETTE.accent,
-    emissive: new THREE.Color(PALETTE.accent).multiplyScalar(0.38),
-  });
-}
-
-export function addSpanEnds(group: THREE.Group, curve: THREE.CatmullRomCurve3): void {
-  const mat = new THREE.MeshLambertMaterial({
-    color: PALETTE.accent,
-    emissive: new THREE.Color(PALETTE.accent).multiplyScalar(0.25),
-  });
-  const ink = new THREE.MeshLambertMaterial({ color: PALETTE.ink });
-  for (const t of [0, 1]) {
-    const p = curve.getPointAt(t);
-    const base = new THREE.Mesh(SHARED.cyl, ink);
-    base.scale.set(0.32, 0.22, 0.32);
-    base.position.set(p.x, 0.12, p.z);
-    const collar = new THREE.Mesh(SHARED.torus, new THREE.MeshLambertMaterial({ color: 0xffb735 }));
-    collar.rotation.x = Math.PI / 2;
-    collar.scale.set(0.335, 0.335, 0.21);
-    collar.position.set(p.x, 0.228, p.z);
-    group.add(collar);
-    const cap = new THREE.Mesh(SHARED.dome, mat);
-    cap.scale.set(0.38, 0.28, 0.38);
-    cap.position.set(p.x, 0.24, p.z);
-    group.add(base, cap);
-  }
-}
-
-function makeBeads(n: number): THREE.Mesh[] {
-  const mat = new THREE.MeshBasicMaterial({ color: 0xfff4cc });
-  const beads: THREE.Mesh[] = [];
-  for (let i = 0; i < n; i++) {
-    const b = new THREE.Mesh(SHARED.sphere, mat);
-    b.scale.setScalar(0.11);
-    beads.push(b);
-  }
-  return beads;
 }
 
 export class Renderer {
@@ -128,36 +55,21 @@ export class Renderer {
   );
   private readonly coast: Coast;
   private readonly network: Network;
-  private readonly sun = new THREE.DirectionalLight(0xfff2d7, 1.65);
-  private readonly sky = new THREE.HemisphereLight(0xfff9ee, 0xd8afa4, 1.75);
-  private readonly daylight = new THREE.Color(0xfff9ee);
-  private readonly twilight = new THREE.Color(0x6b75c4);
-  private readonly daySky = new THREE.Color(0xefe8d6);
-  private readonly nightSky = new THREE.Color(0x1a2438);
-  private readonly dayFog = new THREE.Color(0x89c7d6);
-  private readonly nightFog = new THREE.Color(0x24314a);
-  private readonly skyBackdrop = new THREE.Color(0xefe8d6);
+  private readonly sun = new THREE.DirectionalLight(LIGHTING.sunlight, 1.65);
+  private readonly sky = new THREE.HemisphereLight(LIGHTING.daylight, LIGHTING.bounce, 1.75);
+  private readonly daylight = new THREE.Color(LIGHTING.daylight);
+  private readonly twilight = new THREE.Color(LIGHTING.twilight);
+  private readonly daySky = new THREE.Color(LIGHTING.daySky);
+  private readonly nightSky = new THREE.Color(LIGHTING.nightSky);
+  private readonly dayFog = new THREE.Color(LIGHTING.dayFog);
+  private readonly nightFog = new THREE.Color(LIGHTING.nightFog);
+  private readonly skyBackdrop = new THREE.Color(LIGHTING.daySky);
   private readonly ghosts = new Map<BuildingKind, Glyph>();
   private readonly ghostDoor = makeJunction();
   private readonly previewMat = new THREE.MeshBasicMaterial({ transparent: true });
   private readonly world: World;
-  private ground!: THREE.InstancedMesh;
-  private beach!: THREE.InstancedMesh;
-  private shallows!: THREE.InstancedMesh;
-  private groundIndex = new Map<number, number>();
-
-  private patches: THREE.Group[] = [];
-  private roads: THREE.InstancedMesh;
-  private corners: THREE.InstancedMesh;
-  private spans = new Map<number, SpanView>();
-  private project: {
-    group: THREE.Group;
-    mesh: THREE.Mesh;
-    ghost: THREE.Mesh;
-    beads: THREE.Mesh[];
-    curve: THREE.CatmullRomCurve3;
-    key: string;
-  } | null = null;
+  private readonly streets: Roads;
+  private readonly cables: SeaCables;
   private buildings = new Map<number, BuildingView>();
   private junctions = new Map<number, THREE.Group>();
   private carriers = new Map<number, THREE.Group>();
@@ -185,25 +97,12 @@ export class Renderer {
     this.ghostDoor.visible = false;
     this.scene.add(this.coast.group, this.ghostDoor);
 
-    const water = new THREE.Mesh(
-      new THREE.PlaneGeometry(420, 420),
-      new THREE.MeshLambertMaterial({ map: waterTexture() }),
-    );
-    water.rotation.x = -Math.PI / 2;
-    water.position.y = -0.36;
-    this.scene.add(water);
-
-    this.buildGround();
+    this.terrain = new Terrain(this.scene, world);
     // Allow every shore tile to reach the center, with two tiles of
     // breathing room for the HUD, even on narrow screens and older maps.
-    this.cameraBounds.expandByScalar(2 * SQRT3);
-    const routeMaterial = new THREE.MeshLambertMaterial();
-    // Six possible directions, seven stamps per edge and three per building.
-    const landCount = [...world.tiles.values()].filter((t) => t.land >= 0).length;
-    this.roads = new THREE.InstancedMesh(SHARED.box, routeMaterial, landCount * 24);
-    this.corners = new THREE.InstancedMesh(SHARED.cyl, routeMaterial, world.tiles.size);
-    this.roads.frustumCulled = this.corners.frustumCulled = false;
-    this.scene.add(this.roads, this.corners);
+    this.terrain.cameraBounds.expandByScalar(2 * SQRT3);
+    this.streets = new Roads(this.scene, world);
+    this.cables = new SeaCables(this.scene, world);
     this.scene.add(this.preview);
 
     const hlGeo = new THREE.CircleGeometry(0.7, 28).rotateX(-Math.PI / 2);
@@ -239,7 +138,7 @@ export class Renderer {
 
   // ------------------------------------------------------------ camera
 
-  private readonly cameraBounds = new THREE.Box3();
+  private readonly terrain: Terrain;
   private aspect = 1;
   resize(): void {
     const { clientWidth: w, clientHeight: h } = this.gl.domElement;
@@ -252,7 +151,7 @@ export class Renderer {
   }
 
   updateCamera(): void {
-    this.cameraBounds.clampPoint(this.target, this.target);
+    this.terrain.cameraBounds.clampPoint(this.target, this.target);
     const aspect = this.aspect;
     this.viewH = Math.min(80, Math.max(7, this.viewH));
     const hw = (this.viewH * aspect) / 2;
@@ -372,215 +271,12 @@ export class Renderer {
 
   // ----------------------------------------------------------- statics
 
-  private buildGround(): void {
-    const tiles = [...this.world.tiles.values()].filter((t) => t.land >= 0);
-    const shore = tiles.filter((t) => this.world.isShore(t));
-    const white = { color: 0xffffff };
-    // Sample the meadow in world space so neighboring tiles share one pattern.
-    const meadow = new THREE.MeshLambertMaterial(white);
-    meadow.onBeforeCompile = (shader) => {
-      shader.vertexShader =
-        'varying vec2 meadowPos;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\n meadowPos = (instanceMatrix * vec4(position, 1.)).xz;',
-        );
-      shader.fragmentShader =
-        'varying vec2 meadowPos;\n' +
-        shader.fragmentShader.replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-        vec2 p = meadowPos + .28 * sin(meadowPos.yx * 2.3);
-        float light = sin(p.x*.86 + p.y*.35) * cos(p.y*1.23) + .32*sin(dot(p,vec2(3.6,-2.3)));
-        diffuseColor.rgb *= 1. + vec3(.094,.052,.085) * light;`,
-        );
-    };
-    this.ground = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.035, 1.061, 0.2, 32), meadow, tiles.length);
-    this.beach = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(1.23, 1.28, 0.14, 32),
-      new THREE.MeshLambertMaterial(white),
-      shore.length,
-    );
-    this.shallows = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(1.45, 1.55, 0.05, 28),
-      new THREE.MeshLambertMaterial({ color: PALETTE.shallows, transparent: true, opacity: 0.54 }),
-      shore.length,
-    );
-    const m = new THREE.Matrix4();
-    tiles.forEach((t, i) => {
-      const p = worldVec(t);
-      this.cameraBounds.expandByPoint(p);
-      m.makeTranslation(p.x, -0.1, p.z);
-      this.ground.setMatrixAt(i, m);
-      this.groundIndex.set(hkey(t.q, t.r), i);
-
-      if (t.patch) {
-        const g = makePatchGlyph(t.patch, (t.q * 7 + t.r * 13) % 10);
-        g.position.copy(p);
-        g.userData.land = t.land;
-        g.userData.q = t.q;
-        g.userData.r = t.r;
-        updatePatchGlyph(g, t.wealth);
-        this.patches.push(g);
-        this.scene.add(g);
-      }
-    });
-    shore.forEach((t, i) => {
-      const p = worldVec(t);
-      m.makeTranslation(p.x, -0.22, p.z);
-      this.beach.setMatrixAt(i, m);
-      m.makeTranslation(p.x, -0.33, p.z);
-      this.shallows.setMatrixAt(i, m);
-    });
-    this.scene.add(this.shallows, this.beach, this.ground);
-    this.recolorGround();
-  }
-
-  private recolorGround(): void {
-    const c = new THREE.Color();
-    const biome = [PALETTE.land, PALETTE.landFar, 0xedd687, 0x9ecaae, 0xe5be95];
-    for (const [key, i] of this.groundIndex) {
-      const t = this.world.tiles.get(key)!;
-      const land = this.world.lands[t.land];
-      const base = land.reached ? (biome[t.land] ?? PALETTE.landFar) : PALETTE.landHaze;
-      c.set(base);
-      this.ground.setColorAt(i, c);
-    }
-    if (this.ground.instanceColor) this.ground.instanceColor.needsUpdate = true;
-    const beach = new THREE.Color(PALETTE.landRim);
-    for (let i = 0; i < this.beach.count; i++) this.beach.setColorAt(i, beach);
-    if (this.beach.instanceColor) this.beach.instanceColor.needsUpdate = true;
-    for (const p of this.patches) {
-      const reached = this.world.lands[p.userData.land as number].reached;
-      p.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshLambertMaterial) {
-          o.material.transparent = !reached;
-          o.material.opacity = reached ? 1 : 0.55;
-        }
-      });
-    }
-  }
-
   private syncStatics(): void {
     const w = this.world;
-    this.recolorGround();
+    this.terrain.recolorGround();
     this.coast.landscape(w);
-
-    // A hex can have at most six neighbors, or three undirected edges per tile.
-    this.roads.count = this.corners.count = 0;
-    const stamp = new THREE.Object3D();
-    const color = new THREE.Color();
-    const place = (mesh: THREE.InstancedMesh) => {
-      stamp.updateMatrix();
-      mesh.setMatrixAt(mesh.count, stamp.matrix);
-      mesh.setColorAt(mesh.count++, color);
-    };
-    // Quiet ordinary Links so dense towns keep buildings readable; Express stays bold.
-    const dense = w.segments.size > 40;
-    for (const s of w.segments.values()) {
-      if (s.span) continue;
-      color.setHex(s.express ? PALETTE.accent : dense ? 0xe8c8a0 : PALETTE.clayLight);
-      const width = s.express ? 0.48 : dense ? 0.28 : 0.34;
-      for (let i = 1; i < s.path.length; i++) {
-        const p = worldVec(s.path[i], 0.03);
-        if (i < s.path.length - 1) {
-          stamp.scale.set(width * 0.5, 0.05, width * 0.5);
-          stamp.position.copy(p);
-          place(this.corners);
-        }
-        const a = worldVec(s.path[i - 1], 0.03);
-        stamp.position.copy(a).lerp(p, 0.5);
-        stamp.scale.set(SQRT3, 0.05, width);
-        stamp.rotation.y = -Math.atan2(p.z - a.z, p.x - a.x);
-        place(this.roads);
-        // Parallel fiber and sleeves along the shoulder of each footpath.
-        const center = stamp.position.clone();
-        const along = p.clone().sub(a).normalize();
-        const shoulder = new THREE.Vector3(-along.z, 0, along.x);
-        for (const side of s.express ? [-1, 1] : [1]) {
-          color.setHex(s.express ? 0x95ffed : dense ? 0x4a8a96 : 0x3a8a9a);
-          stamp.position.copy(center).addScaledVector(shoulder, side * (width / 2 - 0.027));
-          stamp.position.y = 0.089;
-          stamp.scale.set(SQRT3, dense && !s.express ? 0.05 : 0.072, s.express ? 0.097 : dense ? 0.05 : 0.065);
-          place(this.roads);
-          if (s.express || !dense) {
-            for (const sign of [-1, 1]) {
-              color.setHex(0x203b48);
-              stamp.position.addScaledVector(along, sign * 0.615);
-              stamp.scale.set(0.14, 0.117, 0.13);
-              place(this.roads);
-              stamp.position.addScaledVector(along, -sign * 0.615);
-            }
-          }
-        }
-        color.setHex(s.express ? PALETTE.accent : dense ? 0xe8c8a0 : PALETTE.clayLight);
-      }
-    }
-    // Each lower-right entrance plugs into its own door Node.
-    for (const b of w.buildings.values()) {
-      const door = w.junctions.get(b.door);
-      if (!door) continue;
-      const a = worldVec(b, 0.085),
-        d = worldVec(door, 0.085);
-      stamp.rotation.y = -Math.atan2(d.z - a.z, d.x - a.x);
-      stamp.position.copy(a).lerp(d, 0.57);
-      stamp.scale.set(0.985, 0.065, 0.148);
-      color.setHex(0x244458);
-      place(this.roads);
-      stamp.position.y = 0.123;
-      stamp.scale.set(0.965, 0.025, 0.052);
-      color.setHex(0x65eed4);
-      place(this.roads);
-      stamp.position.copy(a).lerp(d, 0.752);
-      stamp.scale.set(0.159, 0.157, 0.225);
-      color.setHex(0xffb83c);
-      place(this.roads);
-    }
-    for (const mesh of [this.roads, this.corners]) {
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
-
-    for (const [id, v] of this.spans) {
-      if (!w.segments.has(id)) {
-        this.scene.remove(v.group);
-        v.mesh.geometry.dispose();
-        this.spans.delete(id);
-      }
-    }
-    for (const s of w.segments.values()) {
-      if (!s.span || this.spans.has(s.id)) continue;
-      const curve = spanCurve(s.path);
-      const group = new THREE.Group();
-      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.16, 12), spanMaterial(false));
-      const beads = makeBeads(6);
-      group.add(mesh, ...beads);
-      addSpanEnds(group, curve);
-      this.scene.add(group);
-      this.spans.set(s.id, { group, mesh, curve, beads, connectedAt: this.syncedVersion < 0 ? -10 : w.time });
-    }
-
-    const p = w.project;
-    const key = p ? `${p.from}:${p.to.q},${p.to.r}` : '';
-    if (this.project && this.project.key !== key) {
-      this.scene.remove(this.project.group);
-      this.project.mesh.geometry.dispose();
-      this.project.ghost.geometry.dispose();
-      this.project = null;
-    }
-    if (p && !this.project) {
-      const fromJ = w.junctions.get(p.from)!;
-      const curve = spanCurve(p.path.map((h, i) => (i === 0 ? fromJ : h)));
-      const geo = new THREE.TubeGeometry(curve, 72, 0.16, 12);
-      const mesh = new THREE.Mesh(geo, spanMaterial(false));
-      const ghost = new THREE.Mesh(geo.clone(), spanMaterial(true));
-      const beads = makeBeads(4);
-      const group = new THREE.Group();
-      group.add(ghost, mesh, ...beads);
-      addSpanEnds(group, curve);
-      this.scene.add(group);
-      this.project = { group, mesh, ghost, beads, curve, key };
-    }
+    this.streets.sync(w);
+    this.cables.sync(this.syncedVersion < 0);
 
     for (const [id, g] of this.junctions) {
       if (!w.junctions.has(id)) {
@@ -629,23 +325,13 @@ export class Renderer {
       g.userData.phase = Math.random() * 6;
       g.userData.lastPos = s.carrier.pos;
       g.userData.baseScale = s.span ? 1.35 : 1;
-      g.position.copy(this.segmentPoint(s, s.carrier.pos));
+      g.position.copy(this.cables.segmentPoint(s, s.carrier.pos));
       this.scene.add(g);
       this.carriers.set(s.id, g);
     }
   }
 
   // ---------------------------------------------------------- dynamics
-
-  private segmentPoint(s: Segment, pos: number): THREE.Vector3 {
-    const span = this.spans.get(s.id);
-    if (span) return span.curve.getPointAt(Math.min(1, Math.max(0, pos))).setY(0.04);
-    const t = pos * s.len;
-    const i = Math.min(s.len - 1, Math.floor(t));
-    const a = worldVec(s.path[i]);
-    const b = worldVec(s.path[i + 1]);
-    return a.lerp(b, t - i);
-  }
 
   riotElapsed = 0;
 
@@ -686,11 +372,7 @@ export class Renderer {
     this.town.update(w, t + substep, this.camera);
     this.network.update(w, this.overlay, this.focusBuilding, this.followItem, this.focusClient);
 
-    for (const p of this.patches) {
-      const tile = w.tile({ q: p.userData.q as number, r: p.userData.r as number });
-      if (tile) updatePatchGlyph(p, tile.wealth, t);
-    }
-
+    this.terrain.update(t);
     for (const [id, v] of this.buildings) this.animateBuilding(w.buildings.get(id)!, v, t);
 
     if (w.lost) {
@@ -703,23 +385,23 @@ export class Renderer {
     }
     this.syncCrew(t);
 
-    this.animateSpan(t);
+    this.cables.update(t);
 
     for (const [id, g] of this.carriers) {
       const s = w.segments.get(id)!;
       const c = s.carrier;
-      const pos = this.segmentPoint(s, c.pos);
+      const pos = this.cables.segmentPoint(s, c.pos);
       // Pace the gait by actual travel, including half speed and pause.
       const travel = Math.abs(c.pos - g.userData.lastPos) * s.len;
       g.userData.lastPos = c.pos;
       if (c.moving) {
-        g.userData.phase += travel * (s.express ? 5 : 9);
-        const ahead = this.segmentPoint(s, THREE.MathUtils.clamp(c.pos + (c.end ? 0.04 : -0.04), 0, 1));
+        g.userData.phase += travel * (s.express ? MOTION.expressStride : MOTION.regularStride);
+        const ahead = this.cables.segmentPoint(s, THREE.MathUtils.clamp(c.pos + (c.end ? 0.04 : -0.04), 0, 1));
         const dx = ahead.x - pos.x;
         const dz = ahead.z - pos.z;
         if (dx * dx + dz * dz > 1e-6) g.rotation.y = Math.atan2(dx, dz);
       }
-      const bob = c.moving ? Math.abs(Math.sin(g.userData.phase)) * 0.06 * CREW_SCALE : 0;
+      const bob = c.moving ? Math.abs(Math.sin(g.userData.phase)) * DIMENSIONS.crewBob * CREW_SCALE : 0;
       g.position.set(pos.x, pos.y + (s.span ? 0.023 * Math.sin(t * 3 + id) : bob), pos.z);
       pose(g, t, id, c.phone, c.moving && !s.span, c.sat, c.blocked > 0);
     }
@@ -767,9 +449,9 @@ export class Renderer {
     }
     if (g.userData.launch) g.userData.launch.visible = !!walk?.seg.span;
     if (walk) {
-      target.copy(this.segmentPoint(walk.seg, walk.t));
+      target.copy(this.cables.segmentPoint(walk.seg, walk.t));
       const forward = worker.path[worker.pathI] === walk.seg.a;
-      const ahead = this.segmentPoint(walk.seg, THREE.MathUtils.clamp(walk.t + (forward ? 0.04 : -0.04), 0, 1));
+      const ahead = this.cables.segmentPoint(walk.seg, THREE.MathUtils.clamp(walk.t + (forward ? 0.04 : -0.04), 0, 1));
       if (!walk.seg.span && Math.abs(walk.t - walk.seg.carrier.pos) * walk.seg.len < 0.52) {
         g.userData.waveUntil = t + 0.63;
         const carrier = this.carriers.get(walk.seg.id);
@@ -778,7 +460,7 @@ export class Renderer {
       const dx = ahead.x - target.x;
       const dz = ahead.z - target.z;
       if (dx * dx + dz * dz > 1e-6) g.rotation.y = Math.atan2(dx, dz);
-      const bob = Math.abs(Math.sin(t * 10 + worker.id)) * 0.06 * CREW_SCALE;
+      const bob = Math.abs(crewStride(t, worker.id)) * DIMENSIONS.crewBob * CREW_SCALE;
       target.y += bob;
     } else if (worker.state === 'job' && worker.job) {
       const job = this.world.buildings.get(worker.job);
@@ -801,43 +483,6 @@ export class Renderer {
       g.userData.placed = true;
     }
     pose(g, t, worker.id, worker.phone, worker.state === 'walk' && !walk?.seg.span, worker.sat);
-  }
-
-  private animateSpan(t: number): void {
-    const w = this.world;
-    for (const [id, v] of this.spans) {
-      const seg = w.segments.get(id);
-      const express = seg?.express;
-      const fouled = (seg?.foul ?? 0) > 0;
-      const elapsed = t - v.connectedAt;
-      const celebration = elapsed < 0 ? 0 : Math.max(0, 1 - elapsed / 4);
-      const mat = v.mesh.material as THREE.MeshLambertMaterial;
-      mat.color.setHex(fouled ? 0x5a6a78 : express ? 0xf8d964 : PALETTE.accent);
-      mat.emissiveIntensity = fouled ? 0.15 : 1 + celebration * (2 + Math.sin(t * 8) * 2);
-      v.beads.forEach((b, i) => {
-        const u = (t * (express ? 0.14 : 0.07) + i / v.beads.length) % 1;
-        b.position.copy(v.curve.getPointAt(u));
-        b.position.y = Math.max(-0.316, b.position.y + 0.16);
-        b.scale.setScalar(0.1 + Math.sin(t * 5 + i) * 0.025 + celebration * 0.1);
-        b.position.y += celebration * Math.abs(Math.sin(t * 5 + i));
-        b.visible = !fouled;
-      });
-    }
-    if (this.project && w.project) {
-      const geo = this.project.mesh.geometry;
-      const count = geo.index ? geo.index.count : 0;
-      const n = Math.floor((count * w.project.progress) / 6) * 6;
-      geo.setDrawRange(0, n);
-      this.project.ghost.geometry.setDrawRange(0, Infinity);
-      (this.project.ghost.material as THREE.MeshBasicMaterial).opacity = 0.12 + Math.sin(t * 2) * 0.05;
-      const prog = Math.max(0.02, w.project.progress);
-      this.project.beads.forEach((b, i) => {
-        const u = ((t * 0.08 + i / this.project!.beads.length) % 1) * prog;
-        b.position.copy(this.project!.curve.getPointAt(Math.min(0.999, u)));
-        b.position.y = Math.max(-0.316, b.position.y + 0.16);
-        b.visible = prog > 0.05;
-      });
-    }
   }
 
   private animateBuilding(b: Building, v: BuildingView, t: number): void {
@@ -897,7 +542,7 @@ export class Renderer {
       const c = s.carrier;
       if (!c.load.length) continue;
       const carrier = this.carriers.get(s.id);
-      const p = carrier?.position ?? this.segmentPoint(s, c.pos);
+      const p = carrier?.position ?? this.cables.segmentPoint(s, c.pos);
       const scale = carrier?.scale.x ?? CREW_SCALE;
       const cargoScale = Math.sqrt(CREW_SCALE);
       const lift = 0.96 * scale;
@@ -966,20 +611,4 @@ export class Renderer {
   draw(): void {
     this.gl.render(this.scene, this.camera);
   }
-}
-
-export function spanCurve(path: Hex[]): THREE.CatmullRomCurve3 {
-  const a = worldVec(path[0]);
-  const b = worldVec(path[path.length - 1]);
-  const pts: THREE.Vector3[] = [];
-  for (let i = 0; i <= 10; i++) {
-    const t = i / 10;
-    pts.push(
-      a
-        .clone()
-        .lerp(b, t)
-        .setY(0.18 - Math.sin(Math.PI * t) * 0.35),
-    );
-  }
-  return new THREE.CatmullRomCurve3(pts);
 }

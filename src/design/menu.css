@@ -1,0 +1,76 @@
+.desk .menu-play {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+}
+.desk .menu-play .row {
+  grid-column: 1 / -1;
+}
+.desk .health-card {
+  display: grid;
+  gap: var(--space-10);
+  margin: var(--space-8) 0 var(--space-14);
+  padding: var(--space-14);
+  background: var(--protection);
+  border-radius: var(--radius-16);
+}
+.desk .health-meters {
+  display: grid;
+  gap: var(--space-8);
+}
+.desk .health-meter {
+  display: grid;
+  gap: var(--space-4);
+  font-size: var(--font-12);
+  font-weight: var(--weight-650);
+  color: var(--detail);
+}
+.desk .health-meter i {
+  display: block;
+  height: 8px;
+  border-radius: var(--radius-99);
+  background: var(--progress);
+}
+.desk .health-meter.low i {
+  background: var(--burnt);
+}
+.desk .health-card > button {
+  background: var(--protection-action);
+  color: white;
+  min-height: 44px;
+}
+.desk .health-card > button:disabled {
+  background: var(--disabled);
+  color: var(--disabled-ink);
+}
+
+.desk .incident-focus {
+  padding: var(--space-12);
+  border-radius: var(--radius-18);
+  margin: var(--space-8) 0 var(--space-12);
+  color: var(--forecast-ink);
+  background: var(--forecast);
+}
+.desk .incident-focus.warning {
+  color: var(--warning-ink);
+  background: var(--warning);
+}
+.incident-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+  font-weight: var(--weight-800);
+}
+.desk .incident-focus :is(.outage, .forecast) {
+  background: var(--incident);
+  margin-top: var(--space-8);
+  border: 0;
+}
+.desk .incident-focus p {
+  margin: var(--space-6) 0 0;
+  color: inherit;
+}
+.desk .incident-focus h3 {
+  margin: var(--space-8) 0;
+  font-size: var(--font-13);
+}

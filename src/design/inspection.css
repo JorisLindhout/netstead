@@ -1,0 +1,70 @@
+.hud-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  align-items: stretch;
+}
+
+.inspect {
+  pointer-events: auto;
+  align-self: center;
+  width: min(440px, 100%);
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--space-12) var(--space-14);
+  font-size: var(--font-14);
+  max-height: 43dvh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+
+.inspect.hidden {
+  display: none;
+}
+
+.inspect-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--font-16);
+}
+
+.inspect-status {
+  margin-top: var(--space-4);
+  font-weight: var(--weight-600);
+}
+
+.inspect-blurb {
+  margin-top: var(--space-4);
+  color: var(--soft-ink);
+  font-size: var(--font-13);
+}
+
+.inspect-actions {
+  display: flex;
+  gap: var(--space-8);
+  margin-top: var(--space-10);
+}
+
+.inspect-actions button {
+  background: var(--accent);
+  border-radius: var(--radius-12);
+  padding: var(--space-10) var(--space-16);
+  font-weight: var(--weight-700);
+  min-height: 44px;
+}
+
+.inspect-actions button.soft {
+  background: rgba(201, 123, 90, 0.18);
+}
+
+.inspect .x {
+  background: transparent;
+  font-size: var(--font-24);
+  line-height: 1;
+  width: 44px;
+  height: 36px;
+  margin-right: -10px;
+}

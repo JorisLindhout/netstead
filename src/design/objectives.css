@@ -1,0 +1,226 @@
+.hint {
+  --hint-width: min(414px, 100% - 480px);
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--hint-width);
+  display: flex;
+  align-items: stretch;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius-20);
+  z-index: 2;
+  pointer-events: auto;
+  transition:
+    width var(--motion-resize) var(--motion-ease-panel),
+    border-radius var(--motion-panel) ease,
+    min-height var(--motion-panel) ease;
+}
+.hint.docked {
+  min-height: 40px;
+}
+.hint.collapsed {
+  /* Match .chip / Menu width (min-width: 52px), not a 40px circle. */
+  width: 52px;
+  min-width: 52px;
+  height: 40px;
+  border-radius: var(--radius-99);
+  align-items: center;
+  justify-content: center;
+}
+.goal-panel {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: stretch;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transform-origin: top center;
+  transition:
+    opacity var(--motion-fade) ease,
+    transform var(--motion-panel) var(--motion-ease-panel);
+}
+.hint.collapsed .goal-panel {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--hint-width);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px) scale(0.96);
+}
+.goal-dock {
+  display: grid;
+  position: relative;
+  width: 0;
+  height: 40px;
+  place-items: center;
+  color: var(--ink);
+  background: transparent;
+  flex-shrink: 0;
+  opacity: 0;
+  overflow: visible;
+  pointer-events: none;
+  transition:
+    width var(--motion-panel) var(--motion-ease-panel),
+    opacity var(--motion-appear) ease;
+}
+.hint.collapsed .goal-dock {
+  width: 52px;
+  opacity: 1;
+  pointer-events: auto;
+}
+.hint:not(.docked) .goal-dock {
+  display: none;
+}
+.goal-dock svg {
+  color: var(--objective);
+  display: block;
+}
+.goal-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-99);
+  background: var(--hardware-icon);
+  color: var(--white);
+  font-size: var(--font-10);
+  font-weight: var(--weight-800);
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 1px 2px var(--shadow-raised);
+  transform: scale(1);
+  transform-origin: center;
+}
+.goal-badge:not(.hidden) {
+  animation: goal-badge-in var(--motion-badge) var(--motion-ease-badge);
+}
+@keyframes goal-badge-in {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.hint.complete .goal-dock svg {
+  color: var(--caution);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint,
+  .goal-panel,
+  .goal-dock,
+  .goal-list,
+  .goal-badge:not(.hidden) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.goal,
+.goal-toggle {
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  background: transparent;
+}
+.goal {
+  padding: var(--space-10) 0 var(--space-10) var(--space-16);
+  gap: var(--space-12);
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+}
+.goal svg {
+  color: var(--objective);
+  flex-shrink: 0;
+}
+.goal-detail {
+  display: grid;
+  gap: var(--space-2);
+}
+.goal-text {
+  font-size: var(--font-14);
+  line-height: 1.2;
+  font-weight: var(--weight-800);
+}
+.goal-tip {
+  font-size: var(--font-12);
+  line-height: 1.32;
+  color: var(--soft-ink);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.goal-toggle {
+  width: 40px;
+  justify-content: center;
+}
+.hint.open .goal-toggle svg {
+  transform: rotate(180deg);
+}
+.hint.urgent {
+  background: var(--attention);
+}
+.hint.urgent .goal svg,
+.hint.urgent .goal-text {
+  color: var(--danger-deep);
+}
+.goal-list {
+  display: grid;
+  position: absolute;
+  top: calc(100% + 6px);
+  width: 100%;
+  max-height: min(50dvh, 370px);
+  padding: var(--space-8);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius-18);
+  overflow: auto;
+  touch-action: pan-y;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top center;
+  transition:
+    opacity var(--motion-fade) ease,
+    transform var(--motion-panel) var(--motion-ease-panel),
+    visibility var(--motion-panel);
+}
+.hint.open .goal-list {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+.goal-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  border-radius: var(--radius-12);
+  padding: 11px;
+  font-size: var(--font-13);
+  color: var(--ink);
+  font-weight: var(--weight-700);
+  background: transparent;
+}
+.goal-list button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.goal-list button > span {
+  width: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.goal-list button > svg:last-child {
+  margin-left: auto;
+}
+.goal-list button.next-goal {
+  background: var(--next-goal);
+}

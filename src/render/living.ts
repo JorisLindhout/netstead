@@ -1,3 +1,4 @@
+import { DIMENSIONS, MOTION, walkPhase } from '../design/scene';
 import * as T from 'three';
 import { toWorld } from '../hex';
 import type { Client } from '../sim/living';
@@ -214,9 +215,9 @@ export class LivingScene {
       const tint = load > 0.93 ? 0xff923e : load > 0.76 ? 0xffe576 : 0x4bfff0;
       const dir = this.direction.get(id) ?? 1;
       for (let k = 0; k < count; k++) {
-        const f = ((t * (s.express ? 1.15 : 0.82)) / s.len + k / count + id * 0.382) % 1;
+        const f = ((t * (s.express ? MOTION.express : MOTION.link)) / s.len + k / count + id * 0.382) % 1;
         const { x, z } = onLink(s, dir === 1 ? f : 1 - f);
-        this.lights.add(tint, x, 0.208, z, 0.068, 0.068, 0.068);
+        this.lights.add(tint, x, 0.208, z, DIMENSIONS.signalRadius, DIMENSIONS.signalRadius, DIMENSIONS.signalRadius);
       }
     }
     this.neighborhood.end();
@@ -250,8 +251,8 @@ export class LivingScene {
         -Math.atan2(dz, dx),
       );
     }
-    const f = ((t * 0.72) / d + c.id * 0.117) % 1;
-    this.lights.add(color, a.x + dx * f, 0.145, a.z + dz * f, 0.068, 0.066, 0.068);
+    const f = ((t * MOTION.lastMile) / d + c.id * 0.117) % 1;
+    this.lights.add(color, a.x + dx * f, 0.145, a.z + dz * f, DIMENSIONS.signalRadius, 0.066, DIMENSIONS.signalRadius);
     this.directionOf(c, w);
   }
 
@@ -273,14 +274,22 @@ export class LivingScene {
     // A changing rate times the town's age teleports everyone on service ticks.
     // Stable individual rhythms also survive culling, pauses and save restores.
     const seed = c.id * 1.73 + k * 2.61;
-    const phase = t * (0.51 + 0.07 * Math.sin(seed)) + seed;
-    const x = home.x + (builder ? 0.58 : Math.sin(phase) * 0.49);
+    const phase = walkPhase(t, seed);
+    const x = home.x + (builder ? 0.58 : Math.sin(phase) * DIMENSIONS.residentWalkRadius);
     const z = home.z + (builder ? 0.64 : 0.606 + 0.112 * k);
     const stride = builder ? 0 : Math.sin(phase * 11 + seed) * Math.cos(phase);
-    const y = 0.043 + stride * stride * 0.012;
+    const y = 0.043 + stride * stride * DIMENSIONS.residentBob;
     const p = this.people;
     for (const side of [-1, 1]) {
-      p.add(ink, x + side * (0.04 + stride * 0.038), 0.086 + Math.max(0, side * stride) * 0.024, z, 0.038, 0.042, 0.057);
+      p.add(
+        ink,
+        x + side * (0.04 + stride * 0.038),
+        0.086 + Math.max(0, side * stride) * 0.024,
+        z,
+        0.038,
+        0.042,
+        0.057,
+      );
       p.add(
         skin[i],
         x + side * 0.093,

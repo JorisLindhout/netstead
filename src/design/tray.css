@@ -1,0 +1,119 @@
+.hud-bottom {
+  align-items: center;
+  min-height: 0;
+}
+.diagnostics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  margin-top: var(--space-10);
+  font-size: var(--font-12);
+  font-weight: var(--weight-650);
+}
+.diagnostics > * {
+  padding: var(--space-7) var(--space-10);
+  border-radius: var(--radius-10);
+  background: var(--neutral);
+}
+.diagnostics button {
+  background: var(--mint-light);
+  color: var(--forest);
+  min-height: 38px;
+  font-weight: var(--weight-750);
+}
+
+.group-row,
+.tool-row {
+  width: fit-content;
+  max-width: 100%;
+  background: var(--panel);
+  padding: var(--space-6);
+  border-radius: var(--radius-22);
+  pointer-events: auto;
+  display: flex;
+  gap: var(--space-4);
+  box-shadow: var(--shadow);
+}
+.tool-row.hidden {
+  display: none;
+}
+[data-family='network'] {
+  --mark: var(--network-mark);
+}
+[data-family='power'] {
+  --mark: var(--power-mark);
+}
+[data-family='hardware'] {
+  --mark: var(--hardware-mark);
+}
+[data-family='users'] {
+  --mark: var(--crew-mark);
+}
+[data-family='cable'] {
+  --mark: var(--cable-mark);
+}
+.group,
+.tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-16);
+  gap: var(--space-8);
+  min-width: 0;
+  font-weight: var(--weight-750);
+  color: var(--ink);
+  background: transparent;
+  transition:
+    background var(--motion-button),
+    transform var(--motion-button);
+}
+.group {
+  padding: var(--space-7) 13px var(--space-7) var(--space-8);
+  font-size: var(--font-13);
+}
+.group-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-11);
+  background: var(--mark);
+  color: var(--ink);
+}
+.tool {
+  flex-direction: column;
+  padding: var(--space-9) var(--space-5);
+  width: 96px;
+  gap: var(--space-5);
+  font-size: var(--font-12);
+  line-height: 1.1;
+}
+.tool-cost {
+  color: var(--soft-ink);
+  font-size: var(--font-11);
+}
+.tool.done {
+  width: 64px;
+  background: var(--field-muted);
+}
+@media (hover: hover) {
+  .group:hover,
+  .tool:hover {
+    background: color-mix(in srgb, var(--mark) 45%, white);
+  }
+  .goal-list button:not(:disabled):hover,
+  .speed-chip:hover,
+  .uptime-pill:hover {
+    background: var(--hover);
+  }
+}
+.group.on,
+.tool.on {
+  color: white;
+  background: var(--ink);
+}
+.tool.on svg,
+.tool.on .tool-cost {
+  color: var(--mark);
+}
