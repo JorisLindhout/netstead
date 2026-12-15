@@ -61,7 +61,8 @@ function roadBedMaterial() {
           rock = max(rock, smoothstep(0.18, 0.06, length(f2 - c2)) * 0.85);
         }
         float clutter = max(rock, max(hole, pebble));
-        clutter *= mix(0.25, 1.0, warm) * (1.0 - 0.7 * cool);
+        // Dirt only — paved/Express stay clean so cell debris does not read as a waffle.
+        clutter *= warm * warm * (1.0 - cool);
         vec3 rockTint = diffuseColor.rgb * vec3(0.78, 0.74, 0.7);
         vec3 holeTint = diffuseColor.rgb * vec3(0.55, 0.48, 0.4);
         vec3 pebbleTint = diffuseColor.rgb * vec3(1.12, 1.08, 1.02);
