@@ -137,7 +137,6 @@ export class Roads {
         stamp.scale.set(SQRT3, DIMENSIONS.roadBed, width);
         stamp.rotation.y = -Math.atan2(p.z - a.z, p.x - a.x);
         place(this.beds);
-        const center = stamp.position.clone();
         const along = p.clone().sub(a).normalize();
         const shoulder = new THREE.Vector3(-along.z, 0, along.x);
         const fiberTint = s.express
@@ -156,21 +155,45 @@ export class Roads {
             : dense
               ? DIMENSIONS.denseFiberWidth
               : DIMENSIONS.fiberWidth;
+        // Pull fiber back only at interior bends; keep full run into Nodes.
+        const fiberThick = dense && !s.express && fiberGrade === 0 ? DIMENSIONS.denseFiberThick : DIMENSIONS.fiberThick;
+        const shoulderDist = width / 2 - 0.027;
+        const bendBack = 0.2;
+        const t0 = i > 1 ? bendBack : 0;
+        const t1 = i < s.path.length - 1 ? 1 - bendBack : 1;
+        const fiberMid = a.clone().lerp(p, (t0 + t1) * 0.5);
+        const fiberLen = Math.max(0.2, (t1 - t0) * SQRT3);
+        const edgeAngle = -Math.atan2(p.z - a.z, p.x - a.x);
         for (const side of s.express ? [-1, 1] : [1]) {
           color.setHex(fiberTint);
-          stamp.position.copy(center).addScaledVector(shoulder, side * (width / 2 - 0.027));
+          stamp.position.copy(fiberMid).addScaledVector(shoulder, side * shoulderDist);
           stamp.position.y = DIMENSIONS.fiberLift;
-          stamp.scale.set(
-            SQRT3,
-            dense && !s.express && fiberGrade === 0 ? DIMENSIONS.denseFiberThick : DIMENSIONS.fiberThick,
-            fiberWidth,
-          );
+          stamp.rotation.y = edgeAngle;
+          stamp.scale.set(fiberLen, fiberThick, fiberWidth);
           place(this.detail);
-          // One mid-edge collar per fiber. End stamps used to stick out through bends.
-          if (s.express || !dense || fiberGrade > 0) {
-            color.setHex(pigment.sleeve);
-            stamp.scale.set(0.14, 0.117, 0.13);
-            place(this.detail);
+        }
+        // Round elbow on the shoulder so bends do not show a square gap or stub.
+        if (i < s.path.length - 1) {
+          const next = worldVec(s.path[i + 1], DIMENSIONS.roadHeight);
+          const alongOut = next.clone().sub(p);
+          alongOut.y = 0;
+          if (alongOut.lengthSq() > 1e-8) {
+            alongOut.normalize();
+            const shoulderOut = new THREE.Vector3(-alongOut.z, 0, alongOut.x);
+            const turn = Math.abs(along.x * alongOut.x + along.z * alongOut.z);
+            if (turn < 0.985) {
+              for (const side of s.express ? [-1, 1] : [1]) {
+                const join = shoulder.clone().multiplyScalar(side).addScaledVector(shoulderOut, side);
+                if (join.lengthSq() < 1e-6) continue;
+                join.normalize();
+                color.setHex(fiberTint);
+                stamp.position.copy(p).addScaledVector(join, shoulderDist);
+                stamp.position.y = DIMENSIONS.fiberLift;
+                stamp.rotation.y = 0;
+                stamp.scale.set(fiberWidth * 1.35, fiberThick, fiberWidth * 1.35);
+                place(this.detail);
+              }
+            }
           }
         }
         color.setHex(bed);
