@@ -216,14 +216,15 @@ if (process.env.NETSTEAD_STRESS) {
     t.patch = null;
   }
   grid.patchTiles.length = 0;
-  for (let r = 1; r <= 15; r += 2) {
+  for (let r = 1; r <= 19; r += 2) {
     if (r > 1) assert.equal(grid.buildPath([r - 2, r - 1, r].map((r) => ({ q: 0, r }))), null);
-    for (let q = 1; q <= 25; q++) {
+    for (let q = 2; q <= 44; q += 2) {
       const h = { q, r: r - 1 };
-      assert.equal(grid.placeBuilding(q % 3 === 1 ? 'hotspot' : 'batteryWorks', h), null);
+      assert.equal(grid.placeBuilding(q % 6 === 2 ? 'hotspot' : 'batteryWorks', h), null);
       grid.rushBuild(grid.buildingAt(h)!);
       assert.equal(
         grid.buildPath([
+          { q: q - 2, r },
           { q: q - 1, r },
           { q, r },
         ]),
@@ -231,8 +232,11 @@ if (process.env.NETSTEAD_STRESS) {
       );
     }
   }
+  // Longer roads require a warm-up for crew to walk from their homes.
+  advance(grid, 60);
   const start = performance.now();
   advance(grid, 30);
+  assert(!grid.lost && grid.stats.jobs === 140);
   const elapsed = performance.now() - start;
   assert(grid.workers.size >= 200 && grid.stats.staffed === grid.stats.jobs);
   console.table([
