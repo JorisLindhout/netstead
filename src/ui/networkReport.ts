@@ -1,3 +1,5 @@
+import { NETWORK } from '../config/network';
+import { stat, emptyState, progressBar, warningBanner, tabButton } from './components';
 import { networkReportText } from '../content/en/networkReportText';
 import { clientStatus, buildingStatus } from '../content/en/glossary';
 import { causeLabel } from '../sim/events';
@@ -45,10 +47,6 @@ const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60))
 const countdown = (t: number) => clock(Math.ceil(Math.max(0, t)));
 const safe = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-function stat(value: string | number, caption: string) {
-  return `<span><b>${value}</b><small>${caption}</small></span>`;
-}
-
 function incidentCount(w: World) {
   const l = w.living;
   return l.faults.size + Number(!!l.nodeFault) + Number(!!l.blackout);
@@ -91,10 +89,7 @@ function notice(w: World) {
 
 export function reportTabs(tab: ReportTab, w: World) {
   return `<nav class="report-tabs" aria-label="${networkReportText.reportSections}">${Object.entries(tabs)
-    .map(
-      ([k, name]) =>
-        `<button data-id="tab-${k}" aria-pressed="${tab === k}">${name}${k === 'repairs' && notice(w) ? ' •' : ''}</button>`,
-    )
+    .map(([k, name]) => tabButton(k, name + (k === 'repairs' && notice(w) ? ' •' : ''), tab === k))
     .join('')}</nav>`;
 }
 
@@ -138,7 +133,7 @@ export function clientReport(w: World) {
     </label>
     <small>${networkReportText.priorityTip}</small>
     <h3>${networkReportText.clientsLeastSatisfiedFirst(all.length)}</h3>
-    ${rows || `<p>${networkReportText.settlementTip}</p>`}
+    ${rows || emptyState(networkReportText.settlementTip)}
     <button data-id="development" class="row">${networkReportText.showDevelopmentOpportunities}</button>`;
 }
 
@@ -147,7 +142,7 @@ export function incidentReport(w: World) {
     front = l.weather;
   const depots = [...w.buildings.values()].filter((b) => b.kind === 'depot' || b.kind === 'cableYard');
   const links = [...l.links]
-    .filter(([, s]) => s.capacity > 0 && s.load / s.capacity >= 0.85)
+    .filter(([, s]) => s.capacity > 0 && s.load / s.capacity >= NETWORK.busyThreshold)
     .sort((a, b) => b[1].load / b[1].capacity - a[1].load / a[1].capacity);
   const faults = [...l.faults.values()].sort((a, b) => Number(b.priority) - Number(a.priority));
   const warning = l.warning;
@@ -188,19 +183,17 @@ export function incidentReport(w: World) {
           return `<section class="desk-record outage">
         <button data-id="link:${f.segment}">${label} #${f.segment} ↗
           <small>${networkReportText.left(safe(causeLabel(f.cause)), coverage, countdown(f.remaining / repairRate(w, f)))}</small>
-          <progress max="${f.duration}" value="${Math.max(0, f.duration - f.remaining)}" aria-label="${networkReportText.repairProgress}"></progress>
+          ${progressBar(f.duration - f.remaining, f.duration, networkReportText.repairProgress)}
         </button>
         <button data-id="dispatch:${f.segment}" aria-pressed="${f.priority}">${f.priority ? networkReportText.first : networkReportText.prioritize}</button>
       </section>`;
         })
-        .join('') || `<p>${networkReportText.allLinksAreClear}</p>`
+        .join('') || emptyState(networkReportText.allLinksAreClear)
     }
 `;
   const primary = current?.section ?? 'forecast';
   const sections = { repairs, demand, forecast };
-  const focus = current
-    ? `<div class="incident-focus${current.warning ? ' warning' : ''}">${heading}${sections[primary]}</div>`
-    : forecast;
+  const focus = current ? warningBanner(heading + sections[primary], current.warning) : forecast;
   return `${focus}
     ${primary !== 'repairs' ? repairs : ''}
     <small>${networkReportText.repairTip}</small>
@@ -243,7 +236,7 @@ export function incidentReport(w: World) {
           ) => `<button class="row" data-id="inspect${b.id}">${BUILDINGS[b.kind].name} #${b.id} · ${safe(w.lands[b.land].name)} ↗
       <small>${b.working ? networkReportText.onDuty : b.state === 'active' ? networkReportText.idle : buildingStatus[b.state]}</small></button>`,
         )
-        .join('') || `<p>${networkReportText.noDepots}</p>`
+        .join('') || emptyState(networkReportText.noDepots)
     }
     <button class="row" data-id="maintenance">${networkReportText.showMaintenanceCoverage}</button>
     <h3>${networkReportText.busyRoutes(links.length)}</h3>
@@ -285,7 +278,7 @@ function trend(history: Report[], key: ChartKey, name: string, unit = '') {
 
 export function historyReport(w: World) {
   const history = w.living.history;
-  if (history.length < 2) return `<p>${networkReportText.historyEmpty}</p>`;
+  if (history.length < 2) return emptyState(networkReportText.historyEmpty);
   return (
     trend(history, 'population', networkReportText.population) +
     trend(history, 'online', networkReportText.residentsOnline) +

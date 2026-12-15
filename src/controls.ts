@@ -1,24 +1,17 @@
+import type { Incident } from './sim/events';
 import { controlsText } from './content/en/controlsText';
 import './controls.css';
 import type { ClientKind } from './sim/living';
-import {
-  awardReport,
-  clientReport,
-  historyReport,
-  incidentReport,
-  reportTabs,
-  serviceChip,
-  type ReportTab,
-} from './ui/networkReport';
 import type { Renderer } from './render/renderer';
 import type { World } from './sim/world';
-import { BUILDINGS, GOODS, GOOD_NAMES } from './defs';
+import { islandReport } from './ui/islandReport';
+import { settings } from './ui/settings';
 import { toWorld } from './hex';
 import { Soundscape } from './audio';
 import { dockIcons as icons } from './ui/icons';
-import { layers, modes, layerNames } from './content/en/layers';
-import { button } from './ui/components';
-import { healthBlock } from './ui/health';
+import { layers, layerNames } from './content/en/layers';
+import { button, iconButton, showDialog, tooltip } from './ui/components';
+import { serviceChip, type ReportTab } from './ui/networkReport';
 import { islandMap } from './ui/islandMap';
 
 const dockOrder = [
@@ -58,24 +51,18 @@ export function controls(
   const panel = document.createElement('dialog');
   panel.className = 'desk';
   document.body.append(dock, panel);
-  dock.innerHTML = dockOrder
-    .map(
-      ({ id, label, path }) =>
-        `<button data-id="${id}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`,
-    )
-    .join('');
-
+  dock.innerHTML = dockOrder.map(({ id, label, path }) => iconButton(id, label, path)).join('');
   const top = document.querySelector<HTMLElement>('.hud-top')!;
   const menuBtn = document.createElement('button');
   menuBtn.className = 'chip chip-btn menu-chip';
   menuBtn.dataset.id = 'menu';
-  menuBtn.title = controlsText.menu;
+  tooltip(menuBtn, controlsText.menu);
   menuBtn.setAttribute('aria-label', controlsText.menu);
   menuBtn.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons.menu}"/><circle cx="12" cy="12" r="3"/></svg>`;
   top.append(menuBtn);
 
-  let paused = false,
-    low = false;
+  let paused = false;
+  const { menu, select } = settings(w, r, audio, callbacks, show);
   const pause = dock.querySelector<HTMLButtonElement>('[data-id=pause]')!;
   function toggle() {
     paused = !paused;
@@ -85,57 +72,10 @@ export function controls(
     pause.querySelector('path')!.setAttribute('d', paused ? icons.play : icons.pause);
   }
   function show(title: string, body: string) {
-    panel.innerHTML =
-      `<header><h2>${title}</h2><button data-id="close" aria-label="${controlsText.close}">✕</button></header>` + body;
-    panel.setAttribute('aria-label', title);
-    if (!panel.open) panel.showModal();
-    panel.scrollTop = 0;
+    showDialog(panel, title, body, controlsText.close);
   }
-  function menu() {
-    show(
-      controlsText.island(w.seed),
-      `
-      <section class="menu-play">
-        ${button('speed', controlsText.speed(callbacks.speedLabel()))}
-        ${button('audio', audio.enabled ? controlsText.soundOn : controlsText.soundOff, audio.enabled)}
-        ${button('quality', low ? controlsText.graphicsLow : controlsText.graphicsHigh)}
-        ${button('report', controlsText.trendsConstruction, false, true)}
-      </section>
-      <section>${Object.entries(modes)
-        .map(([id, label]) => button(id, label, id === w.mode))
-        .join('')}
-      <small>${w.mode === 'cozy' ? controlsText.cozyDescription : w.mode === 'standard' ? controlsText.standardDescription : controlsText.challengeDescription}</small></section>
-      <section>${button('undo', controlsText.undo)}${button('redo', controlsText.redo)}${button('save', controlsText.saveNow)}
-      <small>${controlsText.undoHint}</small></section>
-      <section>${button('retry', controlsText.restartIsland)}${button('new', controlsText.newIsland)}${button('saved', controlsText.saves)}</section>
-      <small>${controlsText.shortcuts}</small>`,
-    );
-  }
-  let simMs = 0,
-    renderMs = 0;
-  const samples: { time: number; uptime: number; stock: number[]; produced: number[] }[] = [];
+  const { report, measure, sample } = islandReport(w, show, () => !paused && !panel.open);
   const updateServiceChip = serviceChip(top, w, report);
-  function report(tab: ReportTab = 'report') {
-    const pages = { customers: clientReport, repairs: incidentReport, history: historyReport, awards: awardReport };
-    if (tab !== 'report') return show(controlsText.networkReport, reportTabs(tab, w) + pages[tab](w));
-    const queue = [...w.buildings.values()]
-      .filter((b) => b.state === 'site' || b.state === 'upgrading')
-      .sort((a, b) => Number(b.priority) - Number(a.priority));
-    const first = samples[0];
-    const rows = GOODS.map((g, i) => {
-      const n = w.stock(g),
-        delta = n - (first?.stock[i] ?? n);
-      return `<section><span>${GOOD_NAMES[g]}<small>${controlsText.made(w.produced[g] - (first?.produced[i] ?? 0))}</small></span><b>${n} &nbsp; (${delta > 0 ? '+' : ''}${delta})</b></section>`;
-    }).join('');
-    show(
-      controlsText.islandReport,
-      reportTabs(tab, w) +
-        healthBlock(w) +
-        `<svg viewBox="0 0 304 58" width="100%"><path d="M2 28H302" stroke="#ded6c3" stroke-dasharray="4 4"/><polyline fill="none" stroke="#287368" stroke-linejoin="round" stroke-width="3" points="${samples.map((s, i) => [2 + (300 * i) / Math.max(1, samples.length - 1), 54 - s.uptime * 0.5].join(',')).join(' ')}"/></svg>
-      <h3>${controlsText.construction(queue.length)}</h3>${queue.map((b) => `<section>${button('inspect' + b.id, BUILDINGS[b.kind].name)} ${b.got}/${b.need} ${button('priority' + b.id, b.priority ? controlsText.first : controlsText.prioritize, b.priority)}</section>`).join('')}
-      <h3>${controlsText.stockTrend(Math.round(w.time - (first?.time ?? w.time)))}</h3>${rows}<small>${controlsText.frameTimes(simMs.toFixed(2), renderMs.toFixed(2))}</small>`,
-    );
-  }
   function focus(x: number, z: number) {
     r.followItem = null;
     r.target.set(x, 0, z);
@@ -153,24 +93,11 @@ export function controls(
     if (!id) return;
     if (id === 'pause') return toggle();
     if (id === 'menu') return menu();
-    if (id === 'speed') {
-      callbacks.cycleSpeed();
-      return menu();
-    }
+    if (select(id)) return;
     if (id === 'recover') {
       callbacks.recover();
       return refreshReport('report', '[data-id="recover"]');
     }
-    if (id === 'saved') {
-      const seeds = callbacks.list();
-      return show(
-        controlsText.savedIslands,
-        seeds.length
-          ? seeds.map((seed) => button('load' + seed, controlsText.island(seed), seed === w.seed, true)).join('')
-          : `<p>${controlsText.emptySaves}</p>`,
-      );
-    }
-    if (id.startsWith('load')) return callbacks.load(Number(id.slice(4)));
     if (id === 'map') return islandMap(w, r, panel, show, focus);
     if (id === 'report') return report();
     if (id.startsWith('tab-')) return report(id.slice(4) as ReportTab);
@@ -206,22 +133,6 @@ export function controls(
     if (id in layers) {
       r.overlay = id as keyof typeof layers;
       dock.querySelector('[data-id=layers]')!.classList.toggle('active', id !== 'none');
-    }
-    if (id === 'audio') {
-      audio.toggle();
-      return menu();
-    }
-    if (id === 'quality') {
-      low = !low;
-      r.setQuality(low ? 'low' : 'high');
-      return menu();
-    }
-    if (id === 'standard' || id === 'cozy' || id === 'challenge') {
-      if (w.mode !== id) {
-        w.mode = id;
-        w.riotAge = 0;
-      }
-      return menu();
     }
     if (id.startsWith('land')) {
       const p = toWorld(w.lands[Number(id.slice(4))].center);
@@ -269,12 +180,16 @@ export function controls(
   return {
     audio,
     openReport: report,
-    measure(sim: number, render: number) {
-      if (!paused && !panel.open) {
-        simMs += 0.05 * (sim - simMs);
-        renderMs += 0.05 * (render - renderMs);
+    onIncident(event: Incident) {
+      updateServiceChip();
+      // A queued incident may arrive while the user opens the report.
+      if (panel.open && panel.querySelector('[data-id="tab-repairs"][aria-pressed="true"]')) {
+        const target = panel.querySelector<HTMLButtonElement>('button:focus')?.dataset.id;
+        const affected = event.kind === 'linkDamaged' ? 'link:' + event.segment : 'weather';
+        refreshReport('repairs', '[data-id="' + (target ?? affected) + '"]');
       }
     },
+    measure,
     get paused() {
       return paused || panel.open;
     },
@@ -282,16 +197,7 @@ export function controls(
       dock.hidden = w.lost;
       menuBtn.hidden = w.lost;
       updateServiceChip();
-      if (samples.length && samples.at(-1)!.time > w.time) samples.length = 0;
-      if (!samples.length || w.time - samples.at(-1)!.time >= 5) {
-        samples.push({
-          time: w.time,
-          uptime: w.meters.uptime,
-          stock: GOODS.map((g) => w.stock(g)),
-          produced: GOODS.map((g) => w.produced[g]),
-        });
-        if (samples.length > 61) samples.shift();
-      }
+      sample();
       audio.update(w, r.target);
     },
   };
