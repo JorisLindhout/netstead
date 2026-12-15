@@ -6,7 +6,7 @@ export interface Hex {
 export const SQRT3 = Math.sqrt(3);
 
 /** Pointy-top axial directions. Index 5 (0,+1) is lower-right on screen: the door side. */
-export const DIRS: readonly Hex[] = [
+const DIRS: readonly Hex[] = [
   { q: 1, r: 0 },
   { q: 1, r: -1 },
   { q: 0, r: -1 },

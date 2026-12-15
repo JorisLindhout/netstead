@@ -1,6 +1,6 @@
 import type { Renderer } from './render/renderer';
 
-export interface GestureHandlers {
+interface GestureHandlers {
   tap(x: number, y: number): void;
   /** Return true to treat this one-finger drag as drawing instead of panning. */
   drawStart(x: number, y: number, snap: boolean): boolean;

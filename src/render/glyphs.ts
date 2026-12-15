@@ -66,7 +66,7 @@ export function makeShadow(size: number, y = 0.01): THREE.Mesh {
 const plateGeo = new THREE.CylinderGeometry(1, 1.04, 0.07, 40);
 const plateMats = new Map<Family, THREE.MeshLambertMaterial>();
 /** Color-code each building foundation by production family. */
-export function makePlate(family: Family, radius: number): THREE.Mesh {
+function makePlate(family: Family, radius: number): THREE.Mesh {
   let m = plateMats.get(family);
   if (!m) plateMats.set(family, (m = new THREE.MeshLambertMaterial({ color: FAMILY_COLORS[family] })));
   const plate = new THREE.Mesh(plateGeo, m);

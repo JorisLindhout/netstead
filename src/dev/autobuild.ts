@@ -3,7 +3,7 @@ import { BUILDINGS, TUNING, type BuildingKind } from '../defs';
 import { type Hex, distance, hkey, neighbors } from '../hex';
 import type { World } from '../sim/world';
 
-export type DemoStage = 'home' | 'span' | 'wide' | 'archipelago';
+type DemoStage = 'home' | 'span' | 'wide' | 'archipelago';
 
 export function autobuild(
   w: World,

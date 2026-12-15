@@ -11,8 +11,6 @@ import { MAINTENANCE } from '../config/network';
 import { WEATHER } from '../config/weather';
 import { DIFFICULTY } from '../config/difficulty';
 
-export { causeLabel };
-
 // Random rolls are keyed to the simulation second, never to the render rate.
 // Separate streams keep a spare repair or extra client from changing forecasts.
 function rolls(w: World, salt: number) {

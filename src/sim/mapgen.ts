@@ -27,7 +27,7 @@ export interface Tile {
   occ: Occ | null;
 }
 
-export type Occ =
+type Occ =
   | { kind: 'client'; id: number }
   | { kind: 'building'; id: number }
   | { kind: 'junction'; id: number }
@@ -44,7 +44,7 @@ export interface Land {
   timer: number;
 }
 
-export interface GeneratedMap {
+interface GeneratedMap {
   tiles: Map<number, Tile>;
   lands: Land[];
   hub: Hex;

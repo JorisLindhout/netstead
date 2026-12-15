@@ -2,7 +2,7 @@ import { healthText } from '../content/en/healthText';
 import { hudText } from '../content/en/hudText';
 import { el } from './components';
 import { toolInfo, type ToolId, GROUPS, ADVANCED } from './tools';
-export { toolInfo, type ToolId } from './tools';
+export { type ToolId } from './tools';
 import { lesson } from './guide';
 import { copy } from '../copy';
 import { BUILDINGS, type BuildingKind, TUNING } from '../defs';
@@ -20,7 +20,7 @@ import type { Meters, World } from '../sim/world';
 
 const METER_KEYS: (keyof Omit<Meters, 'uptime'>)[] = ['joy', 'power', 'flow', 'capacity'];
 
-export interface HudCallbacks {
+interface HudCallbacks {
   findSite(id: number): void;
   selectTool(id: ToolId): void;
   cycleSpeed(): void;

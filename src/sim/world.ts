@@ -14,7 +14,7 @@ import { type Hex, DOOR_DIR, add, adjacent, distance, eq, hkey, line, neighbors 
 import { SPECIALTY, specialtyLabel, generateMap, type Land, type Tile } from './mapgen';
 
 import type { WorldEvent } from './events';
-export type { Land, Tile, WorldEvent };
+export type { Tile };
 
 export interface Item {
   id: number;
@@ -34,7 +34,7 @@ export interface Junction {
   door: number | null;
 }
 
-export interface Carrier {
+interface Carrier {
   /** 0 at junction a, 1 at junction b. */
   pos: number;
   state: 'idle' | 'fetch' | 'carry';
@@ -102,7 +102,7 @@ export interface Worker {
   along: number;
 }
 
-export interface SpanProject {
+interface SpanProject {
   from: number;
   to: Hex;
   path: Hex[];
@@ -115,7 +115,7 @@ export interface SpanProject {
 }
 
 /** Materials and lay time for a Sea Cable of the given length. */
-export function spanNeeds(len: number): { copperNeed: number; hardwareNeed: number; workNeed: number } {
+function spanNeeds(len: number): { copperNeed: number; hardwareNeed: number; workNeed: number } {
   const extra = Math.max(0, len - TUNING.spanBaseLen);
   return {
     copperNeed: Math.max(4, Math.round(TUNING.spanCopper + extra * TUNING.spanCopperPerHex)),
