@@ -1,3 +1,5 @@
+import { galleryText as text } from './content/en/gallery';
+type Category = keyof typeof text.categories;
 import { signalGeometry } from './render/network';
 import { spanCurve, addSpanEnds } from './render/renderer';
 import * as T from 'three';
@@ -26,16 +28,18 @@ import { animate, type Activity } from './render/motion';
 import { box, ball, ink, brass, mint, teal } from './render/kit';
 import { CREW_SCALE, roles, pose } from './render/props';
 
-document.title = 'Netstead · Model gallery';
-document.body.innerHTML = `<canvas></canvas><header><div class="brand"><img src="/favicon.svg" alt="">Netstead <span>Model gallery</span></div>
-<a href="/">Return to game</a></header>
+document.title = 'Netstead · ' + text.title;
+document.body.innerHTML = `<canvas></canvas><header><div class="brand"><img src="/favicon.svg" alt="">Netstead <span>${text.title}</span></div>
+<a href="/">${text.home}</a></header>
 <section><nav></nav><aside>
-<select aria-label="Building activity">${['Working', 'Idle', 'Pit', 'Frame', 'Upgrade', 'Offline', 'Starved', 'Full', 'Congested'].map((s) => '<option>' + s + '</option>').join('')}</select>
-<select id="supply" aria-label="Resource abundance" hidden>
+<select aria-label="${text.activity}">${Object.entries(text.activities)
+  .map(([id, label]) => '<option value="' + id + '">' + label + '</option>')
+  .join('')}</select>
+<select id="supply" aria-label="${text.supply}" hidden>
 <option value="1">${PATCH_GRADE_NAMES.rich}</option><option value="0.55">${PATCH_GRADE_NAMES.okay}</option><option value="${PATCH_WEALTH_FLOOR}">${PATCH_GRADE_NAMES.thin}</option></select>
-<button id="play">Pause</button><button id="spin">Rotate</button><button id="actual">Game size</button>
-<button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="reset">Reset</button>
-</aside></section><p>Drag to turn and tilt · Ctrl + scroll to zoom · Select up to three to compare</p><main>Loading models…</main>`;
+<button id="play">${text.pause}</button><button id="spin">${text.rotate}</button><button id="actual">${text.size}</button>
+<button id="minus" aria-label="${text.out}">−</button><button id="plus" aria-label="${text.zoom}">+</button><button id="reset">${text.reset}</button>
+</aside></section><p>${text.hint}</p><main>${text.loading}</main>`;
 const canvas = document.querySelector('canvas')!,
   grid = document.querySelector('main')!;
 const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -46,7 +50,7 @@ key.position.set(-5, 10, 6);
 scene.add(new T.HemisphereLight(0xfffaff, 0xffdfc5, 1.78), key);
 await loadModels();
 interface Sample {
-  category: string;
+  category: Category;
   name: string;
   object: T.Object3D;
   tick: (t: number, state: Activity) => void;
@@ -55,7 +59,7 @@ interface Sample {
 }
 const models: Sample[] = [];
 function add(
-  category: string,
+  category: Category,
   name: string,
   object: T.Object3D,
   tick: Sample['tick'] = () => {},
@@ -76,8 +80,8 @@ for (const k of Object.keys(BUILDINGS) as BuildingKind[]) {
     );
   }
 }
-add('Network', 'Node', makeJunction(), undefined, 0.96, 0.11);
-add('Network', 'Cable launch', makeLaunch(), undefined, 1.55, -0.1);
+add('Network', text.node, makeJunction(), undefined, 0.96, 0.11);
+add('Network', text.launch, makeLaunch(), undefined, 1.55, -0.1);
 for (const express of [false, true]) {
   const row = new T.Group();
   box(row, express ? teal : 0xeebab0, 0, 0, 0, 1.732, 0.052, express ? 0.48 : 0.36);
@@ -96,7 +100,7 @@ for (const express of [false, true]) {
   row.add(light);
   add(
     'Network',
-    express ? 'Express Link' : 'Link',
+    express ? text.express : text.link,
     row,
     (t) => {
       const u = (t * (express ? 2 : 1)) % 1;
@@ -118,7 +122,7 @@ for (const express of [false, true]) {
   const pulse = ball(cable, brass, 0, 0, 0, 0.114);
   add(
     'Network',
-    'Sea Cable',
+    text.sea,
     cable,
     (t) => {
       pulse.position.copy(curve.getPointAt((t * 0.24) % 1));
@@ -132,7 +136,7 @@ for (const role of roles) {
   const g = makeCrew(role, models.length);
   add(
     'Crew',
-    role.charAt(0).toUpperCase() + role.slice(1),
+    text.roles[role],
     g,
     (t, state) =>
       pose(g, t, 0, state === 'Idle', state === 'Working', state === 'Starved' ? 0.1 : 1, state === 'Congested'),
@@ -177,9 +181,9 @@ function renderGrid() {
   nav.replaceChildren();
   grid.replaceChildren();
   cards = [];
-  for (const name of ['All', ...new Set(models.map((m) => m.category)), 'Compare']) {
+  for (const name of ['All', ...new Set(models.map((m) => m.category)), 'Compare'] as const) {
     const b = document.createElement('button');
-    b.textContent = name === 'Compare' ? 'Compare (' + selected.size + ')' : name;
+    b.textContent = name === 'Compare' ? text.categories.Compare + ' (' + selected.size + ')' : text.categories[name];
     b.disabled = name === 'Compare' && !selected.size;
     b.classList.toggle('active', filter === name);
     b.onclick = () => {
@@ -204,12 +208,11 @@ function renderGrid() {
       if (selected.has(model)) selected.delete(model);
       else if (selected.size < 3) selected.add(model);
       else {
-        document.querySelector('p')!.textContent = 'Remove one selected model before choosing another.';
+        document.querySelector('p')!.textContent = text.limit;
         return;
       }
       if (!selected.size && filter === 'Compare') filter = 'All';
-      document.querySelector('p')!.textContent =
-        'Drag to turn and tilt · Ctrl + scroll to zoom · Select up to three to compare';
+      document.querySelector('p')!.textContent = text.hint;
       renderGrid();
     };
     item.append(view, pick);
@@ -245,7 +248,7 @@ function renderGrid() {
 function sync() {
   button('spin').classList.toggle('active', spin);
   button('actual').classList.toggle('active', actual);
-  button('play').textContent = playing ? 'Pause' : 'Play';
+  button('play').textContent = playing ? text.pause : text.play;
 }
 function magnify(f: number) {
   actual = false;
@@ -282,12 +285,30 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
+let speed = 1;
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('animations')) {
+  const label = document.createElement('label');
+  const slider = document.createElement('input');
+  const value = document.createElement('output');
+  slider.type = 'range';
+  slider.min = '0.25';
+  slider.max = '3';
+  slider.step = '0.25';
+  slider.value = '1';
+  value.value = '1×';
+  slider.oninput = () => {
+    speed = slider.valueAsNumber;
+    value.value = speed + '×';
+  };
+  label.append(text.speed, slider, value);
+  document.querySelector('aside')!.append(label);
+}
 let last = performance.now(),
   time = 0;
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (playing) time += dt;
+  if (playing) time += dt * speed;
   if (spin) yaw += dt * 0.5;
   gl.setScissorTest(false);
   gl.clear();
