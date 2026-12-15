@@ -381,7 +381,16 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-new ResizeObserver(() => renderer.resize()).observe(canvas);
+function syncViewport() {
+  const height = window.visualViewport?.height ?? window.innerHeight;
+  document.documentElement.style.setProperty('--app-height', `${Math.round(height)}px`);
+  renderer.resize();
+}
+syncViewport();
+new ResizeObserver(syncViewport).observe(canvas);
+window.visualViewport?.addEventListener('resize', syncViewport);
+window.visualViewport?.addEventListener('scroll', syncViewport);
+window.addEventListener('orientationchange', () => requestAnimationFrame(syncViewport));
 
 // ------------------------------------------------------------ highlights
 

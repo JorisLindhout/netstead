@@ -1,7 +1,7 @@
 import { translucentOverlay, flatSurface, paintedSurface } from './materials';
 import { SCENE_PALETTES } from '../design/pigments';
 import * as THREE from 'three';
-import { keyOf, type Hex, toWorld } from '../hex';
+import { fromWorld, keyOf, type Hex, toWorld } from '../hex';
 import { mulberry32 } from '../rng';
 import type { World } from '../sim/world';
 import { makeShadow } from './glyphs';
@@ -32,6 +32,15 @@ export class Coast {
         const { x, z } = toWorld(t);
         return { x: x + rng() - 0.5, z: z + rng() - 0.5 };
       });
+    // Separate stream so open-ocean fill cannot reshuffle shore plants or wildlife.
+    const open = mulberry32(world.seed ^ 0x51a7e);
+    for (let i = 0; i < 520; i++) {
+      const x = (open() - 0.5) * 140;
+      const z = (open() - 0.5) * 140;
+      const tile = world.tile(fromWorld(x, z));
+      if (tile && tile.land >= 0) continue;
+      this.sea.push({ x, z });
+    }
     this.shoals = this.sea
       .slice()
       .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))

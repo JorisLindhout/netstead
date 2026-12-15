@@ -13,12 +13,17 @@
   box-sizing: border-box;
 }
 
+html {
+  height: 100%;
+  height: -webkit-fill-available;
+}
+
 html,
 body {
   margin: 0;
-  height: 100%;
   overflow: hidden;
   --dusk: 0;
+  --app-height: 100dvh;
   background: color-mix(in srgb, var(--water) calc((1 - var(--dusk)) * 100%), var(--night) calc(var(--dusk) * 100%));
   overscroll-behavior: none;
   touch-action: none;
@@ -27,11 +32,21 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The fixed wrapper fills the standalone viewport under both safe areas.
-   A canvas is a replaced element so inset alone won't stretch it. */
+body {
+  min-height: 100%;
+  min-height: var(--app-height);
+  min-height: -webkit-fill-available;
+}
+
+/* Fill the installed iOS viewport, including under the home indicator.
+   --app-height tracks visualViewport when the OS resizes after launch. */
 .map-viewport {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--app-height);
+  min-height: -webkit-fill-available;
 }
 
 #game {

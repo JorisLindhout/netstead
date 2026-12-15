@@ -81,6 +81,10 @@ Reviewed the original maintenance checklist and the earlier project conversation
 - Incidents feed achievement tracking on the simulation clock and independent repair rendering, weather audio, report and notification listeners after the tick. Repair mesh allocation stays in the original scene order.
 - The stress-enabled suite passed, including 140 staffed jobs, ten matching snapshots and a 3,620-second first campaign win. The final build totals 273,056 gzip bytes. Chromium passed all twelve exact screenshot comparisons, all studio views, portrait and landscape pinch, pan and cancel, button reachability, report text layout and the riot ending. The construction test passed for pit, frame, completion and tier upgrade using shipped models. No device or deployment claims beyond the local checks above.
 
+## Installed iOS viewport · 2026-12-15
+
+Map viewport height tracks `visualViewport` via `--app-height` so the canvas fills under the home indicator in standalone mode. Open-ocean swell uses a separate seeded stream past the tile grid so portrait framing keeps wave marks across the water. Local Chromium screenshots refreshed for the added swell. Confirm on a physical installed iPhone. No deployment.
+
 ## Consolidation complete · 2026-12-15
 
 Closed the four remaining maintenance gaps on top of the uncommitted closing pass. Zero intentional gameplay or visual change.

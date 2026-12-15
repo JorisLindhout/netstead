@@ -14,7 +14,7 @@ The game loads `src/style.css` and `src/controls.css`. The model gallery loads `
 
 ### Layout checks
 
-Keep the full-bleed map in its fixed wrapper. Safe-area padding applies to controls. The camera uses the measured canvas dimensions for both projection and hit testing.
+Keep the full-bleed map in its fixed wrapper, sized with `--app-height` from `visualViewport` so installed iOS builds fill under the home indicator. Safe-area padding applies to controls. The camera uses the measured canvas dimensions for both projection and hit testing. Open-ocean swell marks extend past the tile grid so portrait framing does not show a hard water edge.
 
 The general HUD media rules live in `responsive.css`. Local exceptions live beside the component, including short landscape layouts, dialogs and the residents counter. CSS custom properties cannot define media query conditions, so match existing numeric thresholds. Test near 800px width and 500px height and at narrow phone widths down to 320px. Check the guide folded and expanded, a tray with all its tools, a loss warning and the longest resident count. Check pointer picking after resizing and the installed iOS viewport separately when available.
 
