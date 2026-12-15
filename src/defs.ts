@@ -208,7 +208,7 @@ export const TUNING = {
   spanCopper: 6,
   spanHardware: 8,
   spanWork: 40,
-  /** Extra copper / hardware / lay seconds per hex beyond a short Harbor crossing. */
+  /** Extra copper / hardware / lay seconds per hex beyond a short Bin Key crossing. */
   spanCopperPerHex: 0.55,
   spanHardwarePerHex: 0.7,
   spanWorkPerHex: 4,

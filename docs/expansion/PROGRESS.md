@@ -44,3 +44,6 @@ Replaced the fixed pan rectangle with the loaded land extents plus two tile spac
 
 ## Special demand events removed
 Cut the five per-type demand events (New game release, Business conference, Holiday arrivals, Cup final, Film festival) from the simulation, the Incidents report and the service check. The evening rush is the only remaining demand surge. Saves made mid-event load normally and the leftover field is ignored. On 2026-12-14 typecheck, expansion, sim and build passed. The standard campaign still first wins at 3,620s and now holds all goals for 420 of the 900 following samples, up from 399. The Incidents report was not rechecked in a browser. No deployment.
+
+## Island Key names
+Renamed the five islands to Boot Key, Bin Key, Lumen Key, Codec Key and Gain Key (home, deposits, solar, content, geothermal). Specialties and map layout are unchanged. Updated player copy and README. Existing saves keep whatever names they already stored. On 2026-12-14 typecheck, expansion, sim and build passed. Weather toasts were not rechecked in a browser. No deployment.

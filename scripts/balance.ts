@@ -61,7 +61,7 @@ writeFileSync(
 <p>Scripted placement with accelerated construction. One sample per simulation second. Averages exclude missing milestones.</p>
 <p>Mean observed duration ${average('seconds')}s · Power ${average('power')}s · Streams ${average('streams')}s · Crossing ${average('cable')}s · Blocked carriers ${average('blocked')}</p>
 <label><input type=checkbox onchange="document.querySelectorAll('tr.pass').forEach(r=>r.hidden=this.checked)"> Only show failures</label>
-<table><thead><tr><th>Seed<th>Seconds<th>Power<th>Streams<th>Harbor<th>Uptime<th>Most starved<th>Result</thead>
+<table><thead><tr><th>Seed<th>Seconds<th>Power<th>Streams<th>Bin Key<th>Uptime<th>Most starved<th>Result</thead>
 ${rows.map((r) => `<tr class="${r.issue ? 'fail' : 'pass'}"><td>${r.seed}<td>${r.seconds}<td>${r.power || '—'}<td>${r.streams || '—'}<td>${r.cable || '—'}<td><meter value="${r.uptime}" max=100></meter> ${r.uptime}%<td>${r.starved}<td>${r.issue || 'OK'}</tr>`).join('')}</table>`,
 );
 console.log(passed + '/' + count + ' passed. Open reports/balance.html');

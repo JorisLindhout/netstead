@@ -287,7 +287,7 @@ export const copy = {
     layingSpan: (copper: number, copperNeed: number, hw: number, hwNeed: number, pct: string) =>
       `Laying the Sea Cable — Copper ${copper}/${copperNeed}, Hardware ${hw}/${hwNeed}, ${pct}.`,
     dragSpan: 'Pick the Sea Cable tool and drag from a shore Node across the sea to the far island.',
-    humming: 'Home is humming. Lay a Sea Cable when you want a bigger crew and more work.',
+    humming: 'Boot Key is humming. Lay a Sea Cable when you want a bigger crew and more work.',
     readySpan: 'Build a Copper Mine near a Copper Reef, then link it to a Cable Yard.',
     farEmpty: 'The new island has empty buildings. Link a Crew House to the empty workplaces.',
     farStreams: 'Get Streams across the Sea Cable so far-side crew can scroll on break.',

@@ -66,15 +66,15 @@ function makeShape(rng: Rng, center: Hex, radiusHexes: number): LandShape {
 export function generateMap(seed: number): GeneratedMap {
   const rng = mulberry32(seed);
   const homeCenter: Hex = { q: 0, r: 0 };
-  // Harbor stays the short first crossing.
+  // Bin Key stays the short first crossing.
   const farCenter: Hex = { q: 19, r: -3 - Math.floor(rng() * 2) };
   const shapes = [makeShape(rng, homeCenter, 6.0), makeShape(rng, farCenter, 6.6)];
 
-  // Medium gaps for Sunreach / Mosaic; Cinder is the long, foul-prone crossing.
+  // Medium gaps for Lumen / Codec; Gain Key is the long, foul-prone crossing.
   const outposts = [
-    { center: { q: 10, r: -26 }, name: 'Sunreach', specialty: 'Solar' },
-    { center: { q: 4, r: 22 }, name: 'Mosaic', specialty: 'Content' },
-    { center: { q: 42, r: 10 }, name: 'Cinder', specialty: 'Geothermal' },
+    { center: { q: 10, r: -26 }, name: 'Lumen Key', specialty: 'Solar' },
+    { center: { q: 4, r: 22 }, name: 'Codec Key', specialty: 'Content' },
+    { center: { q: 42, r: 10 }, name: 'Gain Key', specialty: 'Geothermal' },
   ];
   // Keep the original two islands stable for bookmarked seeds.
   const outerRng = mulberry32(seed ^ 0x64726565);
@@ -110,7 +110,7 @@ export function generateMap(seed: number): GeneratedMap {
 
   const lands: Land[] = [
     {
-      name: 'Home',
+      name: 'Boot Key',
       specialty: 'Balanced',
       id: 0,
       center: homeCenter,
@@ -120,7 +120,7 @@ export function generateMap(seed: number): GeneratedMap {
       timer: 0,
     },
     {
-      name: 'Harbor',
+      name: 'Bin Key',
       specialty: 'Rich deposits',
       id: 1,
       center: farCenter,
@@ -178,7 +178,7 @@ export function generateMap(seed: number): GeneratedMap {
     }
   };
 
-  // Home: okay vs thin so you learn to read the land. Far island holds the fat patches.
+  // Boot Key: okay vs thin so you learn to read the land. Bin Key holds the fat patches.
   placeNeighborSpots(0, 3);
   placePatches(0, 'shell', true, [0.46], farCenter);
   placePatches(0, 'spring', false, [0.6, 0.34]);

@@ -7,9 +7,9 @@ A browser settlement game about keeping a little internet archipelago online. Bu
 Use Node 20.19+ or 22.12+ and run `npm ci`, then `npm run dev`. Open [Netstead](http://localhost:5287/). For a loopback-only server use `npm run dev -- --host 127.0.0.1`.
 
 - [Guided first island](http://localhost:5287/?demo=guide&seed=7)
-- [Home production](http://localhost:5287/?demo=home&seed=7)
+- [Boot Key production](http://localhost:5287/?demo=home&seed=7)
 - [First crossing](http://localhost:5287/?demo=span&seed=7)
-- [Harbor settlement](http://localhost:5287/?demo=wide&seed=7)
+- [Bin Key settlement](http://localhost:5287/?demo=wide&seed=7)
 - [All five islands](http://localhost:5287/?demo=archipelago&seed=7)
 
 These development scenarios skip construction time and never autosave. Normal sessions save in this browser every 20 seconds, when the tab is hidden, and on leaving. Open the menu to switch saves, restart the current seed or generate a new one. The bare URL resumes the most recently saved island, or starts a new one if there is no save. Use `?seed=123` for a specific map. Storage is local to the browser and origin. Clearing site data erases progress.
@@ -29,7 +29,7 @@ Building geometry lives in src/render/architecture.ts, crew and cargo in props.t
 3. Add Crew Houses for more crew. Place a Sand Sifter by a Sand Dune, then Glassworks and a Hardware Factory to replenish Hardware.
 4. Connect a Recording Studio near an Idea Pool, an Editing Suite and a Broadcast Studio to feed the crew Streams.
 5. Place a Copper Mine by a Copper Reef and connect a Cable Yard. Drag a Sea Cable from a connected shore Node over open sea to a vacant landing. Longer crossings cost more Copper and Hardware.
-6. Build a backup route, serve three islands, then connect all five. Finish with 50 residents online and at least 90% each for Health and Service. Sunreach makes Solar Panels 50% faster, Mosaic makes the Content chain 50% faster, and Cinder gives Power Stations 50% more Power. Harbor has rich deposits.
+6. Build a backup route, serve three islands, then connect all five. Finish with 50 residents online and at least 90% each for Health and Service. Lumen Key makes Solar Panels 50% faster, Codec Key makes the Content chain 50% faster, and Gain Key gives Power Stations 50% more Power. Bin Key has rich deposits.
 
 The first crossing unlocks the Data Center, Cooling Tower, Research Lab, Recycling Center, Satellite Station and Fiber Factory. Check their descriptions in the tool tray. A powered Satellite Station halves the chance that a long Sea Cable fouls.
 
