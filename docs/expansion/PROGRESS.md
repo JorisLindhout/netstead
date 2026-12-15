@@ -51,3 +51,6 @@ Renamed the five islands to Boot Key, Bin Key, Lumen Key, Codec Key and Gain Key
 ## Maintenance baseline · 2026-12-15
 
 Captured ten deterministic state comparisons and a historical outage save from 68dbffa. Simulation and expansion checks passed on the reference. Browser comparison and save validation pending.
+
+### Save compatibility
+Schema 1 preserves existing keys and reads unversioned settlements. Save checks passed for the original outage fixture, invalid input, replay, recovery, quota and restart. All ten simulation digests match. A full storage quota can prevent retaining a backup.

@@ -1,8 +1,13 @@
+import { MAINTENANCE } from './config/network';
+import { storageText } from './content/en/storage';
+import { encode, restore } from './persistence/codec';
 import { researchWeather } from './sim/weather';
-import { protectionCost, newLiving, type ClientKind } from './sim/living';
-import { World } from './sim/world';
+import { protectionCost, type ClientKind } from './sim/living';
+import type { World } from './sim/world';
 import type { BuildingKind } from './defs';
 import type { Hex } from './hex';
+
+export { encode, restore };
 
 export type Command =
   | { type: 'place'; kind: BuildingKind; at: Hex }
@@ -24,10 +29,10 @@ function apply(w: World, c: Command): string | null {
       return null;
     case 'preventive': {
       const price = protectionCost(w.living);
-      if (w.living.protectedUntil > w.time) return 'Maintenance already active.';
-      if (w.living.balance < price) return 'Need ' + price + ' credits for preventive maintenance.';
+      if (w.living.protectedUntil > w.time) return storageText.maintenanceActive;
+      if (w.living.balance < price) return storageText.maintenanceCost(price);
       w.living.balance -= price;
-      w.living.protectedUntil = w.time + 180;
+      w.living.protectedUntil = w.time + MAINTENANCE.duration;
       return null;
     }
     case 'classPriority':
@@ -35,13 +40,13 @@ function apply(w: World, c: Command): string | null {
       return null;
     case 'clientPriority': {
       const client = w.living.clients.get(c.id);
-      if (!client) return 'Client unavailable';
+      if (!client) return storageText.missingClient;
       client.priority = !client.priority;
       return null;
     }
     case 'faultPriority': {
       const fault = w.living.faults.get(c.id);
-      if (!fault) return 'Repair complete';
+      if (!fault) return storageText.repairComplete;
       fault.priority = !fault.priority;
       return null;
     }
@@ -58,11 +63,11 @@ function apply(w: World, c: Command): string | null {
     case 'span':
       return w.commissionSpan(c.from, c.to);
     case 'recover':
-      return w.recover() ? null : 'Emergency supplies are recharging.';
+      return w.recover() ? null : storageText.recharging;
     case 'cargo':
     case 'express': {
       const s = w.segments.get(c.id);
-      if (!s) return 'Link unavailable';
+      if (!s) return storageText.missingLink;
       if (c.type === 'express') return w.upgradeLink(s);
       w.cycleCargo(s);
       return null;
@@ -71,48 +76,13 @@ function apply(w: World, c: Command): string | null {
     case 'upgrade':
     case 'priority': {
       const b = w.buildings.get(c.id);
-      if (!b) return 'Building unavailable';
+      if (!b) return storageText.missingBuilding;
       if (c.type === 'upgrade') return w.upgrade(b);
       if (c.type === 'cache') w.cycleCache(b);
       else w.prioritize(b);
       return null;
     }
   }
-}
-
-// Store maps in insertion order so tie-breaking stays deterministic after reload.
-export function encode(world: World) {
-  return JSON.stringify(world, (k, v) => {
-    if (k === 'patchTiles' || k === 'events') return undefined;
-    if (v instanceof Map) return { entriesMap: [...v] };
-    if (v instanceof Set) return { entriesSet: [...v] };
-    if (v === Infinity) return { infinity: true };
-    return v;
-  });
-}
-
-export function restore(world: World, data: string) {
-  const state = JSON.parse(data, (_, v) =>
-    v?.entriesMap ? new Map(v.entriesMap) : v?.entriesSet ? new Set(v.entriesSet) : v?.infinity ? Infinity : v,
-  );
-  if (!(state.tiles instanceof Map && state.buildings instanceof Map && state.seed === world.seed))
-    throw Error('Invalid settlement');
-  const version = Math.max(world.version, state.version) + 1;
-  Object.assign(world, state, {
-    living: state.living
-      ? { ...newLiving(), ...state.living }
-      : {
-          ...newLiving(),
-          nextGrowth: state.time + 25,
-          nextWeather: state.time + 200,
-          nextFault: state.time + 155,
-          nextReport: state.time + 10,
-        },
-    events: [],
-    patchTiles: [...state.tiles.values()].filter((t) => t.patch),
-    version,
-    routedVersion: state.routedVersion === state.version ? version : -1,
-  });
 }
 
 // Rewind the entire economy with the order, including already dispatched items.

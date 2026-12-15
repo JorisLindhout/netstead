@@ -1,3 +1,4 @@
+import { storageText } from './content/en/storage';
 import { mainText } from './content/en/mainText';
 import { acquisition } from './sim/growth';
 import { BUILDINGS, type BuildingKind } from './defs';
@@ -152,6 +153,7 @@ desk = controls(world, renderer, {
 
 let saveWarning = island.failed;
 if (island.failed) hud.toast(mainText.localSaveError);
+else if (island.recovered) hud.toast(storageText.recovered);
 function autosave() {
   if (world.lost || island.demo || saveWarning) return;
   if (!island.save()) {
