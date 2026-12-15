@@ -1,3 +1,4 @@
+import { checkSurfaces, checkTouch } from './browser-interactions.mjs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { PNG } from 'pngjs';
@@ -16,6 +17,7 @@ const server = await createServer({
 });
 let browser;
 const errors = [];
+let offlineReference;
 try {
   await server.listen();
   browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
@@ -116,6 +118,84 @@ try {
         if (ref.data.readUInt32BE(i) !== actual.data.readUInt32BE(i)) pixels++;
       if (pixels) errors.push(name + ': ' + pixels + ' pixels differ');
     }
+    if (!process.env.GAME_ROOT) {
+      const issues = await page.evaluate(() => {
+        const failures = [];
+        const canvas = document.querySelector('#game').getBoundingClientRect();
+        if (canvas.left !== 0 || canvas.top !== 0) failures.push('canvas offset');
+        const modal = document.querySelector('dialog[open]') ?? document;
+        const dock = modal.querySelector('.hint.collapsed .goal-dock');
+        if (dock) {
+          if (!modal.querySelector('.goal-panel').inert) failures.push('collapsed objectives still focusable');
+          dock.click();
+          // Inspect the fully opened layout, after the compact 52px width has transitioned.
+          for (const animation of document.getAnimations()) if (animation instanceof CSSTransition) animation.finish();
+          if (modal.querySelector('.goal-panel').inert) failures.push('opened objectives still inert');
+        }
+        for (const button of modal.querySelectorAll('button:not(:disabled)')) {
+          const box = button.getBoundingClientRect();
+          if (
+            button.closest('[inert]') ||
+            !box.width ||
+            !box.height ||
+            getComputedStyle(button).visibility === 'hidden'
+          )
+            continue;
+          if (!(
+            button.textContent.trim() ||
+            button.title ||
+            button.ariaLabel ||
+            button.hasAttribute('aria-labelledby')
+          ))
+            failures.push('unnamed ' + button.className);
+          if (button.tabIndex < 0) failures.push('unfocusable ' + button.className);
+          if (button.scrollWidth > button.clientWidth + 1 && getComputedStyle(button).textOverflow !== 'ellipsis')
+            failures.push('overflow ' + button.className + ' ' + button.scrollWidth + '/' + button.clientWidth);
+        }
+        const { world: w, renderer: r } = window.netstead;
+        return {
+          failures,
+          clients: w.living.clients.size,
+          faults: w.living.faults.size,
+          weather: w.living.weather?.kind,
+          guide: w.living.guideStep,
+          online: w.living.online,
+          calls: r.gl.info.render.calls,
+        };
+      });
+      errors.push(...issues.failures.map((f) => name + ': ' + f));
+      await checkSurfaces(page, name, errors);
+      if (name === 'guide' || name === 'repair') await checkTouch(page);
+      if (name === 'guide') assert.equal(issues.guide, 0);
+      if (name === 'village') assert(issues.clients > 0);
+      if (name === 'storm') assert.equal(issues.weather, 'storm');
+      if (name === 'redundancy' || name === 'outage') {
+        assert(issues.faults > 0);
+        if (name === 'outage') offlineReference = issues.online;
+        else assert(issues.online > offlineReference, 'No residents benefited from the bypass');
+      }
+      if (name === 'riot') {
+        const end = await page.evaluate(() => {
+          const { world: w, renderer: r } = window.netstead;
+          r.draw = () => {};
+          for (let i = 0; i < 120; i++) window.step(100);
+          return w.lost && r.riotElapsed >= 5 && document.activeElement.matches('.end-retry');
+        });
+        assert(end, 'Riot did not reach a focused restart action');
+      }
+      if (name === 'repair') {
+        const camera = await page.evaluate(() => {
+          const { renderer: r } = window.netstead;
+          const start = r.target.x;
+          r.panBy(1, 0);
+          document.querySelector('.dock [data-id="pause"]').click();
+          const t = window.netstead.world.time;
+          window.step(100);
+          return start !== r.target.x && window.netstead.world.time === t;
+        });
+        assert(camera, 'Landscape camera or pause failed');
+      }
+    }
     if (name === 'archipelago') {
       const failures = await page.evaluate(() => {
         const { renderer: r, world: w } = window.netstead;
@@ -172,6 +252,23 @@ try {
         assert.equal(await page.textContent('#play'), 'Play');
       } else {
         await page.waitForSelector('article');
+        if (name === 'design') {
+          await page.locator('article [data-id="audio"]').click();
+          assert.equal(await page.locator('article [data-id="audio"]').getAttribute('aria-pressed'), 'true');
+          await page.locator('article [data-id="saves"]').click();
+          await page.locator('article dialog[open] [data-id="close"]').click();
+          assert.equal(await page.locator('article dialog[open]').count(), 0);
+        }
+        if (name === 'balance') {
+          assert.equal(await page.locator('table').count(), 3);
+          await page.fill('input', 'hospital');
+          assert.equal(await page.locator('tbody tr:visible').count(), 1);
+        }
+        if (name === 'copy') {
+          assert.equal(await page.locator('article').filter({ hasText: '=>' }).count(), 0);
+          await page.fill('input', 'simulation.messages.restored');
+          assert.equal(await page.locator('article:visible').count(), 1);
+        }
         await page.fill('input', '__no_matches__');
         assert.equal(await page.locator('article:visible').count(), 0);
       }
