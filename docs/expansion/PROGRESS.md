@@ -47,3 +47,7 @@ Cut the five per-type demand events (New game release, Business conference, Holi
 
 ## Island Key names
 Renamed the five islands to Boot Key, Bin Key, Lumen Key, Codec Key and Gain Key (home, deposits, solar, content, geothermal). Specialties and map layout are unchanged. Updated player copy and README. Existing saves keep whatever names they already stored. On 2026-12-14 typecheck, expansion, sim and build passed. Weather toasts were not rechecked in a browser. No deployment.
+
+## Maintenance baseline · 2026-12-15
+
+Captured ten deterministic state comparisons and a historical outage save from 68dbffa. Simulation and expansion checks passed on the reference. Browser comparison and save validation pending.

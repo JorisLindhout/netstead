@@ -1,0 +1,4 @@
+{
+  "entry": ["src/entry.ts", "scripts/*.{ts,mjs}", "vite.config.ts", "eslint.config.mjs"],
+  "project": ["src/**/*.ts", "scripts/*.{ts,mjs}"]
+}

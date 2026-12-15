@@ -1,0 +1,6 @@
+dist
+public
+reports
+node_modules
+package-lock.json
+scripts/fixtures

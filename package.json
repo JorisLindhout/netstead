@@ -11,15 +11,26 @@
     "sim": "node --import tsx scripts/sim-check.ts",
     "export-models": "node --import tsx scripts/export-models.ts",
     "balance": "node --import tsx scripts/balance.ts",
-    "expansion": "node --import tsx scripts/service-check.ts && node --import tsx scripts/town-check.ts && node --import tsx scripts/guide-check.ts && node --import tsx scripts/weather-check.ts && node --import tsx scripts/reliability-check.ts && node --import tsx scripts/campaign-check.ts"
+    "expansion": "node --import tsx scripts/service-check.ts && node --import tsx scripts/town-check.ts && node --import tsx scripts/guide-check.ts && node --import tsx scripts/weather-check.ts && node --import tsx scripts/reliability-check.ts && node --import tsx scripts/campaign-check.ts",
+    "parity": "node --import tsx scripts/parity-check.ts",
+    "browser": "node scripts/browser-check.mjs",
+    "lint": "eslint src scripts",
+    "format:check": "prettier --check src scripts",
+    "deadcode": "knip"
   },
   "dependencies": {
     "three": "^0.186.1"
   },
   "devDependencies": {
     "@types/three": "^0.186.0",
+    "eslint": "^9.39.5",
+    "knip": "^5.64.1",
+    "playwright": "^1.63.0",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.9.6",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.1",
     "vite": "^8.3.3"
   }
 }
