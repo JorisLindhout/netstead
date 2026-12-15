@@ -61,8 +61,7 @@ function roadBedMaterial() {
           rock = max(rock, smoothstep(0.18, 0.06, length(f2 - c2)) * 0.85);
         }
         float clutter = max(rock, max(hole, pebble));
-        // Dirt only — paved/Express stay clean so cell debris does not read as a waffle.
-        clutter *= warm * warm * (1.0 - cool);
+        clutter *= mix(0.25, 1.0, warm) * (1.0 - 0.7 * cool);
         vec3 rockTint = diffuseColor.rgb * vec3(0.78, 0.74, 0.7);
         vec3 holeTint = diffuseColor.rgb * vec3(0.55, 0.48, 0.4);
         vec3 pebbleTint = diffuseColor.rgb * vec3(1.12, 1.08, 1.02);
@@ -79,6 +78,7 @@ export class Roads {
   private beds: THREE.InstancedMesh;
   private corners: THREE.InstancedMesh;
   private detail: THREE.InstancedMesh;
+  private joints: THREE.InstancedMesh;
 
   constructor(scene: THREE.Scene, world: World) {
     const bedMaterial = roadBedMaterial();
@@ -88,12 +88,17 @@ export class Roads {
     this.beds = new THREE.InstancedMesh(SHARED.box, bedMaterial, landCount * 24);
     this.corners = new THREE.InstancedMesh(SHARED.cyl, bedMaterial, world.tiles.size);
     this.detail = new THREE.InstancedMesh(SHARED.box, detailMaterial, landCount * 24);
-    this.beds.frustumCulled = this.corners.frustumCulled = this.detail.frustumCulled = false;
-    scene.add(this.beds, this.corners, this.detail);
+    this.joints = new THREE.InstancedMesh(SHARED.cyl, detailMaterial, landCount * 4);
+    this.beds.frustumCulled =
+      this.corners.frustumCulled =
+      this.detail.frustumCulled =
+      this.joints.frustumCulled =
+        false;
+    scene.add(this.beds, this.corners, this.detail, this.joints);
   }
 
   sync(w: World) {
-    this.beds.count = this.corners.count = this.detail.count = 0;
+    this.beds.count = this.corners.count = this.detail.count = this.joints.count = 0;
     const stamp = new THREE.Object3D();
     const color = new THREE.Color();
     const place = (mesh: THREE.InstancedMesh) => {
@@ -156,17 +161,43 @@ export class Roads {
             : dense
               ? DIMENSIONS.denseFiberWidth
               : DIMENSIONS.fiberWidth;
-        // Overlap fiber past the hex ends so bends stay continuous (no sleeve stubs, no miter gap).
+        // Fiber runs edge-to-edge; round joints cover bends so corners do not open or stub.
         const fiberThick = dense && !s.express && fiberGrade === 0 ? DIMENSIONS.denseFiberThick : DIMENSIONS.fiberThick;
         const shoulderDist = width / 2 - 0.027;
-        const fiberLen = SQRT3 + fiberWidth * 1.85;
+        const fiberLen = SQRT3 + fiberWidth * 0.25;
         for (const side of s.express ? [-1, 1] : [1]) {
           color.setHex(fiberTint);
-          stamp.position.copy(a).lerp(p, 0.5).addScaledVector(shoulder, side * shoulderDist);
+          stamp.position
+            .copy(a)
+            .lerp(p, 0.5)
+            .addScaledVector(shoulder, side * shoulderDist);
           stamp.position.y = DIMENSIONS.fiberLift;
           stamp.rotation.y = -Math.atan2(p.z - a.z, p.x - a.x);
           stamp.scale.set(fiberLen, fiberThick, fiberWidth);
           place(this.detail);
+        }
+        if (i < s.path.length - 1) {
+          const next = worldVec(s.path[i + 1], DIMENSIONS.roadHeight);
+          const alongOut = next.clone().sub(p);
+          alongOut.y = 0;
+          if (alongOut.lengthSq() > 1e-8) {
+            alongOut.normalize();
+            const turn = along.x * alongOut.x + along.z * alongOut.z;
+            if (turn < 0.98) {
+              const shoulderOut = new THREE.Vector3(-alongOut.z, 0, alongOut.x);
+              for (const side of s.express ? [-1, 1] : [1]) {
+                const join = shoulder.clone().multiplyScalar(side).addScaledVector(shoulderOut, side);
+                if (join.lengthSq() < 1e-6) continue;
+                join.normalize();
+                color.setHex(fiberTint);
+                stamp.position.copy(p).addScaledVector(join, shoulderDist);
+                stamp.position.y = DIMENSIONS.fiberLift;
+                stamp.rotation.set(0, 0, 0);
+                stamp.scale.set(fiberWidth * 0.72, fiberThick * 1.08, fiberWidth * 0.72);
+                place(this.joints);
+              }
+            }
+          }
         }
         color.setHex(bed);
       }
@@ -190,7 +221,7 @@ export class Roads {
       color.setHex(pigment.doorSocket);
       place(this.detail);
     }
-    for (const mesh of [this.beds, this.corners, this.detail]) {
+    for (const mesh of [this.beds, this.corners, this.detail, this.joints]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
