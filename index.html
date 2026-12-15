@@ -2,23 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Google tag (gtag.js) — skipped on localhost or when id is empty -->
+    <!-- Google Tag Manager — skipped on localhost -->
     <script>
       (function () {
         var host = location.hostname;
         if (host === 'localhost' || host === '127.0.0.1') return;
-        var id = '';
-        if (!id) return;
+        var id = 'GTM-K27L8TDP';
         window.dataLayer = window.dataLayer || [];
-        function gtag() {
-          dataLayer.push(arguments);
-        }
-        window.gtag = gtag;
-        gtag('js', new Date());
-        gtag('config', id);
+        window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
         var el = document.createElement('script');
         el.async = true;
-        el.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+        el.src = 'https://www.googletagmanager.com/gtm.js?id=' + id;
         document.head.appendChild(el);
       })();
     </script>
