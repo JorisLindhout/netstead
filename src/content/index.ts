@@ -1,3 +1,6 @@
+import * as simulation from './en/simulation';
+import { storageText } from './en/storage';
+import { galleryText } from './en/gallery';
 import { copy } from '../copy';
 import { lessons } from './en/onboarding';
 import { clientStatus, buildingStatus } from './en/glossary';
@@ -15,6 +18,9 @@ import { objectivesText } from './en/objectivesText';
 
 /** Tooling entry point. Runtime modules import just their own domain. */
 export const en = {
+  simulation,
+  storageText,
+  galleryText,
   copy,
   lessons,
   clientStatus,

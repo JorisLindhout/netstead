@@ -58,3 +58,66 @@ i {
   height: 40px;
   border-radius: 50%;
 }
+h2 {
+  grid-column: 1/-1;
+  margin: 18px 0 0;
+}
+article i {
+  font-style: normal;
+  display: grid;
+  place-items: center;
+}
+.motion-sample {
+  background: var(--forest);
+  transition: transform 0.45s;
+}
+article:hover .motion-sample {
+  transform: translateX(-24px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-sample {
+    transition: none;
+  }
+}
+.comparison {
+  grid-column: 1/-1;
+  overflow: auto;
+  max-height: 420px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+caption {
+  text-align: left;
+  font-size: 18px;
+  font-weight: 750;
+  margin-bottom: 12px;
+}
+td,
+th {
+  padding: 10px;
+  white-space: nowrap;
+  border-bottom: 1px solid #d4e4da;
+}
+th:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: #fffaef;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  background: #fffaef;
+  color: var(--forest);
+  font-size: 14px;
+}
+thead th:first-child {
+  z-index: 1;
+}
+tbody tr:hover td {
+  background: #eaf3ec;
+}
