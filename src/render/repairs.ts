@@ -63,6 +63,19 @@ export function onLink(s: Segment, u: number): Point {
   return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
 }
 
+/** Path sample with heading so fiber bolts can ride the shoulder. */
+export function onLinkPose(s: Segment, u: number): Point & { angle: number } {
+  const i = Math.min(s.len - 1, Math.floor(u * s.len));
+  const a = toWorld(s.path[s.span ? 0 : i]);
+  const b = toWorld(s.path[s.span ? s.len : i + 1]);
+  const f = s.span ? u : u * s.len - i;
+  return {
+    x: a.x + (b.x - a.x) * f,
+    z: a.z + (b.z - a.z) * f,
+    angle: Math.atan2(b.z - a.z, b.x - a.x),
+  };
+}
+
 // Find the nearest accessible side without touching delivery caches in the simulation.
 function approach(w: World, door: number | undefined, target: Segment) {
   if (door !== undefined) {

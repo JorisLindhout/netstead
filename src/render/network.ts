@@ -1,11 +1,12 @@
 import { GROWTH } from '../config/clients';
 import { SCENE_PALETTES } from '../design/pigments';
-import { MOTION, ILLUMINATION } from '../design/scene';
+import { ILLUMINATION } from '../design/scene';
 import * as THREE from 'three';
 import { BUILDINGS, TUNING } from '../defs';
 import { toWorld, type Hex } from '../hex';
 import type { Segment, World } from '../sim/world';
 import { suitability } from '../sim/growth';
+import { digitalGrade, roadGrade } from '../sim/wear';
 
 const pigment = SCENE_PALETTES.network;
 
@@ -27,8 +28,14 @@ const good = pigment.good;
 const warn = pigment.warn;
 const highlight = pigment.highlight;
 const idle = pigment.idle;
-// One tapered, colored strip per active fiber. Local +X points downstream.
-export function signalGeometry() {
+/** Tapered bolt strip. Local +X points downstream. Pass grayscale for instance tint. */
+export function signalGeometry(
+  colors: {
+    pulseTail: readonly number[];
+    pulseBody: readonly number[];
+    pulseHead: readonly number[];
+  } = ILLUMINATION,
+) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute(
     'position',
@@ -37,13 +44,20 @@ export function signalGeometry() {
   geo.setAttribute(
     'color',
     new THREE.Float32BufferAttribute(
-      [...ILLUMINATION.pulseTail, ...ILLUMINATION.pulseBody, ...ILLUMINATION.pulseBody, ...ILLUMINATION.pulseHead],
+      [...colors.pulseTail, ...colors.pulseBody, ...colors.pulseBody, ...colors.pulseHead],
       3,
     ),
   );
   geo.setIndex([0, 2, 1, 1, 2, 3]);
   return geo;
 }
+
+/** Neutral luminance for multiplying with per-instance load tints. */
+export const SIGNAL_TINT = {
+  pulseTail: [0.22, 0.22, 0.22],
+  pulseBody: [0.78, 0.78, 0.78],
+  pulseHead: [1, 1, 1],
+} as const;
 
 function status(level: number): number {
   return level < 0.5 ? warn : level < 0.85 ? highlight : good;
@@ -96,10 +110,9 @@ function suppliers(world: World, selected: number | null, cargo: number | null) 
   return { doors, segments };
 }
 
-/** One draw call per overlay, one for all animated link pulses. */
+/** One draw call for map overlays. Digital load bolts live in LivingScene. */
 export class Network {
   private layer: THREE.InstancedMesh;
-  private pulses: THREE.InstancedMesh;
   private pose = new THREE.Object3D();
   private color = new THREE.Color();
   private lastKey = '';
@@ -110,18 +123,11 @@ export class Network {
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.84, depthWrite: true, depthFunc: THREE.LessDepth }),
       capacity * 3,
     );
-    this.pulses = new THREE.InstancedMesh(
-      signalGeometry(),
-      new THREE.MeshBasicMaterial({ vertexColors: true }),
-      capacity * 3,
-    );
-    for (const mesh of [this.layer, this.pulses]) {
-      mesh.count = 0;
-      mesh.renderOrder = 2;
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      scene.add(mesh);
-    }
+    this.layer.count = 0;
+    this.layer.renderOrder = 2;
+    this.layer.frustumCulled = false;
+    this.layer.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(this.layer);
   }
 
   private stamp(color: number, x: number, z: number, y: number, rx: number, rz: number, angle = 0) {
@@ -205,35 +211,6 @@ export class Network {
   }
 
   update(world: World, view: Overlay, focus: number | null, cargo: number | null, clientId: number | null = null) {
-    this.pulses.count = 0;
-    for (const s of world.segments.values()) {
-      const c = s.carrier;
-      if (!c.load.length || !c.moving || s.span) continue;
-      const progress = (world.time * MOTION.cargo + s.id * 0.45) % s.len;
-      const d = c.end ? progress : s.len - progress;
-      const i = Math.min(s.len - 1, Math.floor(d));
-      const a = toWorld(s.path[i]),
-        b = toWorld(s.path[i + 1]);
-      const angle = Math.atan2(b.z - a.z, b.x - a.x);
-      const offset = s.express ? 0.213 : 0.153;
-      const u = d - i;
-      this.pose.position.set(
-        a.x + (b.x - a.x) * u - Math.sin(angle) * offset,
-        0.153,
-        a.z + (b.z - a.z) * u + Math.cos(angle) * offset,
-      );
-      this.pose.rotation.y = -angle + (c.end ? 0 : Math.PI);
-      this.pose.scale.setScalar(Math.min(1, u * 5, (1 - u) * 5));
-      this.pose.updateMatrix();
-      this.pulses.setMatrixAt(this.pulses.count++, this.pose.matrix);
-    }
-    this.pose.rotation.y = 0;
-    if (this.pulses.count) {
-      this.pulses.instanceMatrix.clearUpdateRanges();
-      this.pulses.instanceMatrix.addUpdateRange(0, this.pulses.count * 16);
-      this.pulses.instanceMatrix.needsUpdate = true;
-    }
-
     if (world.lost) clientId = null;
     if (cargo !== null) {
       view = 'supply';
@@ -298,8 +275,9 @@ export class Network {
           this.trace(s, stats.redundant ? good : highlight);
         } else {
           const used = stats.capacity > 0 ? Math.min(1, stats.load / stats.capacity) : 0;
-          const color = used >= 0.95 ? warn : used >= 0.75 ? highlight : used > 0 ? good : idle;
-          this.trace(s, color, 0.13 + 0.26 * used);
+          const grade = digitalGrade(s.digitalWear);
+          const color = used >= 0.95 ? warn : used >= 0.75 ? highlight : used > 0 || grade > 0 ? good : idle;
+          this.trace(s, color, 0.13 + 0.26 * used + 0.04 * grade);
         }
       }
     } else if (view === 'coverage') {
@@ -329,8 +307,17 @@ export class Network {
       }
       for (const s of world.segments.values()) {
         if (routes && !routes.segments.has(s.id)) continue;
-        const tint = routes ? highlight : s.carrier.blocked > 0 ? warn : s.carrier.moving ? good : idle;
-        this.trace(s, tint);
+        const grade = roadGrade(s.roadWear);
+        const tint = routes
+          ? highlight
+          : s.carrier.blocked > 0
+            ? warn
+            : s.carrier.moving
+              ? good
+              : grade > 0
+                ? highlight
+                : idle;
+        this.trace(s, tint, routes ? 0.33 : 0.14 + 0.1 * grade);
       }
       for (const j of world.junctions.values()) {
         if (routes && !routes.doors.has(j.id)) continue;

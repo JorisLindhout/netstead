@@ -12,7 +12,10 @@ import { Instances } from './instances';
 import { brass, ink, milk, coral, mint, teal, plum } from './kit';
 import { flatSurface, paintedSurface } from './materials';
 import { Neighborhood, survey } from './neighborhood';
-import { onLink, RepairView } from './repairs';
+import { onLink, onLinkPose, RepairView } from './repairs';
+import { signalGeometry, SIGNAL_TINT } from './network';
+import { WEAR } from '../config/wear';
+import { digitalGrade } from '../sim/wear';
 
 const pigment = SCENE_PALETTES.living;
 
@@ -84,6 +87,7 @@ export class LivingScene {
   private readonly people: Instances;
   private readonly lights: Instances;
   private readonly cables: Instances;
+  private readonly bolts: Instances;
   private readonly weather: WeatherView;
   private readonly neighborhood: Neighborhood;
   private readonly frustum = new T.Frustum();
@@ -96,6 +100,12 @@ export class LivingScene {
     this.people = new Instances(scene, sphere, paintedSurface(), 512);
     this.lights = new Instances(scene, sphere, flatSurface(), 256);
     this.cables = new Instances(scene, new T.BoxGeometry(), flatSurface(), 128);
+    this.bolts = new Instances(
+      scene,
+      signalGeometry(SIGNAL_TINT),
+      new T.MeshBasicMaterial({ vertexColors: true }),
+      256,
+    );
     this.weather = new WeatherView(scene);
     this.neighborhood = new Neighborhood(scene);
   }
@@ -136,6 +146,7 @@ export class LivingScene {
     this.people.begin();
     this.lights.begin();
     this.cables.begin();
+    this.bolts.begin();
     this.direction.clear();
     const fault = l.nodeFault && w.junctions.get(l.nodeFault.node);
     const blackout = l.blackout && w.buildings.get(l.blackout.building);
@@ -240,19 +251,36 @@ export class LivingScene {
       const s = w.segments.get(id);
       if (!s || !(stats.load > 0) || s.foul > 0 || l.faults.has(id)) continue;
       const load = stats.load / stats.capacity;
-      const count = Math.max(1, Math.round(s.len * (0.16 + load * 0.36)));
+      const density = WEAR.boltDensity[digitalGrade(s.digitalWear)];
+      const count = Math.max(1, Math.round(s.len * (0.16 + load * 0.36) * density));
       const tint = load > 0.93 ? pigment.overloaded : load > 0.76 ? pigment.busy : pigment.flowing;
       const dir = this.direction.get(id) ?? 1;
+      // Digital load rides the fiber shoulder; freight is the walking carrier alone.
+      const offset = s.span ? 0 : s.express ? 0.213 : 0.153;
       for (let k = 0; k < count; k++) {
         const f = ((t * (s.express ? MOTION.express : MOTION.link)) / s.len + k / count + id * 0.382) % 1;
-        const { x, z } = onLink(s, dir === 1 ? f : 1 - f);
-        this.lights.add(tint, x, 0.208, z, DIMENSIONS.signalRadius, DIMENSIONS.signalRadius, DIMENSIONS.signalRadius);
+        const travel = dir === 1 ? f : 1 - f;
+        const { x, z, angle } = onLinkPose(s, travel);
+        const scale = Math.min(1, travel * 5, (1 - travel) * 5);
+        this.bolts.add(
+          tint,
+          x - Math.sin(angle) * offset,
+          0.153,
+          z + Math.cos(angle) * offset,
+          scale,
+          scale,
+          scale,
+          0,
+          -angle + (dir === 1 ? 0 : Math.PI),
+          0,
+        );
       }
     }
     this.neighborhood.end();
     this.people.end();
     this.lights.end();
     this.cables.end();
+    this.bolts.end();
   }
 
   private lastMile(c: Client, w: World, t: number) {

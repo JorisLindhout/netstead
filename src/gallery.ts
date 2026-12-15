@@ -108,7 +108,15 @@ for (const express of [false, true]) {
     n.position.x = s * 0.866;
     row.add(n);
   }
-  const light = new T.Mesh(signalGeometry(), new T.MeshBasicMaterial({ vertexColors: true }));
+  // Digital load bolt on the fiber shoulder (freight is walkers only in play).
+  const light = new T.Mesh(
+    signalGeometry({
+      pulseTail: [0.07, 0.29, 0.29],
+      pulseBody: [0.29, 1, 0.94],
+      pulseHead: [0.74, 1, 0.96],
+    }),
+    new T.MeshBasicMaterial({ vertexColors: true }),
+  );
   light.position.set(0, 0.153, express ? 0.213 : 0.153);
   row.add(light);
   add(
