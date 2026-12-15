@@ -1,3 +1,4 @@
+import { paintedSurface } from './materials';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -38,7 +39,7 @@ export function piece(
   ry = 0,
   rz = 0,
 ) {
-  const m = new T.Mesh(forms[form], new T.MeshLambertMaterial({ color: c }));
+  const m = new T.Mesh(forms[form], paintedSurface(c));
   m.position.set(x, y, z);
   m.scale.set(w, h, d);
   m.rotation.set(rx, ry, rz);

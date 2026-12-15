@@ -1,26 +1,25 @@
+import type { GameMessage } from './messages';
 import type { World, Segment, Junction, Building } from './world';
 import type { Hex } from '../hex';
 import { BUILDINGS, TUNING } from '../defs';
-import { copy } from '../copy';
-import { messages } from '../content/en/simulation';
 import { reclaim } from './growth';
 import { arrive, vanish, nearestStore, storeSpace, spawnItem } from './logistics';
 import { sendHome, rehome } from './workforce';
 
-export function clearLink(world: World, id: number): string | null {
+export function clearLink(world: World, id: number): GameMessage | null {
   const link = world.segments.get(id);
-  if (!link || link.span) return copy.place.nothingToClear;
+  if (!link || link.span) return 'nothingToClear';
   removeSegment(world, link);
   return null;
 }
 
-export function demolishAt(world: World, h: Hex): string | null {
+export function demolishAt(world: World, h: Hex): GameMessage | null {
   const t = world.tile(h);
-  if (!t?.occ) return copy.place.nothingToClear;
+  if (!t?.occ) return 'nothingToClear';
   if (t.occ.kind === 'client') return reclaim(world, t);
   if (t.occ.kind === 'building') {
     const b = world.buildings.get(t.occ.id)!;
-    if (b.kind === 'hub') return copy.place.hubStays(BUILDINGS[b.kind].name);
+    if (b.kind === 'hub') return { id: 'hubStays', building: b.kind };
     removeBuilding(world, b);
     return null;
   }
@@ -31,7 +30,7 @@ export function demolishAt(world: World, h: Hex): string | null {
   const j = world.junctions.get(t.occ.id)!;
   if (j.door != null) {
     const b = world.buildings.get(j.door);
-    if (b && b.kind === 'hub') return copy.place.hubDoor(BUILDINGS[b.kind].name);
+    if (b && b.kind === 'hub') return { id: 'hubDoor', building: b.kind };
   }
   if (world.project?.from === j.id) world.project = null;
   removeJunction(world, j);
@@ -91,7 +90,7 @@ function removeBuilding(world: World, b: Building): void {
     if (cache && refund) {
       const n = Math.min(refund, storeSpace(cache));
       for (let i = 0; i < n; ++i) spawnItem(world, recycler, 'hardware', cache);
-      world.events.push({ type: 'toast', text: messages.recycled(n) });
+      world.events.push({ type: 'toast', message: { id: 'recycled', count: n } });
     }
   }
   world.buildings.delete(b.id);

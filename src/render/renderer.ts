@@ -1,3 +1,5 @@
+import { translucentOverlay } from './materials';
+import { SCENE_PALETTES } from '../design/pigments';
 import { sceneFrame, smoothStepWeight } from '../design/animation';
 import { LivingScene } from './living';
 import { walkout } from './walkout';
@@ -29,6 +31,8 @@ import { Terrain } from './terrain';
 import { worldVec } from './coordinates';
 export { addSpanEnds, spanCurve } from './seaCables';
 
+const pigment = SCENE_PALETTES.renderer;
+
 const CAM_DIR = new THREE.Vector3(0, 1, 0.78).normalize();
 
 export class Renderer {
@@ -45,7 +49,12 @@ export class Renderer {
   followItem: number | null = null;
   private readonly cargoRing = new THREE.Mesh(
     SHARED.thinRing,
-    new THREE.MeshBasicMaterial({ color: 0xfff8c3, transparent: true, depthTest: false, depthWrite: false }),
+    new THREE.MeshBasicMaterial({
+      color: pigment.trackedCargo,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
   );
   private readonly coast: Coast;
   private readonly network: Network;
@@ -101,12 +110,7 @@ export class Renderer {
     this.scene.add(this.preview);
 
     const hlGeo = new THREE.CircleGeometry(0.7, 28).rotateX(-Math.PI / 2);
-    const hlMat = new THREE.MeshBasicMaterial({
-      color: PALETTE.accent,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    });
+    const hlMat = translucentOverlay(0.28, { color: PALETTE.accent });
     this.highlight = new THREE.InstancedMesh(hlGeo, hlMat, world.tiles.size);
     this.highlight.count = 0;
     this.highlight.frustumCulled = false;
@@ -217,11 +221,11 @@ export class Renderer {
     }
     for (const { m, base } of g.mats) {
       if (ok) m.color.copy(base);
-      else m.color.setHex(0xe14e3d);
+      else m.color.setHex(pigment.blockedBlueprint);
     }
     g.root.visible = true;
     g.root.position.copy(worldVec(h, 0.17));
-    this.ghostDoor.position.copy(worldVec(add(h, DOOR_DIR), 0.12));
+    this.ghostDoor.position.copy(worldVec(add(h, DOOR_DIR), DIMENSIONS.terminalHeight));
   }
 
   setHighlight(hexes: Hex[]): void {
@@ -240,7 +244,7 @@ export class Renderer {
     this.coast.preview(this.world, hexes);
     if (hexes.length === 0) return;
     const mat = this.previewMat;
-    mat.color.setHex(ok ? (span ? PALETTE.accent : PALETTE.ink) : 0xff6450);
+    mat.color.setHex(ok ? (span ? PALETTE.accent : PALETTE.ink) : pigment.blockedRoute);
     mat.opacity = ok ? 0.8 : 0.5;
     for (const h of hexes) {
       const dot = new THREE.Mesh(SHARED.cyl, mat);

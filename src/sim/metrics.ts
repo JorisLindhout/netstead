@@ -1,6 +1,5 @@
-import { feedback } from '../content/en/simulation';
+import { HEALTH } from '../config/health';
 import { BUILDINGS, needsCrew, TUNING } from '../defs';
-import { copy } from '../copy';
 import type { World } from './world';
 
 export function tickMeters(world: World, dt: number): void {
@@ -29,7 +28,7 @@ export function tickMeters(world: World, dt: number): void {
     if (b.state !== 'active') continue;
     if (def.input && b.kind !== 'powerStation') {
       processors++;
-      if (b.starved > 8) starved++;
+      if (b.starved > HEALTH.starvedAfter) starved++;
     }
   }
   for (const w of world.workers.values()) {
@@ -43,7 +42,7 @@ export function tickMeters(world: World, dt: number): void {
   world.stats.staffed = staffed;
 
   let longWait = 0;
-  for (const j of world.junctions.values()) for (const i of j.items) if (i.waited > 6) longWait++;
+  for (const j of world.junctions.values()) for (const i of j.items) if (i.waited > HEALTH.longWait) longWait++;
 
   let roadN = 0;
   let idleRoads = 0;
@@ -63,29 +62,45 @@ export function tickMeters(world: World, dt: number): void {
   const busyNetwork = processors > 0 || staffed > 0 || world.allItems().length > 0;
   const unusedRoads = busyNetwork && roadN > 0 ? idleRoads / roadN : 0;
   const meanLen = roadN ? roadLen / roadN : 0;
-  const longRoads = Math.max(0, Math.min(1, (meanLen - 4) / 8));
+  const longRoads = Math.max(0, Math.min(1, (meanLen - HEALTH.longRoadStart) / HEALTH.longRoadRange));
 
   const { supply, demand } = world.stats;
-  const powerNeed = Math.max(demand, workplaces * 0.6);
+  const powerNeed = Math.max(demand, workplaces * HEALTH.workplaceNeed);
   const served = workplaces ? warmSum / workplaces : 1;
-  const coverage = powerNeed > 0 ? Math.min(1, supply / powerNeed) : supply > TUNING.hubPower + 0.5 ? 0.7 : 1;
+  const coverage =
+    powerNeed > 0
+      ? Math.min(1, supply / powerNeed)
+      : supply > TUNING.hubPower + HEALTH.idleSupplyMargin
+        ? HEALTH.idlePowerScore
+        : 1;
   let powerRaw = Math.max(0, Math.min(1, served * coverage));
-  if (powerNeed > 0 && supply / powerNeed > 2) {
-    powerRaw *= 1 - 0.2 * Math.min(1, (supply / powerNeed - 2) / 3);
+  if (powerNeed > 0 && supply / powerNeed > HEALTH.surplusLimit) {
+    powerRaw *=
+      1 - HEALTH.surplusPenalty * Math.min(1, (supply / powerNeed - HEALTH.surplusLimit) / HEALTH.surplusRange);
   }
 
-  const joyRaw = crewN ? Math.min(1, satSum / crewN / TUNING.joySatFull) : jobs ? 0.35 : 1;
+  const joyRaw = crewN ? Math.min(1, satSum / crewN / TUNING.joySatFull) : jobs ? HEALTH.vacantJoy : 1;
   const emptyJobs = jobs ? 1 - staffed / jobs : 0;
   // Before workplaces exist, idle crew at the Hub are waiting — not understaffed.
   const idleCrew = jobs && crewN ? idleHome / crewN : 0;
   const emptyBunks = bunks > 0 ? Math.max(0, (bunks - crewN) / bunks) : 0;
-  const capacityRaw = Math.max(0, 1 - 0.45 * emptyJobs - 0.35 * idleCrew - 0.2 * emptyBunks);
+  const capacityRaw = Math.max(
+    0,
+    1 - HEALTH.emptyJobs * emptyJobs - HEALTH.idleCrew * idleCrew - HEALTH.emptyBunks * emptyBunks,
+  );
 
-  const congestion = Math.min(1, longWait / (3 + world.junctions.size * 0.5));
+  const congestion = Math.min(1, longWait / (HEALTH.queueAllowance + world.junctions.size * HEALTH.queuePerJunction));
   const starve = processors ? starved / processors : 0;
-  const flowRaw = Math.max(0, 1 - 0.35 * congestion - 0.25 * starve - 0.25 * unusedRoads - 0.15 * longRoads);
+  const flowRaw = Math.max(
+    0,
+    1 -
+      HEALTH.congestion * congestion -
+      HEALTH.starvation * starve -
+      HEALTH.unusedRoads * unusedRoads -
+      HEALTH.longRoads * longRoads,
+  );
 
-  const k = Math.min(1, dt * 0.8);
+  const k = Math.min(1, dt * HEALTH.smoothing);
   const m = world.meters;
   m.joy += (joyRaw - m.joy) * k;
   m.power += (powerRaw - m.power) * k;
@@ -105,11 +120,11 @@ export function tickMeters(world: World, dt: number): void {
   }
   if (m.joy * 100 < TUNING.riotJoy) {
     if (world.riotAge === 0) {
-      world.events.push({ type: 'toast', text: copy.toast.riotWarning(TUNING.riotJoy) });
+      world.events.push({ type: 'toast', message: { id: 'riotWarning', line: TUNING.riotJoy } });
     }
-    const strike = world.riotGrace / 2;
+    const strike = world.riotGrace * TUNING.strikeFraction;
     if (world.riotAge < strike && world.riotAge + dt >= strike) {
-      world.events.push({ type: 'toast', text: feedback.slowdown });
+      world.events.push({ type: 'toast', message: 'slowdown' });
     }
     world.riotAge += dt;
     if (world.riotAge >= world.riotGrace) {
@@ -117,6 +132,6 @@ export function tickMeters(world: World, dt: number): void {
       world.events.push({ type: 'riot' });
     }
   } else {
-    world.riotAge = Math.max(0, world.riotAge - dt * 1.5);
+    world.riotAge = Math.max(0, world.riotAge - dt * HEALTH.riotRecovery);
   }
 }

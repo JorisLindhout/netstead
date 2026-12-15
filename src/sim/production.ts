@@ -1,3 +1,4 @@
+import { WEATHER } from '../config/weather';
 import { SPECIALTY } from './mapgen';
 import { productionRate } from './weather';
 import { BUILDINGS, TUNING, PATCH_WEALTH_FLOOR, moodPace, patchYield, type PatchKind } from '../defs';
@@ -33,7 +34,7 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
     case 'satellite':
     case 'recycler':
       b.wantWork = true;
-      b.working = b.warm >= 0.8;
+      b.working = b.warm >= TUNING.operationalPower;
       return;
     case 'lab':
       if (b.burn <= 0 && b.inv.content > 0) {
@@ -42,7 +43,7 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
         b.pulse = 1;
       }
       b.wantWork = b.burn > 0;
-      b.working = b.wantWork && b.warm >= 0.8;
+      b.working = b.wantWork && b.warm >= TUNING.operationalPower;
       b.starved = b.wantWork ? 0 : b.starved + dt;
       if (b.working) b.burn -= dt;
       return;
@@ -86,7 +87,7 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
       if (
         other.kind === 'cooler' &&
         other.working &&
-        distance(b, other) <= 3 &&
+        distance(b, other) <= WEATHER.coolingRadius &&
         world.compOf(b.door) === world.compOf(other.door)
       ) {
         yieldMul *= TUNING.coolerMultiplier;
@@ -126,9 +127,9 @@ function nearestPatch(world: World, h: Hex, kind: PatchKind): Tile | null {
 }
 
 function workPace(world: World, b: Building): number {
-  const w = b.warm < 0.12 ? 0 : b.warm;
+  const w = b.warm < TUNING.minPower ? 0 : b.warm;
   const sat = world.crewAt(b)?.sat ?? 0;
-  const striking = world.riotAge >= world.riotGrace / 2 && BUILDINGS[b.kind].output !== 'streams';
+  const striking = world.riotAge >= world.riotGrace * TUNING.strikeFraction && BUILDINGS[b.kind].output !== 'streams';
   // Two-thirds pace so watching a recipe finish feels like the journey.
-  return w * moodPace(sat) * (striking ? 0.7 : 1) * (2 / 3);
+  return w * moodPace(sat) * (striking ? TUNING.strikeRate : 1) * TUNING.workRate;
 }

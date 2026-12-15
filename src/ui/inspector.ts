@@ -1,9 +1,11 @@
+import { inspectButton } from './components';
 import { inspectorText } from '../content/en/inspectorText';
+import { GROWTH } from '../config/clients';
 import { MAINTENANCE } from '../config/network';
 import { clientStatus } from '../content/en/glossary';
 import { acquisition, plotInfo } from '../sim/growth';
-import { causeLabel } from '../sim/events';
-import { clientNames } from '../sim/living';
+import { causeLabel, gameText } from '../content/feedback';
+import { clientNames } from '../content/en/simulation';
 import { FRAME_AT } from '../render/construction';
 import { copy } from '../copy';
 import type { World, Building } from '../sim/world';
@@ -101,36 +103,36 @@ export function inspectHtml(world: World, selection: Selection | null): string |
     const [score, reason] = plotInfo(world, t);
     title = inspectorText.developmentPotential;
     status = score ? inspectorText.suitability(Math.round(score * 100)) : inspectorText.unavailable;
-    blurb = reason;
+    blurb = gameText(reason, world.lands);
   } else if (selection.kind === 'client') {
     const c = world.living.clients.get(selection.id);
     if (!c) return null;
     title = clientNames[c.kind] + (c.annex ? inspectorText.campus : '') + ' · ' + world.lands[c.land].name;
     status =
-      c.age < 5
+      c.age < GROWTH.surveyUntil
         ? inspectorText.surveying
-        : c.age < 16
-          ? inspectorText.building(Math.ceil(16 - c.age))
+        : c.age < GROWTH.settledAge
+          ? inspectorText.building(Math.ceil(GROWTH.settledAge - c.age))
           : c.status === 'abandoned'
             ? inspectorText.vacancy
             : inspectorText.clients(c.population, clientStatus[c.status], Math.round(c.satisfaction * 100));
     blurb =
-      c.age < 16
+      c.age < GROWTH.settledAge
         ? inspectorText.settlementTip
         : c.served
           ? inspectorText.mbps(c.served.toFixed(1), c.demand.toFixed(1)) +
             inspectorText.service(Math.round(c.latency), c.income.toFixed(1))
           : inspectorText.noService;
-    if (c.age >= 16)
+    if (c.age >= GROWTH.settledAge)
       actions.push(
-        `<button data-action="clientPriority">` +
-          (c.priority ? inspectorText.priority : inspectorText.prioritize) +
-          `</button>`,
+        inspectButton('clientPriority', c.priority ? inspectorText.priority : inspectorText.prioritize, {
+          pressed: c.priority,
+        }),
       );
     actions.push(
-      `<button class="soft" data-action="clear">` +
-        (acquisition(c) ? inspectorText.relocate(acquisition(c)) : inspectorText.clear) +
-        `</button>`,
+      inspectButton('clear', acquisition(c) ? inspectorText.relocate(acquisition(c)) : inspectorText.clear, {
+        cls: 'soft',
+      }),
     );
   } else if (selection.kind === 'building') {
     const b = world.buildings.get(selection.id);
@@ -141,15 +143,14 @@ export function inspectHtml(world: World, selection: Selection | null): string |
     blurb = def.blurb;
     if (b.state === 'site' || b.state === 'upgrading')
       actions.push(
-        `<button data-action="priority">${b.priority ? inspectorText.prioritized : inspectorText.prioritize}</button>`,
+        inspectButton('priority', b.priority ? inspectorText.prioritized : inspectorText.prioritize, {
+          pressed: b.priority,
+        }),
       );
     if (b.kind === 'cache')
-      actions.push(
-        `<button data-action="cache">${inspectorText.reserve(b.cached ? GOOD_NAMES[b.cached] : inspectorText.auto)}</button>`,
-      );
-    if (world.canUpgrade(b))
-      actions.push(`<button data-action="upgrade">${copy.hud.upgrade(TUNING.tiers[b.tier].upgradeCost)}</button>`);
-    if (b.kind !== 'hub') actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
+      actions.push(inspectButton('cache', inspectorText.reserve(b.cached ? GOOD_NAMES[b.cached] : inspectorText.auto)));
+    if (world.canUpgrade(b)) actions.push(inspectButton('upgrade', copy.hud.upgrade(TUNING.tiers[b.tier].upgradeCost)));
+    if (b.kind !== 'hub') actions.push(inspectButton('clear', copy.inspect.clear, { cls: 'soft' }));
   } else if (selection.kind === 'junction') {
     const j = world.junctions.get(selection.id);
     if (!j) return null;
@@ -159,9 +160,8 @@ export function inspectHtml(world: World, selection: Selection | null): string |
       ? copy.inspect.goodsQueued(j.items.length) + (j.items.length >= 6 ? copy.inspect.congested : '')
       : copy.inspect.nodeClear;
     blurb = copy.inspect.nodeBlurb;
-    for (const id of j.segs) actions.push(`<button data-action="segment:${id}">${inspectorText.link(id)}</button>`);
-    if (!door || door.kind !== 'hub')
-      actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
+    for (const id of j.segs) actions.push(inspectButton(`segment:${id}`, inspectorText.link(id)));
+    if (!door || door.kind !== 'hub') actions.push(inspectButton('clear', copy.inspect.clear, { cls: 'soft' }));
   } else if (selection.kind === 'segment') {
     const s = world.segments.get(selection.id);
     if (!s) return null;
@@ -169,9 +169,9 @@ export function inspectHtml(world: World, selection: Selection | null): string |
     const t = copy.inspect;
     const load = c.load.map((i) => GOOD_NAMES[i.good]).join(', ') || t.goodsFallback;
     title = (s.express ? inspectorText.express : '') + (s.span ? t.seaCable : t.link) + ' #' + s.id;
-    if (!s.express) actions.push(`<button data-action="express">${inspectorText.expressPrice}</button>`);
+    if (!s.express) actions.push(inspectButton('express', inspectorText.expressPrice));
     actions.push(
-      `<button data-action="cargo">${inspectorText.cargoPriority(s.priority ? GOOD_NAMES[s.priority] : inspectorText.auto)}</button>`,
+      inspectButton('cargo', inspectorText.cargoPriority(s.priority ? GOOD_NAMES[s.priority] : inspectorText.auto)),
     );
     status =
       (s.foul ?? 0) > 0
@@ -208,12 +208,12 @@ export function inspectHtml(world: World, selection: Selection | null): string |
         ),
       );
       actions.push(
-        `<button data-action="faultPriority">` +
-          (fault.priority ? inspectorText.repairFirst : inspectorText.prioritizeRepair) +
-          `</button>`,
+        inspectButton('faultPriority', fault.priority ? inspectorText.repairFirst : inspectorText.prioritizeRepair, {
+          pressed: fault.priority,
+        }),
       );
     }
-    if (!s.span) actions.push(`<button data-action="clear" class="soft">${t.clear}</button>`);
+    if (!s.span) actions.push(inspectButton('clear', t.clear, { cls: 'soft' }));
   } else {
     const tile = world.tile(selection);
     if (!tile?.patch) return null;
@@ -224,7 +224,7 @@ export function inspectHtml(world: World, selection: Selection | null): string |
     status = copy.inspect.patchStatus(PATCH_GRADE_NAMES[grade], PATCH_FLOW_NAMES[grade], good);
     blurb = copy.inspect.patchBlurb(harv.name, TUNING.harvestReach);
   }
-  return `<div class="inspect-head"><strong>${title}</strong><button data-action="close" class="x" aria-label="${copy.hud.close}">×</button></div>
+  return `<div class="inspect-head"><strong>${title}</strong>${inspectButton('close', '×', { cls: 'x', label: copy.hud.close })}</div>
     <div class="inspect-status">${status}</div>
     <div class="inspect-blurb">${blurb}</div>
     ${actions.length ? `<div class="inspect-actions">${actions.join('')}</div>` : ''}`;

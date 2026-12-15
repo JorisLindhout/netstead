@@ -1,6 +1,6 @@
 import { ObjectivePresenter } from './objectivePresenter';
 import { hudText } from '../content/en/hudText';
-import { el, statusChip, resourceCounter } from './components';
+import { el, statusChip, resourceCounter, control, toastSurface, endOverlay } from './components';
 import { toolInfo, type ToolId, GROUPS, ADVANCED } from './tools';
 export { type ToolId } from './tools';
 
@@ -62,9 +62,7 @@ export class Hud {
       if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
       if (/^[1-5]$/.test(e.key)) this.toggleGroup(GROUPS[Number(e.key) - 1].id);
     });
-    this.toastEl = el('div', 'toast');
-
-    this.toastEl.setAttribute('role', 'status');
+    this.toastEl = toastSurface();
     this.inspect = el('div', 'inspect hidden');
     this.inspect.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('[data-action]') as HTMLElement | null;
@@ -78,9 +76,7 @@ export class Hud {
     this.toolRow = el('div', 'tool-row hidden');
     bottom.append(this.inspect, this.toolRow, this.groupRow);
 
-    this.endEl = el('div', 'end hidden');
-    this.endEl.setAttribute('role', 'dialog');
-    this.endEl.setAttribute('aria-label', copy.end.title);
+    this.endEl = endOverlay(copy.end.title);
 
     root.append(top, this.objectives.hint, this.toastEl, bottom, this.endEl);
     this.renderGroups();
@@ -90,10 +86,12 @@ export class Hud {
   private renderGroups() {
     this.groupRow.replaceChildren();
     for (const g of GROUPS) {
-      const b = el('button', `group ${this.openGroup === g.id ? 'on' : ''}`);
+      const b = control(`group ${this.openGroup === g.id ? 'on' : ''}`, undefined, {
+        expanded: this.openGroup === g.id,
+        title: `${g.label} (${GROUPS.indexOf(g) + 1})`,
+      });
       b.dataset.family = g.family;
-      b.setAttribute('aria-expanded', String(this.openGroup === g.id));
-      b.title = `${g.label} (${GROUPS.indexOf(g) + 1})`;
+
       const mark = el('span', 'group-mark');
       mark.append(icon(g.id, 19));
       b.append(mark, document.createTextNode(g.label));
@@ -129,15 +127,16 @@ export class Hud {
     const advanced = ADVANCED[g.family] ?? [];
     for (const id of this.late ? [...g.tools, ...advanced] : g.tools) {
       const info = toolInfo(id);
-      const b = el('button', `tool ${this.tool === id ? 'on' : ''}`);
-      b.setAttribute('aria-pressed', String(this.tool === id));
-      b.title = id in BUILDINGS ? BUILDINGS[id as BuildingKind].blurb : info.label;
+      const b = control(`tool ${this.tool === id ? 'on' : ''}`, undefined, {
+        pressed: this.tool === id,
+        title: id in BUILDINGS ? BUILDINGS[id as BuildingKind].blurb : info.label,
+      });
       b.append(icon(id, 22), el('span', 'tool-name', info.label));
       if (info.cost) b.append(el('span', 'tool-cost', `◆${info.cost}`));
       b.addEventListener('click', () => this.cb.selectTool(this.tool === id ? 'look' : id));
       this.toolRow.append(b);
     }
-    const done = el('button', 'tool done', copy.hud.done);
+    const done = control('tool done', copy.hud.done);
     done.addEventListener('click', () => {
       this.openGroup = null;
       this.cb.selectTool('look');
@@ -186,7 +185,7 @@ export class Hud {
       el('h2', 'end-title', copy.end.title),
       el('p', 'end-blurb', copy.end.blurb),
     );
-    const retry = el('button', 'end-retry', copy.end.retry);
+    const retry = control('end-retry', copy.end.retry);
     retry.addEventListener('click', onRetry);
     card.append(retry);
     this.endEl.replaceChildren(card);

@@ -1,3 +1,4 @@
+import { paintedVertices } from './materials';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -44,7 +45,7 @@ export function batchTemplate(root: T.Object3D) {
     const merged = mergeGeometries(geos);
     if (!merged) return;
     parts.forEach((m) => m.removeFromParent());
-    anchor.add(new T.Mesh(merged, new T.MeshLambertMaterial({ vertexColors: true })));
+    anchor.add(new T.Mesh(merged, paintedVertices()));
   }
   collect(root);
 }

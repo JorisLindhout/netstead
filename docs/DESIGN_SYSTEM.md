@@ -55,3 +55,11 @@ Use `sceneFrame` in `src/design/animation.ts` to distinguish actor interpolation
 ## Component previews
 
 Use `?demo=guide&design` to inspect controls with their real styles. The examples in `src/ui/componentPreviews.ts` create shadow roots so the game layout rules stay isolated from studio navigation. Use the factories in `src/ui/components.ts` for status and resource chips, menu and icon buttons, objectives, reports, progress, tabs, dialogs and empty states. A collapsed control group must be inert while its replacement remains accessible.
+
+### Scene materials and dimensions
+
+Use `src/design/pigments.ts` for sRGB colors specific to a surface or effect. Its `SCENE_PALETTES` groups include weather, vegetation, buildings, residents, construction, resources, repairs and roads. Keep high-level shared pigments in `MODEL_COLORS` and map, family and goods colors in `src/palette.ts`. Keep linear RGB attributes for fiber pulses and CSS canvas gradients in their original color spaces under `ILLUMINATION`.
+
+Use the factories in `src/render/materials.ts` for painted surfaces, baked vertex colors, self-lit cable parts and translucent overlays. They return new instances so a lamp, overlay or faded model can change independently. Share instances for immutable batches. Keep shader modifications and exceptional depth settings close to the render pass that needs them.
+
+Use `DIMENSIONS` for shared measurements such as foundation and shadow footprints, road bed and fiber heights, door-path elevations, cable terminal height, cable ends, signal heights and worker accessories. Use `SHELL` for production-building entry and shed footprints. Use `CLIENT` for residence storey height, foundation and window panes shared with living smoke lift. The imported and procedural models must use the same footprint. Keep unique mesh coordinates in their model builders. Crowd skins in `SCENE_PALETTES.living` stay distinct from crew costume pigments in `props`. Use `VIEW.denseRoadThreshold` for the transition to narrower roads with fewer details.

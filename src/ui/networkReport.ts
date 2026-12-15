@@ -1,11 +1,22 @@
+import { GROWTH } from '../config/clients';
 import { NETWORK } from '../config/network';
-import { stat, emptyState, progressBar, warningBanner, tabButton } from './components';
+import {
+  el,
+  stat,
+  emptyState,
+  progressBar,
+  warningBanner,
+  tabButton,
+  actionButton,
+  control,
+  selectField,
+} from './components';
 import { networkReportText } from '../content/en/networkReportText';
 import { clientStatus, buildingStatus } from '../content/en/glossary';
-import { causeLabel } from '../sim/events';
+import { causeLabel, forecastText } from '../content/feedback';
 import { WEATHER_COST, weatherStation, forecastLead, repairRate } from '../sim/weather';
-import { achievements } from '../sim/achievements';
-import { protectionCost, clientNames, type ClientKind, type Front, type Report } from '../sim/living';
+import { achievements, clientNames } from '../content/en/simulation';
+import { protectionCost, type ClientKind, type Front, type Report } from '../sim/living';
 import type { World } from '../sim/world';
 import { BUILDINGS } from '../defs';
 import { icon } from './icons';
@@ -98,18 +109,26 @@ export function clientReport(w: World) {
   const all = [...l.clients.values()];
   const gross = all.reduce((n, c) => n + c.income, 0);
   const rows = all
-    .sort((a, b) => Number(a.age < 16) - Number(b.age < 16) || a.satisfaction - b.satisfaction || a.id - b.id)
+    .sort(
+      (a, b) =>
+        Number(a.age < GROWTH.settledAge) - Number(b.age < GROWTH.settledAge) ||
+        a.satisfaction - b.satisfaction ||
+        a.id - b.id,
+    )
     .map((c) => {
-      const status = c.age < 5 ? 'survey' : c.age < 16 ? 'building' : c.status;
+      const status = c.age < GROWTH.surveyUntil ? 'survey' : c.age < GROWTH.settledAge ? 'building' : c.status;
       const quality =
-        c.age < 16 || c.status === 'abandoned'
+        c.age < GROWTH.settledAge || c.status === 'abandoned'
           ? ''
           : `<small>${networkReportText.serviceStats(c.served.toFixed(1), c.demand.toFixed(1), Math.round(c.latency), percent(c.satisfaction))}</small>`;
       return `<section class="desk-record">
-        <button data-id="client:${c.id}">${clientNames[c.kind]} #${c.id} ↗
+        ${actionButton(
+          `client:${c.id}`,
+          `${clientNames[c.kind]} #${c.id} ↗
           <small>${networkReportText.clientLocation(safe(w.lands[c.land].name), c.population)} <b class="status-${status}">${clientStatus[status]}</b></small>
-          ${quality}</button>
-        <button data-id="favor:${c.id}" aria-label="${networkReportText.favorLabel(clientNames[c.kind], c.id)}" aria-pressed="${c.priority}">${c.priority ? networkReportText.first : networkReportText.favor}</button>
+          ${quality}`,
+        )}
+        ${actionButton(`favor:${c.id}`, c.priority ? networkReportText.first : networkReportText.favor, { label: networkReportText.favorLabel(clientNames[c.kind], c.id), pressed: c.priority })}
       </section>`;
     })
     .join('');
@@ -123,18 +142,20 @@ export function clientReport(w: World) {
     </div>
     <p><b>${networkReportText.clientUptime(l.residentSeconds ? ((100 * l.onlineSeconds) / l.residentSeconds).toFixed(2) + '%' : '—')}</b><br>${networkReportText.uptimeTip}</p>
     <p>${networkReportText.serviceTip(Math.max(0, gross - l.income).toFixed(1))}</p>
-    <button data-id="service" class="row">${networkReportText.showClientService}</button>
+    ${actionButton('service', networkReportText.showClientService, { cls: 'row' })}
     <label class="report-select">${networkReportText.bandwidthPriority}
-      <select name="class-priority"><option value="">${networkReportText.equalShare}</option>${(
-        Object.keys(clientNames) as ClientKind[]
-      )
-        .map((k) => `<option value="${k}" ${l.priority === k ? 'selected' : ''}>${clientNames[k]}</option>`)
-        .join('')}</select>
+      ${selectField(
+        networkReportText.bandwidthPriority,
+        `<option value="">${networkReportText.equalShare}</option>${(Object.keys(clientNames) as ClientKind[])
+          .map((k) => `<option value="${k}" ${l.priority === k ? 'selected' : ''}>${clientNames[k]}</option>`)
+          .join('')}`,
+        { name: 'class-priority' },
+      )}
     </label>
     <small>${networkReportText.priorityTip}</small>
     <h3>${networkReportText.clientsLeastSatisfiedFirst(all.length)}</h3>
     ${rows || emptyState(networkReportText.settlementTip)}
-    <button data-id="development" class="row">${networkReportText.showDevelopmentOpportunities}</button>`;
+    ${actionButton('development', networkReportText.showDevelopmentOpportunities, { cls: 'row' })}`;
 }
 
 export function incidentReport(w: World) {
@@ -158,17 +179,17 @@ export function incidentReport(w: World) {
   const weather = front
     ? networkReportText.clearingIn(countdown(front.remaining))
     : warning
-      ? `${safe(warning.message)} · ${countdown(warning.at - w.time)}`
+      ? `${safe(forecastText(warning.kind, w.lands[warning.land].name))} · ${countdown(warning.at - w.time)}`
       : networkReportText.nextFrontIn(countdown(l.nextWeather - w.time));
   const current = notice(w);
   const heading = current
     ? `<div class="incident-heading">${icon(current.mark, 20).outerHTML}${safe(current.label)}</div>`
     : '';
-  const forecast = `<button class="row forecast" data-id="weather">${title} ↗<small>${weather}</small></button>
+  const forecast = `${actionButton('weather', `${title} ↗<small>${weather}</small>`, { cls: 'row forecast' })}
     ${conditions ? `<p>${weatherEffects[conditions]}</p>` : ''}
 `;
   const demand = w.time < l.surgeUntil ? `<p>${networkReportText.surgeTip(countdown(l.surgeUntil - w.time))}</p>` : '';
-  const repairs = `${l.blackout ? `<button class="row outage" data-id="inspect${l.blackout.building}">${safe(causeLabel(l.blackout.cause))} ↗<small>${networkReportText.buildingToRecovery(l.blackout.building, countdown(l.blackout.remaining))}</small></button>` : ''}
+  const repairs = `${l.blackout ? actionButton(`inspect${l.blackout.building}`, `${safe(causeLabel(l.blackout.cause))} ↗<small>${networkReportText.buildingToRecovery(l.blackout.building, countdown(l.blackout.remaining))}</small>`, { cls: 'row outage' }) : ''}
     ${l.nodeFault ? `<p class="outage">${networkReportText.nodeOfflineToRecovery(l.nodeFault.node, countdown(l.nodeFault.remaining))}</p>` : ''}
     <h3>${networkReportText.repairsActiveComplete(faults.length, l.repairs)}</h3>
     ${
@@ -181,11 +202,14 @@ export function incidentReport(w: World) {
             ? BUILDINGS[source.kind].name + ' #' + source.id
             : networkReportText.slowFallbackRepair;
           return `<section class="desk-record outage">
-        <button data-id="link:${f.segment}">${label} #${f.segment} ↗
+        ${actionButton(
+          `link:${f.segment}`,
+          `${label} #${f.segment} ↗
           <small>${networkReportText.left(safe(causeLabel(f.cause)), coverage, countdown(f.remaining / repairRate(w, f)))}</small>
           ${progressBar(f.duration - f.remaining, f.duration, networkReportText.repairProgress)}
-        </button>
-        <button data-id="dispatch:${f.segment}" aria-pressed="${f.priority}">${f.priority ? networkReportText.first : networkReportText.prioritize}</button>
+        `,
+        )}
+        ${actionButton(`dispatch:${f.segment}`, f.priority ? networkReportText.first : networkReportText.prioritize, { pressed: f.priority })}
       </section>`;
         })
         .join('') || emptyState(networkReportText.allLinksAreClear)
@@ -206,7 +230,9 @@ export function incidentReport(w: World) {
       ${
         protectedTime > 0
           ? `<b>${networkReportText.protectedLeft(countdown(protectedTime))}</b>`
-          : `<button data-id="preventive" ${l.balance < protectionCost(l) ? 'disabled' : ''}>${networkReportText.protectNetworkCredits(protectionCost(l))}</button>`
+          : actionButton('preventive', networkReportText.protectNetworkCredits(protectionCost(l)), {
+              disabled: l.balance < protectionCost(l),
+            })
       }
       <small>${networkReportText.balanceCredits(Math.floor(l.balance))}</small>
     </div>
@@ -216,14 +242,16 @@ export function incidentReport(w: World) {
       ${
         l.weatherResearch
           ? `<b>${station ? networkReportText.onlineAtDepot(station.id) : networkReportText.researchCompleteWaitingForDepot}</b>`
-          : `<button data-id="weatherResearch" ${!station || l.balance < WEATHER_COST ? 'disabled' : ''}>${networkReportText.researchCredits(WEATHER_COST)}</button>`
+          : actionButton('weatherResearch', networkReportText.researchCredits(WEATHER_COST), {
+              disabled: !station || l.balance < WEATHER_COST,
+            })
       }
       ${!station ? `<small>${networkReportText.activateDepot}</small>` : ''}
     </div>
     <div class="protection">
       <strong>${networkReportText.satelliteBackup(l.satelliteActive ? networkReportText.inUse : satellites ? networkReportText.ready : networkReportText.stationOffline)}</strong>
       <small>${networkReportText.satelliteTip(satellites)}</small>
-      <button data-id="satelliteMode" aria-pressed="${!!l.emergencyOnly}">${networkReportText.emergencyOnly(l.emergencyOnly ? networkReportText.on : networkReportText.off)}</button>
+      ${actionButton('satelliteMode', networkReportText.emergencyOnly(l.emergencyOnly ? networkReportText.on : networkReportText.off), { pressed: !!l.emergencyOnly })}
       <small>${networkReportText.satelliteCost}</small>
     </div>
     </div>
@@ -231,28 +259,33 @@ export function incidentReport(w: World) {
     ${
       depots
         .map(
-          (
-            b,
-          ) => `<button class="row" data-id="inspect${b.id}">${BUILDINGS[b.kind].name} #${b.id} · ${safe(w.lands[b.land].name)} ↗
-      <small>${b.working ? networkReportText.onDuty : b.state === 'active' ? networkReportText.idle : buildingStatus[b.state]}</small></button>`,
+          (b) =>
+            `${actionButton(
+              `inspect${b.id}`,
+              `${BUILDINGS[b.kind].name} #${b.id} · ${safe(w.lands[b.land].name)} ↗
+      <small>${b.working ? networkReportText.onDuty : b.state === 'active' ? networkReportText.idle : buildingStatus[b.state]}</small>`,
+              { cls: 'row' },
+            )}`,
         )
         .join('') || emptyState(networkReportText.noDepots)
     }
-    <button class="row" data-id="maintenance">${networkReportText.showMaintenanceCoverage}</button>
+    ${actionButton('maintenance', networkReportText.showMaintenanceCoverage, { cls: 'row' })}
     <h3>${networkReportText.busyRoutes(links.length)}</h3>
     ${
       links
         .slice(0, 8)
         .map(
-          ([
-            id,
-            s,
-          ]) => `<button class="row" data-id="link:${id}">${networkReportText.linkFull(id, percent(s.load / s.capacity))}
-      <small>${networkReportText.mbps(s.load.toFixed(1), s.capacity.toFixed(1), s.redundant ? networkReportText.backupAvailable : networkReportText.singleRoute)}</small></button>`,
+          ([id, s]) =>
+            `${actionButton(
+              `link:${id}`,
+              `${networkReportText.linkFull(id, percent(s.load / s.capacity))}
+      <small>${networkReportText.mbps(s.load.toFixed(1), s.capacity.toFixed(1), s.redundant ? networkReportText.backupAvailable : networkReportText.singleRoute)}</small>`,
+              { cls: 'row' },
+            )}`,
         )
-        .join('') || `<small>${networkReportText.noBusyRoutes}</small>`
+        .join('') || emptyState(networkReportText.noBusyRoutes)
     }
-    <button class="row" data-id="bandwidth">${networkReportText.showBandwidth}</button>`;
+    ${actionButton('bandwidth', networkReportText.showBandwidth, { cls: 'row' })}`;
 }
 
 type ChartKey = Exclude<keyof Report, 'time'>;
@@ -311,16 +344,14 @@ export function awardReport(w: World) {
       ${a.id in earned ? `<small>${clock(earned[a.id])}</small>` : ''}</section>`,
       )
       .join('')}
-    <button data-id="resilience" class="row">${networkReportText.inspectBackupRoutes}</button>`;
+    ${actionButton('resilience', networkReportText.inspectBackupRoutes, { cls: 'row' })}`;
 }
 
 export function serviceChip(top: HTMLElement, w: World, open: (tab: ReportTab) => void) {
-  const button = document.createElement('button');
-  button.className = 'service-chip';
-  const population = document.createElement('span');
-  const income = document.createElement('span');
-  const conditions = document.createElement('span');
-  conditions.className = 'weather-mark';
+  const button = control('service-chip', undefined, { dialog: true });
+  const population = el('span');
+  const income = el('span');
+  const conditions = el('span', 'weather-mark');
   button.append(icon('neighbors', 16), population, income, conditions);
   top.insertBefore(button, top.querySelector('.hardware'));
   let last = '';
@@ -348,9 +379,7 @@ export function serviceChip(top: HTMLElement, w: World, open: (tab: ReportTab) =
     if (alert) {
       conditions.append(icon(alert.mark, 17));
       conditions.classList.toggle('warning', alert.warning);
-      const badge = document.createElement('span');
-      if (!incidentCount(w)) badge.className = 'forecast-time';
-      badge.textContent = alert.badge;
+      const badge = el('span', incidentCount(w) ? undefined : 'forecast-time', alert.badge);
       conditions.append(badge);
     }
     const event = alert?.label;

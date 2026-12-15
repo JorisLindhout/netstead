@@ -1,8 +1,12 @@
+import { translucentOverlay } from './materials';
+import { SCENE_PALETTES } from '../design/pigments';
 import { ILLUMINATION, MODEL_COLORS } from '../design/scene';
 import { excavation, frame } from './construction';
 import * as T from 'three';
 import type { Glyph } from './glyphs';
 import { box, brass, wood, coral } from './kit';
+
+const pigment = SCENE_PALETTES.motion;
 
 export type Activity =
   'Working' | 'Idle' | 'Pit' | 'Frame' | 'Upgrade' | 'Offline' | 'Starved' | 'Full' | 'Congested' | 'Riot';
@@ -46,13 +50,13 @@ export function animate(g: Glyph) {
   fire.name = 'riotFire';
   g.root.add(fire);
   const ember = new T.MeshLambertMaterial({
-    color: 0xff5a2a,
-    emissive: new T.Color(0xff3a12),
+    color: pigment.ember,
+    emissive: new T.Color(pigment.emberGlow),
     emissiveIntensity: ILLUMINATION.ember,
   });
   const tip = new T.MeshLambertMaterial({
-    color: 0xffc14a,
-    emissive: new T.Color(0xff9a1a),
+    color: pigment.flame,
+    emissive: new T.Color(pigment.flameGlow),
     emissiveIntensity: ILLUMINATION.flame,
   });
   const smoke: T.Mesh[] = [];
@@ -70,8 +74,8 @@ export function animate(g: Glyph) {
     flames.push(base, glow);
   }
   flag.visible = hopper.visible = fire.visible = false;
-  const dark = new T.Color(0x415262);
-  const soot = new T.Color(0x2a2220);
+  const dark = new T.Color(pigment.offline);
+  const soot = new T.Color(pigment.soot);
   let last = -1,
     phase = 0;
   return (time: number, state: Activity, input: number, output: number, stock = 0, dayTime = time) => {
@@ -106,7 +110,7 @@ export function animate(g: Glyph) {
     if (riot) {
       if (!smoke.length) {
         const geo = new T.IcosahedronGeometry(1, 0);
-        const mat = new T.MeshBasicMaterial({ color: 0x493d43, transparent: true, opacity: 0.46, depthWrite: false });
+        const mat = translucentOverlay(0.46, { color: pigment.smoke });
         for (let i = 0; i < 4; i++) {
           const puff = new T.Mesh(geo, mat);
           fire.add(puff);

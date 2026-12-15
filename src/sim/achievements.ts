@@ -2,8 +2,6 @@ import { DAMAGE, type Incident } from './events';
 import { GOALS } from '../config/progression';
 import type { World } from './world';
 
-import { achievements } from '../content/en/simulation';
-export { achievements };
 // This listener runs synchronously, even in a headless simulation or a multi-tick frame.
 export function trackIncident(w: World, event: Incident) {
   const l = w.living;

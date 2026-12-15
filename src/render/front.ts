@@ -1,6 +1,10 @@
+import { translucentOverlay } from './materials';
+import { SCENE_PALETTES } from '../design/pigments';
 import * as T from 'three';
 import type { Front } from '../sim/living';
 import { Instances } from './instances';
+
+const pigment = SCENE_PALETTES.front;
 
 const tau = 2 * Math.PI;
 const fract = (n: number) => n - Math.floor(n);
@@ -16,23 +20,14 @@ function hazeMaterial() {
   const map = new T.DataTexture(data, size, size);
   map.needsUpdate = true;
   map.magFilter = T.LinearFilter;
-  return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.33 });
+  return translucentOverlay(0.33, { map });
 }
 
 /** All positions are relative to the moving front used by the simulation. */
 export class WeatherView {
   private readonly layer = new T.Group();
   private readonly haze = new Instances(this.layer, new T.PlaneGeometry(), hazeMaterial());
-  private readonly streaks = new Instances(
-    this.layer,
-    new T.BoxGeometry(),
-    new T.MeshBasicMaterial({
-      transparent: true,
-      opacity: 0.76,
-      depthWrite: false,
-    }),
-    256,
-  );
+  private readonly streaks = new Instances(this.layer, new T.BoxGeometry(), translucentOverlay(0.76), 256);
   private readonly clouds = new Instances(
     this.layer,
     new T.SphereGeometry(1, 12, 7),
@@ -42,7 +37,11 @@ export class WeatherView {
       depthWrite: false,
     }),
   );
-  private readonly bolts = new Instances(this.layer, new T.BoxGeometry(), new T.MeshBasicMaterial({ color: 0xfffcda }));
+  private readonly bolts = new Instances(
+    this.layer,
+    new T.BoxGeometry(),
+    new T.MeshBasicMaterial({ color: pigment.flash }),
+  );
 
   constructor(scene: T.Scene) {
     scene.add(this.layer);
@@ -60,7 +59,7 @@ export class WeatherView {
     // phase so lightning is a brief flash even between simulation steps.
     const age = Math.max(0, f.duration - f.remaining + fract(t));
     const envelope = Math.max(0.06, Math.min(1, age / 1.2, f.remaining / 1.2));
-    const tint = heat ? 0xffb546 : fog ? 0xf4f6fa : storm ? 0x293867 : 0x5977a0;
+    const tint = heat ? pigment.heat : fog ? pigment.fog : storm ? pigment.storm : pigment.rain;
     const batches = [this.haze, this.clouds, this.streaks, this.bolts];
     for (const b of batches) b.begin();
 
@@ -77,7 +76,7 @@ export class WeatherView {
         // Keep thunderheads mostly on the upwind side so the town stays legible.
         const q = (0.6 + 0.14 * Math.sin(i * 7 + t)) * envelope;
         this.clouds.add(
-          storm ? (i % 2 ? 0x61779a : 0x4d5981) : 0xc7dbea,
+          storm ? (i % 2 ? pigment.cloudLight : pigment.cloudDark) : pigment.cloud,
           r * 0.83 * Math.sin(a),
           1.9 + Math.cos(a * 2) * 0.23,
           z * 0.32 - r * 0.39,
@@ -89,12 +88,12 @@ export class WeatherView {
     }
     if (heat) {
       const sunY = 2.5 + Math.sin(t) * 0.13;
-      this.clouds.add(0xffc236, 0, sunY, 0, 0.51, 0.51, 0.51);
-      this.haze.add(0xffc731, 0, sunY, 0, 3, 3, 1, -0.86);
+      this.clouds.add(pigment.sun, 0, sunY, 0, 0.51, 0.51, 0.51);
+      this.haze.add(pigment.halo, 0, sunY, 0, 3, 3, 1, -0.86);
       for (let i = 0; i < 10; i++) {
         const a = (i * tau) / 10 + t * 0.2;
         this.streaks.add(
-          0xffb232,
+          pigment.rays,
           0.8 * Math.sin(a),
           sunY + 0.5 * Math.cos(a),
           -0.63 * Math.cos(a),
@@ -113,7 +112,7 @@ export class WeatherView {
         for (let k = 0; k < 7; k++) {
           const phase = k * 0.72 - t * 3;
           this.streaks.add(
-            0xffce68,
+            pigment.heatWave,
             Math.cos(a) * d + Math.sin(phase) * 0.076,
             0.09 + rise * 0.99 + k * 0.105,
             Math.sin(a) * d,
@@ -134,7 +133,7 @@ export class WeatherView {
         const drop = fract(t * (1.42 + fract(i * 0.419) * 0.62) + i * 0.613);
         const x = Math.cos(a) * d + (drop - 0.5) * (storm ? 0.96 : 0.38);
         this.streaks.add(
-          i % 3 ? 0xe3faff : 0x8fdaff,
+          i % 3 ? pigment.rainLight : pigment.rainDark,
           x,
           2.28 * (1 - drop),
           Math.sin(a) * d,
@@ -157,7 +156,7 @@ export class WeatherView {
             const x1 = x + (i % 2 ? 0.29 : -0.17) - 0.044 * i;
             const dx = x1 - x0;
             this.bolts.add(
-              0xffffff,
+              SCENE_PALETTES.neutral.white,
               (x0 + x1) * 0.5,
               2.41 - (i - 0.5) * 0.39,
               z,
@@ -170,7 +169,7 @@ export class WeatherView {
             );
             x0 = x1;
           }
-          this.haze.add(0xfff4a3, x, 1, z, 2.2, 3.5, 1, -0.86);
+          this.haze.add(pigment.lightning, x, 1, z, 2.2, 3.5, 1, -0.86);
         }
       }
     }

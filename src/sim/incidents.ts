@@ -7,7 +7,6 @@ import { mulberry32, pick, type Rng } from '../rng';
 import type { Fault, Front } from './living';
 import type { Building, Segment, World } from './world';
 
-import { weatherName, messages } from '../content/en/simulation';
 import { DAMAGE, OUTAGE, type Incident, type Damage } from './events';
 import { MAINTENANCE } from '../config/network';
 import { WEATHER } from '../config/weather';
@@ -119,8 +118,7 @@ function weather(w: World, crossing: Segment | undefined) {
           rng,
           w.lands.filter((island) => island.reached),
         ).id;
-    const message = messages.forecast(weatherName[kind], w.lands[land].name);
-    l.warning = { kind, at: l.nextWeather, land, message };
+    l.warning = { kind, at: l.nextWeather, land };
     notice(w, { kind: 'frontForecast', land, weather: kind, seconds: Math.ceil(l.nextWeather - w.time) });
   }
   if (w.time + 1e-6 >= l.warning.at) startWeather(w, l.warning.kind, l.warning.land);

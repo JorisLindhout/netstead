@@ -1,7 +1,7 @@
 import { objectivesText } from '../content/en/objectivesText';
 import { GOALS } from '../config/progression';
 import { BUILDINGS, type BuildingKind, TUNING } from '../defs';
-import { achievements } from '../sim/achievements';
+import { achievements } from '../content/en/simulation';
 import type { World } from '../sim/world';
 import type { ToolId } from './tools';
 

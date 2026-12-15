@@ -1,3 +1,4 @@
+import { LOGISTICS } from '../config/logistics';
 import { BUILDINGS, GOODS, TUNING, needsCrew, type Good } from '../defs';
 import { route } from './routing';
 import type { World, Item, Junction, Building } from './world';
@@ -57,20 +58,22 @@ function demandOf(world: World, b: Building, good: Good): number {
       if (good === 'hardware') return hardwareNeed - p.hardware - b.incoming.hardware;
     }
   }
-  if (b.kind === 'depot' && good === 'hardware') return 2 - b.inv.hardware - b.incoming.hardware;
+  if (b.kind === 'depot' && good === 'hardware') return LOGISTICS.depotReserve - b.inv.hardware - b.incoming.hardware;
   if (b.kind === 'cache' && b.cached === good) {
-    return Math.min(storeSpace(b), 12 - b.inv[good] - b.incoming[good]);
+    return Math.min(storeSpace(b), LOGISTICS.cacheReserve - b.inv[good] - b.incoming[good]);
   }
   if (needsCrew(b.kind) && good === 'streams') {
     const queued = b.inv.streams + b.incoming.streams;
     if (queued >= TUNING.crewScrollCap) return 0;
     const sat = world.crewAt(b)?.sat ?? 1;
-    if (sat > 0.75) return 0;
+    if (sat > LOGISTICS.jobSatisfied) return 0;
     return TUNING.crewScrollCap - queued;
   }
   if (b.kind === 'hotspot' && good === 'streams' && world.occupantsOf(b.id)) {
-    const hungry = [...world.workers.values()].some((w) => w.home === b.id && w.state === 'home' && w.sat < 0.65);
-    return hungry ? 1 - b.inv.streams - b.incoming.streams : 0;
+    const hungry = [...world.workers.values()].some(
+      (w) => w.home === b.id && w.state === 'home' && w.sat < LOGISTICS.homeHungry,
+    );
+    return hungry ? TUNING.crewScrollCap - b.inv.streams - b.incoming.streams : 0;
   }
   if (def.input === good) return TUNING.inputCap - b.inv[good] - b.incoming[good];
   return 0;
@@ -96,7 +99,7 @@ function findSupply(world: World, good: Good, target: Building): Building | unde
     if (!has) continue;
     const d = dist.get(b.door);
     if (d === undefined || !doorHasRoom(world, b)) continue;
-    const cost = d + (def.storeCap && b.cached !== good ? 2 : 0);
+    const cost = d + (def.storeCap && b.cached !== good ? LOGISTICS.uncachedCost : 0);
     if (cost < bestCost) {
       bestCost = cost;
       best = b;
@@ -130,7 +133,7 @@ export function nearestStore(world: World, fromDoor: number, accept?: (b: Buildi
 
 export function dispatch(world: World): void {
   const list = [...world.buildings.values()];
-  const offset = Math.floor(world.time * 7) % Math.max(1, list.length);
+  const offset = Math.floor(world.time * LOGISTICS.rotationRate) % Math.max(1, list.length);
   list.push(...list.splice(0, offset));
   list.sort(
     (a, b) =>
@@ -140,7 +143,7 @@ export function dispatch(world: World): void {
   );
   for (const b of list) {
     for (const good of GOODS) {
-      let want = Math.min(2, demandOf(world, b, good));
+      let want = Math.min(LOGISTICS.batch, demandOf(world, b, good));
       while (want-- > 0) {
         const src = findSupply(world, good, b);
         if (!src) break;
@@ -167,7 +170,7 @@ export function dispatch(world: World): void {
   for (const j of world.junctions.values()) {
     for (const item of [...j.items]) {
       if (item.dest !== -1 && item.nextSeg !== -1) continue;
-      if (item.dest !== -1 && item.waited < 10) continue;
+      if (item.dest !== -1 && item.waited < LOGISTICS.rerouteAfter) continue;
       if (item.dest !== -1) {
         vanish(world, item);
         item.dest = -1;
@@ -178,7 +181,7 @@ export function dispatch(world: World): void {
         cache.incoming[item.good]++;
         j.items.splice(j.items.indexOf(item), 1);
         arrive(world, item, j);
-      } else if (item.waited > 8) {
+      } else if (item.waited > LOGISTICS.discardAfter) {
         j.items.splice(j.items.indexOf(item), 1);
       }
     }

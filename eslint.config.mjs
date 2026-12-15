@@ -42,6 +42,8 @@ export default [
             'three',
             'three/*',
             '**/ui/*',
+            '**/content/**',
+            '**/app/**',
             '**/render/*',
             '**/main',
             '**/controls',

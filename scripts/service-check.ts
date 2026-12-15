@@ -1,6 +1,7 @@
 // Run with node --import tsx scripts/service-check.ts
 import assert from 'node:assert/strict';
-import { DAMAGE, OUTAGE, causeLabel } from '../src/sim/events';
+import { causeLabel } from '../src/content/feedback';
+import { DAMAGE, OUTAGE } from '../src/sim/events';
 import { damage, tickIncidents } from '../src/sim/incidents';
 import { serve } from '../src/sim/service';
 import { World } from '../src/sim/world';

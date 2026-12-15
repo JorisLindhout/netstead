@@ -1,7 +1,7 @@
 import { plans } from '../config/clients';
 import { DIFFICULTY } from '../config/difficulty';
 import { BUILDINGS, GOOD_NAMES } from '../defs';
-import { clientNames } from '../sim/living';
+import { clientNames } from '../content/en/simulation';
 import { el } from '../ui/components';
 
 function comparison(title: string, columns: string[], values: (string | number)[][]) {

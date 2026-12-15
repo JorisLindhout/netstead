@@ -1,3 +1,4 @@
+import { actionButton, meter } from './components';
 import { healthText } from '../content/en/healthText';
 import type { World } from '../sim/world';
 import { copy } from '../copy';
@@ -11,15 +12,15 @@ export function healthBlock(w: World) {
     { key: 'capacity', label: copy.meters.capacity },
   ];
   const bars = meters
-    .map((meter) => {
-      const pct = Math.round(m[meter.key] * 100);
-      return `<div class="health-meter${m[meter.key] < 0.4 ? ' low' : ''}"><span>${meter.label} ${pct}%</span><i style="width:${pct}%"></i></div>`;
+    .map((meterInfo) => {
+      const pct = Math.round(m[meterInfo.key] * 100);
+      return meter(meterInfo.label, pct, m[meterInfo.key] < 0.4);
     })
     .join('');
   const relief =
     w.recoveryCooldown > 0
-      ? `<button data-id="recover" disabled>${healthText.cooldown(Math.ceil(w.recoveryCooldown))}</button>`
-      : `<button data-id="recover">${healthText.requestEmergencySupplies}</button>`;
+      ? actionButton('recover', healthText.cooldown(Math.ceil(w.recoveryCooldown)), { disabled: true })
+      : actionButton('recover', healthText.requestEmergencySupplies);
   return `<div class="health-card">
       <b>${healthText.settlementHealth(m.uptime)}</b>
       <small>${healthText.supplyStats(Math.round(s.supply * 10) / 10, s.demand, s.staffed, s.jobs, s.neighbors, s.capacity)}</small>

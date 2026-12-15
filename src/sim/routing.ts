@@ -1,3 +1,4 @@
+import { LOGISTICS } from '../config/logistics';
 import type { World, Segment, Junction, Item } from './world';
 
 export function components(world: World) {
@@ -20,8 +21,12 @@ export function components(world: World) {
 }
 
 function segCost(s: Segment, toward: Junction | undefined): number {
-  const base = s.len * (s.span ? 0.3 : 1) * (s.express ? 0.5 : 1);
-  return base + (toward ? toward.items.length * 0.35 : 0) + (s.carrier.load.length > 0 ? 0.5 : 0);
+  const base = s.len * (s.span ? LOGISTICS.seaCost : 1) * (s.express ? LOGISTICS.expressCost : 1);
+  return (
+    base +
+    (toward ? toward.items.length * LOGISTICS.queueCost : 0) +
+    (s.carrier.load.length > 0 ? LOGISTICS.loadCost : 0)
+  );
 }
 
 // Reverse shortest paths share one search among all deliveries to the same destination.

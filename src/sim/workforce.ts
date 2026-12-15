@@ -1,26 +1,9 @@
+import { HIRING, DEFAULT_HIRE_SCORE } from '../config/workforce';
 import { DIFFICULTY } from '../config/difficulty';
 import { BUILDINGS, TUNING, moodPace, needsCrew, type BuildingKind } from '../defs';
 import type { World, Worker, Building, Segment } from './world';
 function hireScore(kind: BuildingKind): number {
-  switch (kind) {
-    case 'powerStation':
-      return 0;
-    case 'solarPanel':
-    case 'batteryWorks':
-    case 'sifter':
-    case 'glassworks':
-    case 'workshop':
-    case 'diver':
-      return 1;
-    case 'streamer':
-    case 'editor':
-    case 'recorder':
-      return 2;
-    case 'cableYard':
-      return 3;
-    default:
-      return 4;
-  }
+  return HIRING[kind] ?? DEFAULT_HIRE_SCORE;
 }
 
 export function sendHome(world: World, w: Worker): void {

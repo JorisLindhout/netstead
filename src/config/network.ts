@@ -1,4 +1,9 @@
 export const NETWORK = {
+  queueMs: 5,
+  queueExponent: 4,
+  accessExponent: 2,
+  baseIncome: 0.5,
+  satisfactionIncome: 0.5,
   busyThreshold: 0.85,
   outageRadius: 3,
   daySeconds: 300,

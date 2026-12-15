@@ -1,5 +1,6 @@
+import { inspectButton } from './components';
 import { diagnosticsText } from '../content/en/diagnosticsText';
-import { specialtyLabel } from '../sim/mapgen';
+import { specialtyLabel } from '../content/feedback';
 import { BUILDINGS, GOOD_NAMES, PATCH_HARVESTER, type BuildingKind, type Good, TUNING } from '../defs';
 import type { Building, Item, World } from '../sim/world';
 
@@ -7,11 +8,11 @@ export type Target =
   { kind: 'building' | 'junction' | 'segment' | 'client'; id: number } | { kind: 'patch'; q: number; r: number };
 
 function targetButton(b: Building, text: string) {
-  return `<button data-action="inspect:${b.id}">${text} →</button>`;
+  return inspectButton(`inspect:${b.id}`, `${text} →`);
 }
 
 function buildButton(kind: BuildingKind) {
-  return `<button data-action="tool:${kind}">${diagnosticsText.build(BUILDINGS[kind].name)}</button>`;
+  return inspectButton(`tool:${kind}`, diagnosticsText.build(BUILDINGS[kind].name));
 }
 
 function freight(w: World, items: Item[]) {
@@ -20,7 +21,7 @@ function freight(w: World, items: Item[]) {
       const dest = w.buildings.get(item.dest);
       const name = GOOD_NAMES[item.good];
       return dest
-        ? `<button data-action="follow:${item.id}">${diagnosticsText.follow(name, BUILDINGS[dest.kind].name)}</button>`
+        ? inspectButton(`follow:${item.id}`, diagnosticsText.follow(name, BUILDINGS[dest.kind].name))
         : `<span>${diagnosticsText.awaitingARoute(name)}</span>`;
     })
     .join('');
@@ -85,7 +86,7 @@ export function diagnostics(w: World, target: Target) {
         );
       if (output) rows.push(`<span>${GOOD_NAMES[output]} ${b.out}/${TUNING.outputCap}</span>`);
       if (b.kind !== 'hub' && !w.junctions.get(b.door)?.segs.length)
-        rows.push(`<button data-action="tool:path">${diagnosticsText.connectDoor}</button>`);
+        rows.push(inspectButton('tool:path', diagnosticsText.connectDoor));
       if (b.state === 'empty' && w.stats.jobs > w.stats.neighbors) rows.push(buildButton('hotspot'));
       return rows.join('');
     }

@@ -1,3 +1,4 @@
+import type { BuildingKind } from '../defs';
 export const WORKFORCE = {
   crewDecay: 1 / 265,
   crewScrollGain: 0.55,
@@ -15,3 +16,19 @@ export const WORKFORCE = {
   reliefMorale: 0.85,
   reliefUnits: 4,
 } as const;
+
+// Lower scores staff first within an equal player priority.
+export const HIRING: Partial<Record<BuildingKind, number>> = {
+  powerStation: 0,
+  solarPanel: 1,
+  batteryWorks: 1,
+  sifter: 1,
+  glassworks: 1,
+  workshop: 1,
+  diver: 1,
+  streamer: 2,
+  editor: 2,
+  recorder: 2,
+  cableYard: 3,
+};
+export const DEFAULT_HIRE_SCORE = 4;

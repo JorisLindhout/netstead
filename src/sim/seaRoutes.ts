@@ -1,14 +1,14 @@
+import type { GameMessage } from './messages';
 import type { World } from './world';
 import { type Hex, distance, eq, hkey, line, neighbors } from '../hex';
-import { copy } from '../copy';
 import { TUNING } from '../defs';
 /** Materials and lay time for a Sea Cable of the given length. */
 function spanNeeds(len: number): { copperNeed: number; hardwareNeed: number; workNeed: number } {
   const extra = Math.max(0, len - TUNING.spanBaseLen);
   return {
-    copperNeed: Math.max(4, Math.round(TUNING.spanCopper + extra * TUNING.spanCopperPerHex)),
-    hardwareNeed: Math.max(6, Math.round(TUNING.spanHardware + extra * TUNING.spanHardwarePerHex)),
-    workNeed: Math.max(28, Math.round(TUNING.spanWork + extra * TUNING.spanWorkPerHex)),
+    copperNeed: Math.max(TUNING.minSpanCopper, Math.round(TUNING.spanCopper + extra * TUNING.spanCopperPerHex)),
+    hardwareNeed: Math.max(TUNING.minSpanHardware, Math.round(TUNING.spanHardware + extra * TUNING.spanHardwarePerHex)),
+    workNeed: Math.max(TUNING.minSpanWork, Math.round(TUNING.spanWork + extra * TUNING.spanWorkPerHex)),
   };
 }
 
@@ -16,12 +16,12 @@ export function checkSpan(
   world: World,
   from: Hex,
   to: Hex,
-): { err: string | null; path: Hex[]; code?: 'landOnIsland' | 'needShoreNode' } {
+): { err: GameMessage | null; path: Hex[]; code?: 'landOnIsland' | 'needShoreNode' } {
   const sj = world.junctionAt(from);
-  if (!sj) return { err: copy.place.needShoreNode, code: 'needShoreNode', path: [from] };
-  if (!world.isShore(from)) return { err: copy.place.notShore, path: [from] };
-  if (world.project) return { err: copy.place.spanBusy, path: [from] };
-  if (!world.cableYardFor(sj.id)) return { err: copy.place.needSpanworks, path: [from] };
+  if (!sj) return { err: 'needShoreNode', code: 'needShoreNode', path: [from] };
+  if (!world.isShore(from)) return { err: 'notShore', path: [from] };
+  if (world.project) return { err: 'spanBusy', path: [from] };
+  if (!world.cableYardFor(sj.id)) return { err: 'needSpanworks', path: [from] };
 
   const st = world.tile(from)!;
   const et = world.tile(to);
@@ -30,18 +30,18 @@ export function checkSpan(
   // Still over water: show a sea route toward the cursor in the accent color.
   if (!et || et.land < 0) {
     const path = seaPathToward(world, from, to, reach);
-    return { err: copy.place.landOnIsland, code: 'landOnIsland', path };
+    return { err: 'landOnIsland', code: 'landOnIsland', path };
   }
-  if (et.land === st.land) return { err: copy.place.mustCrossSea, path: [from] };
+  if (et.land === st.land) return { err: 'mustCrossSea', path: [from] };
 
   const landing = spanLanding(world, et.land, to);
-  if (!landing) return { err: copy.place.farEndOpen, path: [from] };
+  if (!landing) return { err: 'farEndOpen', path: [from] };
 
   const path = seaRoute(world, from, landing, reach);
   if (!path) {
     const stretch = line(from, landing);
-    if (stretch.length - 1 > reach) return { err: copy.place.spanTooFar, path: stretch };
-    return { err: copy.place.spanOpenSea, path: stretch };
+    if (stretch.length - 1 > reach) return { err: 'spanTooFar', path: stretch };
+    return { err: 'spanOpenSea', path: stretch };
   }
   return { err: null, path };
 }
@@ -132,7 +132,7 @@ function reconstructPath(prev: Map<number, number | null>, from: Hex, to: Hex): 
   return path;
 }
 
-export function commissionSpan(world: World, from: Hex, to: Hex): string | null {
+export function commissionSpan(world: World, from: Hex, to: Hex): GameMessage | null {
   const { err, path } = checkSpan(world, from, to);
   if (err) return err;
   const needs = spanNeeds(path.length - 1);

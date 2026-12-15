@@ -80,3 +80,14 @@ Reviewed the original maintenance checklist and the earlier project conversation
 - Content checks cover the four cited descriptions against the values used in play. Copy previews use typed formatter examples. Balance includes searchable client, difficulty and building comparisons.
 - Incidents feed achievement tracking on the simulation clock and independent repair rendering, weather audio, report and notification listeners after the tick. Repair mesh allocation stays in the original scene order.
 - The stress-enabled suite passed, including 140 staffed jobs, ten matching snapshots and a 3,620-second first campaign win. The final build totals 273,056 gzip bytes. Chromium passed all twelve exact screenshot comparisons, all studio views, portrait and landscape pinch, pan and cancel, button reachability, report text layout and the riot ending. The construction test passed for pit, frame, completion and tier upgrade using shipped models. No device or deployment claims beyond the local checks above.
+
+## Consolidation complete · 2026-12-15
+
+Closed the four remaining maintenance gaps on top of the uncommitted closing pass. Zero intentional gameplay or visual change.
+
+- Shared UI helpers cover toast, land banner and end overlay; reports use `emptyState`; design studio previews the new control, meter, select, range, toast and end surfaces.
+- Simulation commands stay on `GameMessage` IDs with presentation in `content/feedback.ts`. `DAMAGE` / `OUTAGE` / `SPECIALTY` remain schema-1 save-stable wire values; documented in CONTENT_GUIDE.
+- Scene pigments and material factories adopted for roads, coast, living instances, sea signals and glyph shadows. `DIMENSIONS`, `SHELL` and `CLIENT` hold road/fiber/door, shed entry and residence storey measurements.
+- Client construction ages and warning badge timing live in `GROWTH` (`surveyUntil`, `excavationUntil`, `settledAge`, `warningBadTime`). Health, islands and logistics configs remain the scoring owners.
+
+Verification: `NETSTEAD_STRESS=1 npm run check` passed (244 workers, 140 staffed jobs, campaign first win 3,620s with 420 winning samples, ten matching digests). Compressed JS+CSS 277,998 gzip bytes. `COMPARE=reports/frozen npm run browser` matched all twelve screenshots; design, copy, icons, balance, scenarios, animations and gallery studio views passed. No deployment. Remaining risks unchanged: installed iOS, low-end phones, human campaign pacing.

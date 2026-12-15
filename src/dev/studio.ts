@@ -1,3 +1,4 @@
+import { SCENE_PALETTES } from '../design/pigments';
 import { balanceTables } from './balanceTables';
 import '../design/tokens.css';
 import tokens from '../design/tokens.css?raw';
@@ -66,7 +67,14 @@ switch (page) {
     for (const [name, preview] of componentPreviews()) row(name, '', preview);
     list({ breakpoints, SHELL, ILLUMINATION, VIEW, DIMENSIONS, MOTION });
     for (const [, name, value] of tokens.matchAll(/(--[\w-]+):\s*([^;]+);/g)) color(name, value);
-    for (const [family, colors] of Object.entries({ PALETTE, GOOD_COLORS, FAMILY_COLORS, MODEL_COLORS, LIGHTING }))
+    for (const [family, colors] of Object.entries({
+      PALETTE,
+      GOOD_COLORS,
+      FAMILY_COLORS,
+      MODEL_COLORS,
+      LIGHTING,
+      ...SCENE_PALETTES,
+    }))
       for (const [key, n] of Object.entries(colors)) color(family + '.' + key, css(n));
     break;
   case 'copy':

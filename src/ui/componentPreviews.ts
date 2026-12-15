@@ -9,6 +9,7 @@ import { dockIcons } from './icons';
 import {
   el,
   button,
+  control,
   iconButton,
   resourceCounter,
   statusChip,
@@ -19,6 +20,13 @@ import {
   warningBanner,
   stat,
   showDialog,
+  dialogSurface,
+  meter,
+  selectField,
+  rangeField,
+  toastSurface,
+  landBanner,
+  endOverlay,
 } from './components';
 
 // Keep live component styles scoped so they cannot affect the studio navigation.
@@ -30,10 +38,11 @@ export function componentPreviews(): [string, HTMLElement][] {
       controlStyles +
       `
  :host{display:block;margin-bottom:var(--space-10)}
- #hud,.dock,.goal-list,.desk.sample{position:static;inset:auto;width:auto;height:auto;visibility:visible;opacity:1;transform:none;pointer-events:auto;padding:var(--space-8)}
+ #hud,.dock,.goal-list,.desk.sample,.toast,.land-banner,.end{position:static;inset:auto;width:auto;height:auto;visibility:visible;opacity:1;transform:none;pointer-events:auto;padding:var(--space-8)}
  .desk.sample{margin:0;max-height:none}
  #hud{align-items:flex-start}
  .dock{width:fit-content}
+ .toast,.land-banner,.end{max-width:24rem}
  `,
   );
   function add(name: string, cls: string, body: string | HTMLElement) {
@@ -54,6 +63,13 @@ export function componentPreviews(): [string, HTMLElement][] {
     const active = sound.classList.toggle('active');
     sound.ariaPressed = String(active);
     sound.textContent = active ? controls.soundOn : controls.soundOff;
+  };
+  const live = add('Live control', 'desk sample', control('row', controls.soundOn, { pressed: true }));
+  live.querySelector('button')!.onclick = (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    const on = btn.getAttribute('aria-pressed') !== 'true';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? controls.soundOn : controls.soundOff;
   };
   const dock = add(
     'Icon button and tooltip',
@@ -81,6 +97,17 @@ export function componentPreviews(): [string, HTMLElement][] {
   const warning = add('Warning banner', 'desk sample', warningBanner(report.incidents, true));
   chip.onclick = () => warning.firstElementChild!.classList.toggle('warning');
   add('Repair progress', 'desk sample', progressBar(6, 10, report.repairProgress));
+  add('Health meter', 'desk sample', meter(report.service, 72, false) + meter(report.credits, 18, true));
+  add(
+    'Select and range',
+    'desk sample',
+    (() => {
+      const wrap = el('div');
+      wrap.innerHTML = selectField(controls.graphicsHigh, '<option>High</option><option>Low</option>');
+      wrap.append(rangeField(controls.soundOn, { min: 0, max: 100, step: 1, value: 70, unit: '%' }, () => {}));
+      return wrap;
+    })(),
+  );
   add(
     'Information cards',
     'desk sample',
@@ -114,8 +141,19 @@ export function componentPreviews(): [string, HTMLElement][] {
       for (const other of tabs.querySelectorAll('button')) other.ariaPressed = String(other === tab);
     };
   add('Empty state', 'desk sample', emptyState(report.historyEmpty));
+  const toast = toastSurface();
+  toast.textContent = report.allClear;
+  toast.classList.add('show');
+  add('Toast', '', toast);
+  add('Land banner', '', landBanner(report.island));
+  const end = endOverlay(copy.end.title);
+  end.classList.remove('hidden');
+  const card = el('div', 'end-card');
+  card.append(el('p', 'end-kicker', copy.end.kicker), el('h2', 'end-title', copy.end.title));
+  end.append(card);
+  add('End overlay', '', end);
   const frame = add('Dialog', 'desk sample', button('saves', controls.savedIslands));
-  const dialog = el('dialog', 'desk');
+  const dialog = dialogSurface();
   frame.append(dialog);
   frame.querySelector('button')!.onclick = () =>
     showDialog(dialog, controls.savedIslands, emptyState(controls.emptySaves), controls.close);

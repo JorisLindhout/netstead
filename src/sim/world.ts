@@ -1,9 +1,10 @@
+import type { GameMessage } from './messages';
+import { LOGISTICS } from '../config/logistics';
 import { clearLink, demolishAt, removeSegment } from './demolition';
 import { checkSpan, commissionSpan } from './seaRoutes';
 import { DIFFICULTY } from '../config/difficulty';
 import { startUpgrade } from './construction';
 import * as placement from './placement';
-import { feedback, perks, messages } from '../content/en/simulation';
 import { tickLogistics } from './carriers';
 import { arrive, storeSpace, dispatch } from './logistics';
 import { segmentBetween, tickCrew } from './workforce';
@@ -13,10 +14,9 @@ import { components, distances, route, junctionPath } from './routing';
 import { tickBuilding } from './production';
 import { tickPower } from './power';
 import { tickMeters } from './metrics';
-import { copy } from '../copy';
 import { BUILDINGS, type BuildingKind, type Good, GOODS, START_STOCK, TUNING, needsCrew } from '../defs';
 import { type Hex, DOOR_DIR, add, eq, hkey, neighbors } from '../hex';
-import { SPECIALTY, specialtyLabel, generateMap, type Land, type Tile } from './mapgen';
+import { generateMap, type Land, type Tile } from './mapgen';
 
 import type { WorldEvent } from './events';
 export type { Tile };
@@ -165,13 +165,13 @@ export class World {
   }
 
   /** Upgrades consume Hardware already banked on this connected network. */
-  upgradeLink(s: Segment): string | null {
-    if (!this.segments.has(s.id) || s.express) return feedback.regular;
+  upgradeLink(s: Segment): GameMessage | null {
+    if (!this.segments.has(s.id) || s.express) return 'regular';
     const dist = this.distTo(s.a);
     const stores = [...this.buildings.values()]
       .filter((b) => b.state === 'active' && BUILDINGS[b.kind].storeCap && dist.has(b.door))
       .sort((a, b) => dist.get(a.door)! - dist.get(b.door)!);
-    if (stores.reduce((total, b) => total + b.inv.hardware, 0) < TUNING.expressHardware) return feedback.hardware;
+    if (stores.reduce((total, b) => total + b.inv.hardware, 0) < TUNING.expressHardware) return 'hardware';
     let cost: number = TUNING.expressHardware;
     for (const b of stores) {
       const take = Math.min(cost, b.inv.hardware);
@@ -206,7 +206,7 @@ export class World {
     for (const worker of this.workers.values()) worker.sat = Math.max(TUNING.reliefMorale, worker.sat);
     this.riotAge = 0;
     this.recoveryCooldown = DIFFICULTY[this.mode].recoveryCooldown;
-    this.events.push({ type: 'toast', text: feedback.relief });
+    this.events.push({ type: 'toast', message: 'relief' });
     return true;
   }
 
@@ -288,11 +288,11 @@ export class World {
 
   // ------------------------------------------------------------ placement
 
-  canPlace(kind: BuildingKind, h: Hex): string | null {
+  canPlace(kind: BuildingKind, h: Hex): GameMessage | null {
     return placement.canPlace(this, kind, h);
   }
 
-  placeBuilding(kind: BuildingKind, h: Hex): string | null {
+  placeBuilding(kind: BuildingKind, h: Hex): GameMessage | null {
     const err = this.canPlace(kind, h);
     if (err) return err;
     const b = this.makeBuilding(kind, h);
@@ -301,11 +301,11 @@ export class World {
     return null;
   }
 
-  canJunction(h: Hex): string | null {
+  canJunction(h: Hex): GameMessage | null {
     return placement.canJunction(this, h);
   }
 
-  placeJunction(h: Hex): string | null {
+  placeJunction(h: Hex): GameMessage | null {
     const err = this.canJunction(h);
     if (err) return err;
     this.ensureJunction(h);
@@ -313,11 +313,11 @@ export class World {
   }
 
   /** Validates a drawn path. Interior hexes must be open; ends may be junctions, paths, or open land. */
-  checkPath(path: Hex[]): string | null {
+  checkPath(path: Hex[]): GameMessage | null {
     return placement.checkPath(this, path);
   }
 
-  buildPath(path: Hex[]): string | null {
+  buildPath(path: Hex[]): GameMessage | null {
     const err = this.checkPath(path);
     if (err) return err;
     this.ensureJunction(path[0]);
@@ -330,7 +330,7 @@ export class World {
     return checkSpan(this, from, to);
   }
 
-  commissionSpan(from: Hex, to: Hex): string | null {
+  commissionSpan(from: Hex, to: Hex): GameMessage | null {
     return commissionSpan(this, from, to);
   }
 
@@ -346,19 +346,19 @@ export class World {
     return BUILDINGS[b.kind].upgradable === true && b.tier < 3 && b.state === 'active';
   }
 
-  upgrade(b: Building): string | null {
+  upgrade(b: Building): GameMessage | null {
     return startUpgrade(this, b);
   }
 
-  clearLink(id: number): string | null {
+  clearLink(id: number): GameMessage | null {
     return clearLink(this, id);
   }
 
-  demolishAt(h: Hex): string | null {
+  demolishAt(h: Hex): GameMessage | null {
     return demolishAt(this, h);
   }
 
-  demolishBuilding(b: Building): string | null {
+  demolishBuilding(b: Building): GameMessage | null {
     return this.demolishAt(b);
   }
 
@@ -543,13 +543,13 @@ export class World {
     this.time += dt;
     this.recoveryCooldown = Math.max(0, this.recoveryCooldown - dt);
     this.distAge += dt;
-    if (this.distAge > 2) {
+    if (this.distAge > LOGISTICS.distanceCacheSeconds) {
       this.distAge = 0;
       this.distCache.clear();
     }
 
     this.rerouteAge += dt;
-    if (this.rerouteAge > 1.5 || this.routedVersion !== this.version) {
+    if (this.rerouteAge > LOGISTICS.rerouteSeconds || this.routedVersion !== this.version) {
       this.rerouteAge = 0;
       this.routedVersion = this.version;
       for (const j of this.junctions.values()) for (const item of j.items) route(this, item, j);
@@ -558,7 +558,7 @@ export class World {
     for (const j of this.junctions.values()) for (const item of j.items) item.waited += dt;
 
     this.dispatchAge += dt;
-    if (this.dispatchAge > 0.4) {
+    if (this.dispatchAge > LOGISTICS.dispatchSeconds) {
       this.dispatchAge = 0;
       dispatch(this);
     }
@@ -599,7 +599,7 @@ export class World {
     const toTile = this.tile(p.to)!;
     if (toTile.occ && toTile.occ.kind !== 'junction') {
       this.project = null;
-      this.events.push({ type: 'toast', text: copy.toast.spanLandingLost });
+      this.events.push({ type: 'toast', message: 'spanLandingLost' });
       this.version++;
       return;
     }
@@ -613,17 +613,9 @@ export class World {
     const land = this.lands[toTile.land];
     if (!land.reached) {
       land.reached = true;
-      land.timer = TUNING.neighborSpawnEvery - 4;
+      land.timer = TUNING.neighborSpawnEvery - TUNING.firstNeighborDelay;
       this.events.push({ type: 'landReached', land: land.id });
-      const perk =
-        land.specialty === SPECIALTY.geothermal
-          ? perks.geothermal
-          : land.specialty === SPECIALTY.content
-            ? perks.content
-            : land.specialty === SPECIALTY.solar
-              ? perks.solar
-              : specialtyLabel(land.specialty);
-      this.events.push({ type: 'toast', text: messages.online(land.name, perk) });
+      this.events.push({ type: 'toast', message: { id: 'online', land: land.id } });
     }
     this.markDirty();
   }

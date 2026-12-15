@@ -20,7 +20,7 @@ export function prepare(w: World, c: Client): Flow {
   for (const j of w.junctions.values()) {
     const d = distance(c, j);
     if (d <= NETWORK.accessRadius && w.tile(j)?.land === c.land)
-      access.push({ node: j.id, ms: NETWORK.accessMs * d ** 2 });
+      access.push({ node: j.id, ms: NETWORK.accessMs * d ** NETWORK.accessExponent });
   }
   return { client: c, weight, access, parts: new Map() };
 }
@@ -76,6 +76,10 @@ export function settle(flow: Flow, spare: Map<number, Hop>, dt: number) {
     c.population = 0;
     return 0;
   }
-  c.income = plan.rate * (1 + NETWORK.levelIncrease * (c.level - 1)) * quality * (0.5 + 0.5 * c.satisfaction);
+  c.income =
+    plan.rate *
+    (1 + NETWORK.levelIncrease * (c.level - 1)) *
+    quality *
+    (NETWORK.baseIncome + NETWORK.satisfactionIncome * c.satisfaction);
   return quality;
 }

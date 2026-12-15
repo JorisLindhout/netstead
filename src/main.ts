@@ -1,3 +1,5 @@
+import { gameText } from './content/feedback';
+import type { GameMessage } from './sim/messages';
 import { townDemos } from './dev/scenarios';
 import { installAutosave } from './app/autosave';
 import { startLoop } from './app/loop';
@@ -199,8 +201,8 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerleave', () => renderer.setBlueprint(null, null, false));
 
-function report(err: string | null) {
-  if (err) hud.toast(err);
+function report(err: GameMessage | null) {
+  if (err) hud.toast(gameText(err, world.lands));
   else navigator.vibrate?.(8);
 }
 

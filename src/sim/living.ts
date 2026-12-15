@@ -1,10 +1,9 @@
+import { INCIDENTS } from '../config/incidents';
 import { GROWTH } from '../config/clients';
 import type { Damage, Outage } from './events';
 import { MAINTENANCE, NETWORK } from '../config/network';
 import type { Hex } from '../hex';
-import { clientNames } from '../content/en/simulation';
-export { clientNames };
-export type ClientKind = keyof typeof clientNames;
+export type ClientKind = 'house' | 'shop' | 'office' | 'gaming' | 'studio' | 'hotel' | 'hospital' | 'university';
 export interface Client extends Hex {
   annex?: Hex;
   id: number;
@@ -65,7 +64,7 @@ interface Living {
   protectedUntil: number;
   blackout?: { building: number; remaining: number; cause: Outage };
   nodeFault?: { node: number; remaining: number };
-  warning?: { land: number; at: number; message: string; kind: Front['kind'] };
+  warning?: { land: number; at: number; kind: Front['kind'] };
   qualitySeconds: number;
   availability: { residents: number; offline: number }[];
   stormTrial?: { land: number; damaged: boolean };
@@ -111,8 +110,8 @@ export function newLiving(): Living {
     faults: new Map(),
     links: new Map(),
     weather: null,
-    nextWeather: 200,
-    nextFault: 155,
+    nextWeather: INCIDENTS.firstWeather,
+    nextFault: INCIDENTS.firstFault,
     surgeUntil: 0,
     population: 0,
     online: 0,

@@ -1,3 +1,4 @@
+import type { BuildingKind } from '../defs';
 import type { ClientKind } from '../sim/living';
 // Per level-one building: residents, Mbps, tolerable round-trip ms, credits/minute.
 // Positive peak follows daylight. Residential/entertainment peaks after sunset.
@@ -23,7 +24,10 @@ export const plans: Record<ClientKind, Plan> = {
 export const GROWTH = {
   firstPlot: 25,
   interval: 20,
+  surveyUntil: 5,
+  excavationUntil: 9,
   settledAge: 16,
+  warningBadTime: 15,
   initialSatisfaction: 0.8,
   minJoy: 0.45,
   maxLevel: 3,
@@ -37,4 +41,39 @@ export const GROWTH = {
   maxLatency: 100,
   minSpare: 0.05,
   startingCredits: 150,
+} as const;
+
+// Candidate scoring is deterministic. Keep the order of the weight table
+// in growth.ts stable because it determines the sequence of random draws.
+export const PLOTS = {
+  noisyBuildings: [
+    'powerStation',
+    'workshop',
+    'diver',
+    'glassworks',
+    'recycler',
+    'batteryWorks',
+  ] as readonly BuildingKind[],
+  relocationRadius: 2,
+  neighborhoodRadius: 2,
+  marketRadius: 3,
+  base: 0.37,
+  spare: 0.31,
+  adjacent: 0.1,
+  redundant: 0.12,
+  neighbors: 0.09,
+  industry: 0.24,
+  campusPlots: 5,
+  homeRepeat: 0.12,
+  otherRepeat: 0.9,
+  randomBase: 0.85,
+  randomRange: 0.3,
+  house: { quiet: 1, noisy: 0.5 },
+  shop: { homes: 2, weight: 1.55 },
+  office: { plots: 3, quiet: 1, noisy: 1.4 },
+  gaming: { homes: 2, weight: 1.15 },
+  studio: { plots: 4, preferredIsland: 3, preferred: 1.7, other: 1 },
+  hotel: { plots: 3, weight: 1.6 },
+  hospital: { homes: 1, weight: 1.8 },
+  university: { plots: 7, weight: 1.8 },
 } as const;

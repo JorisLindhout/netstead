@@ -10,7 +10,7 @@ import { toWorld } from './hex';
 import { Soundscape } from './audio';
 import { dockIcons as icons } from './ui/icons';
 import { layers, layerNames } from './content/en/layers';
-import { button, iconButton, showDialog, tooltip } from './ui/components';
+import { el, button, iconButton, showDialog, tooltip, control, dialogSurface } from './ui/components';
 import { serviceChip, type ReportTab } from './ui/networkReport';
 import { islandMap } from './ui/islandMap';
 
@@ -45,19 +45,16 @@ export function controls(
   },
 ) {
   const audio = new Soundscape();
-  const dock = document.createElement('nav');
-  dock.className = 'dock';
+  const dock = el('nav', 'dock');
   dock.ariaLabel = controlsText.settlementControls;
-  const panel = document.createElement('dialog');
-  panel.className = 'desk';
+  const panel = dialogSurface();
   document.body.append(dock, panel);
   dock.innerHTML = dockOrder.map(({ id, label, path }) => iconButton(id, label, path)).join('');
   const top = document.querySelector<HTMLElement>('.hud-top')!;
-  const menuBtn = document.createElement('button');
-  menuBtn.className = 'chip chip-btn menu-chip';
+  const menuBtn = control('chip chip-btn menu-chip', undefined, { dialog: true, label: controlsText.menu });
   menuBtn.dataset.id = 'menu';
   tooltip(menuBtn, controlsText.menu);
-  menuBtn.setAttribute('aria-label', controlsText.menu);
+
   menuBtn.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons.menu}"/><circle cx="12" cy="12" r="3"/></svg>`;
   top.append(menuBtn);
 

@@ -1,3 +1,4 @@
+import { SCENE_PALETTES } from '../design/pigments';
 import { SHELL } from '../design/scene';
 import { buildDepot } from './depot';
 import type { Group } from 'three';
@@ -24,6 +25,8 @@ import {
   lamp,
   reel,
 } from './kit';
+
+const pigment = SCENE_PALETTES.architecture;
 
 export function build(body: Group, k: BuildingKind, tier: number) {
   const c = FAMILY_COLORS[BUILDING_FAMILY[k]],
@@ -54,11 +57,11 @@ export function build(body: Group, k: BuildingKind, tier: number) {
   // A ceramic plinth, enamel fascia, dark inset door and a brass plug facing the door Node.
   if (pier) {
     for (const x of signs) for (const z of signs) drum(body, ink, x * 0.446, 0.114, z * 0.339, 0.071, 0.229);
-    for (let i = -3; i <= 3; i++) box(body, i % 2 ? wood : 0xe59b63, i * 0.164, 0.224, 0, 0.153, 0.105, 0.884);
+    for (let i = -3; i <= 3; i++) box(body, i % 2 ? wood : pigment.plank, i * 0.164, 0.224, 0, 0.153, 0.105, 0.884);
   } else if (shed) {
-    box(body, ink, 0, 0.055, 0, 1.133, 0.11, 0.897);
-    box(body, k === 'datacenter' ? teal : milk, 0, 0.192, 0, 1.05, 0.244, 0.822);
-    box(body, c, 0, y + 0.06, 0, 1.133, 0.08, 0.932);
+    box(body, ink, 0, SHELL.entryStepY, 0, ...SHELL.shedBox);
+    box(body, k === 'datacenter' ? teal : milk, 0, 0.192, 0, ...SHELL.shedBody);
+    box(body, c, 0, y + 0.06, 0, SHELL.shedBox[0], 0.08, 0.932);
     for (const sign of signs) lamp(box(body, teal, sign * 0.344, 0.199, 0.417, 0.202, 0.119, 0.03));
   } else {
     drum(body, ink, 0, 0.06, 0, r + 0.06, SHELL.foundation);
@@ -67,9 +70,9 @@ export function build(body: Group, k: BuildingKind, tier: number) {
   }
   const entry = group(body, 'port');
   entry.rotation.y = shed ? 0 : Math.PI / 6;
-  box(entry, wood, 0, 0.055, r + 0.105, 0.36, 0.09, 0.25);
-  box(entry, ink, 0, 0.158, r, ...SHELL.door);
-  lamp(box(entry, brass, 0, 0.26, r + 0.043, 0.155, 0.045, 0.04));
+  box(entry, wood, 0, SHELL.entryStepY, r + 0.105, ...SHELL.entryStep);
+  box(entry, ink, 0, SHELL.doorY, r, ...SHELL.door);
+  lamp(box(entry, brass, 0, SHELL.plugY, r + 0.043, ...SHELL.plug));
   for (const i of [-2, -1, 1, 2, 3, 4, 5, 6, 7, 8]) {
     if (shed || pier || (!hub && Math.abs(i) > 1)) continue;
     const a = i * 0.55;
@@ -86,7 +89,7 @@ export function build(body: Group, k: BuildingKind, tier: number) {
     glass.rotation.y = a;
     lamp(glass);
   }
-  const p = group(body, 'roof', 0, y + 0.1, 0);
+  const p = group(body, 'roof', 0, y + SHELL.roofLift, 0);
   const pole = (x: number, h: number, z: number) => {
     drum(p, ink, x, h / 2, z, 0.036, h);
     lamp(ball(p, brass, x, h, z, 0.074));
@@ -100,7 +103,7 @@ export function build(body: Group, k: BuildingKind, tier: number) {
       drum(p, milk, 0, 0.28, 0, 0.23, 0.13);
       pole(0, 0.55, 0);
       for (const [i, r] of [0.2, 0.36].entries()) {
-        piece(p, 'signal', 0x9cffe9, 0, 0.55, 0, r, r, 0.3, -0.78).name = 'wifi' + i;
+        piece(p, 'signal', pigment.antenna, 0, 0.55, 0, r, r, 0.3, -0.78).name = 'wifi' + i;
       }
       for (const s of signs) {
         box(body, teal, s * 0.59, 0.23, 0.25, 0.36, 0.39, 0.44);
@@ -277,7 +280,7 @@ export function build(body: Group, k: BuildingKind, tier: number) {
     case 'diver': {
       // The mine shares the piled deck with the yard. A rotating auger
       // and a crane lifting raw ore distinguish extraction from cable work.
-      const copper = 0xe36c34;
+      const copper = pigment.copper;
       const rig = group(p, 'derrick', -0.18, 0, 0.015);
       for (const side of signs) {
         box(rig, brass, side * 0.205, 0.49, 0, 0.084, 1.01, 0.112).rotation.z = side * 0.195;
@@ -309,7 +312,7 @@ export function build(body: Group, k: BuildingKind, tier: number) {
         [0.39, 0.27, 0.22],
       ]) {
         piece(p, 'hex', copper, x, 0.12 + h / 2, z, 0.105, h, 0.103, 0, x * 5, 0.14);
-        piece(p, 'hex', 0xffaf67, x - 0.014, 0.12 + h, z, 0.104, 0.028, 0.102, 0, x * 5, 0.14);
+        piece(p, 'hex', pigment.copperEdge, x - 0.014, 0.12 + h, z, 0.104, 0.028, 0.102, 0, x * 5, 0.14);
       }
       break;
     }

@@ -1,6 +1,5 @@
+import type { GameMessage } from './messages';
 import { BUILDINGS, needsCrew, TUNING } from '../defs';
-import { copy } from '../copy';
-import { messages } from '../content/en/simulation';
 import { doorHasRoom, spawnItem } from './logistics';
 import type { World, Building } from './world';
 
@@ -21,7 +20,7 @@ export function tickConstruction(world: World, b: Building, dt: number) {
         world.fillBeds(b);
         if (b.kind === 'hotspot') {
           const n = world.occupantsOf(b.id);
-          if (n) world.events.push({ type: 'toast', text: copy.toast.crewMovedIn(n) });
+          if (n) world.events.push({ type: 'toast', message: { id: 'crewMovedIn', count: n } });
         }
       }
       b.buildProgress = 0;
@@ -31,8 +30,8 @@ export function tickConstruction(world: World, b: Building, dt: number) {
   }
 }
 
-export function startUpgrade(world: World, b: Building): string | null {
-  if (!world.canUpgrade(b)) return copy.place.cantUpgrade;
+export function startUpgrade(world: World, b: Building): GameMessage | null {
+  if (!world.canUpgrade(b)) return 'cantUpgrade';
   const cost = TUNING.tiers[b.tier].upgradeCost;
   // A Hardware Factory cannot produce its own missing materials while shut down.
   // Reserve them now, dispatching real cargo from connected stores.
@@ -53,7 +52,7 @@ export function startUpgrade(world: World, b: Building): string | null {
         stores.push(s);
     }
     stores.sort((a, b) => dist.get(a.door)! - dist.get(b.door)!);
-    if (local + stores.reduce((n, s) => n + available(s), 0) < cost) return messages.upgrade(cost);
+    if (local + stores.reduce((n, s) => n + available(s), 0) < cost) return { id: 'upgrade', cost };
   }
   b.state = 'upgrading';
   b.need = cost;

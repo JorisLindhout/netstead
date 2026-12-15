@@ -1,3 +1,4 @@
+import { gameText } from '../content/feedback';
 // Scripted builds for testing: the headless sim check and the `?demo=` dev mode both use this.
 import { BUILDINGS, TUNING, type BuildingKind } from '../defs';
 import { type Hex, distance, hkey, neighbors } from '../hex';
@@ -94,7 +95,7 @@ export function autobuild(
   // use ordinary simulation time. The other stages are fast demo fixtures.
   if (stage === 'opening' || stage === 'campaign') {
     const err = w.buildPath([hubDoor(), { q: 1, r: 1 }]);
-    if (err) return log(err);
+    if (err) return log(gameText(err, w.lands));
     const plan: BuildingKind[] = [
       'solarPanel',
       'batteryWorks',
@@ -168,7 +169,7 @@ export function autobuild(
         done = true;
         break;
       }
-      log(`span: ${err}`);
+      log(`span: ${gameText(err, w.lands)}`);
     }
   }
   if (!done) {

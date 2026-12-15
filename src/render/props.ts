@@ -1,3 +1,4 @@
+import { SCENE_PALETTES } from '../design/pigments';
 import { DIMENSIONS, crewStride } from '../design/scene';
 import * as T from 'three';
 import type { Good, BuildingKind } from '../defs';
@@ -22,6 +23,8 @@ import {
   lamp,
 } from './kit';
 
+const pigment = SCENE_PALETTES.props;
+
 export function cargo(k: Good) {
   const g = new T.Group();
   g.userData.baseScale = [1, 1, 1];
@@ -40,7 +43,7 @@ export function cargo(k: Good) {
       path.closePath();
       const bolt = new T.Mesh(
         new T.ExtrudeGeometry(path, { depth: 0.075, bevelThickness: 0.012, bevelSize: 0.011, bevelSegments: 1 }),
-        new T.MeshLambertMaterial({ color: brass, emissive: 0x643300 }),
+        new T.MeshLambertMaterial({ color: brass, emissive: pigment.chargeGlow }),
       );
       bolt.position.z = -0.038;
       bolt.rotation.x = -0.48;
@@ -53,7 +56,7 @@ export function cargo(k: Good) {
       drum(g, ink, 0, 0.14, 0, 0.045, 0.032);
       break;
     case 'silica':
-      piece(g, 'ball', 0xe4a355, 0, -0.02, 0, 0.132, 0.125, 0.11);
+      piece(g, 'ball', pigment.silica, 0, -0.02, 0, 0.132, 0.125, 0.11);
       ring(g, wood, 0, 0.073, 0, 0.069);
       piece(g, 'funnel', milk, 0, 0.113, 0, 0.089, 0.074, 0.08);
       break;
@@ -66,7 +69,8 @@ export function cargo(k: Good) {
       box(g, wood, 0, -0.022, 0, 0.255, 0.171, 0.187);
       box(g, teal, 0, 0.064, 0, 0.203, 0.035, 0.143);
       box(g, brass, 0, 0.091, 0, 0.088, 0.03, 0.078);
-      for (const s of [-1, 1]) box(g, 0xe3a55e, s * 0.146, 0.065, 0, 0.072, 0.022, 0.185).rotation.z = s * 0.41;
+      for (const s of [-1, 1])
+        box(g, pigment.crateBrace, s * 0.146, 0.065, 0, 0.072, 0.022, 0.185).rotation.z = s * 0.41;
       break;
     case 'bits':
       box(g, lilac, -0.048, -0.029, 0, 0.167, 0.157, 0.143);
@@ -86,7 +90,7 @@ export function cargo(k: Good) {
       break;
     }
     case 'copper':
-      for (let i = -1; i < 2; i++) ring(g, 0xea6736, 0, i * 0.049, 0, 0.122);
+      for (let i = -1; i < 2; i++) ring(g, pigment.copper, 0, i * 0.049, 0, 0.122);
       box(g, brass, 0.12, 0, 0, 0.05, 0.165, 0.054);
       break;
   }
@@ -154,7 +158,7 @@ export function character(role: Role) {
   }
   const neck = group(body, 'neck', 0, 0.525, 0);
   const head = group(neck, 'head', 0, -0.525, 0);
-  ball(head, 0xffd099, 0, 0.525, 0, 0.211).name = 'face';
+  ball(head, pigment.face, 0, 0.525, 0, DIMENSIONS.crewFaceRadius).name = 'face';
   const eyes = group(head, 'eyes', 0, 0.571, 0.187);
   for (const s of [-1, 1]) {
     piece(eyes, 'ball', ink, s * 0.077, 0, 0, 0.027, 0.039, 0.025);
@@ -202,10 +206,10 @@ export function character(role: Role) {
   }
   const tablet = group(phone, 'tablet', 0, 0.33, 0.385);
   tablet.rotation.x = -0.32;
-  box(tablet, ink, 0, 0, 0, 0.334, 0.039, 0.247);
-  box(tablet, 0x36e4de, 0, 0.021, 0, 0.284, 0.009, 0.195).name = 'display';
+  box(tablet, ink, 0, 0, 0, ...DIMENSIONS.tablet);
+  box(tablet, pigment.screen, 0, 0.021, 0, 0.284, 0.009, 0.195).name = 'display';
   box(tablet, milk, -0.034, 0.028, -0.04, 0.156, 0.007, 0.038);
-  box(tablet, 0x1185ae, 0.033, 0.028, 0.028, 0.131, 0.007, 0.035);
+  box(tablet, pigment.screenLine, 0.033, 0.028, 0.028, 0.131, 0.007, 0.035);
   for (const side of [-1, 1]) {
     ball(tablet, milk, side * 0.15, 0.022, -0.01, 0.044).name = side > 0 ? 'handThumbR' : 'handThumbL';
   }
@@ -218,9 +222,9 @@ export function bindCrew(g: T.Group, id = 0) {
     u[n] = g.getObjectByName(n);
   u.phone.visible = false;
   const display = g.getObjectByName('display') as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>;
-  display.material.emissive.setHex(0x08675e);
-  const skin = [0xffd099, 0xcf8352, 0xffc493, 0x985632][id % 4];
-  const hair = [ink, wood, 0x65382c, 0xefac51][(id * 7) % 4];
+  display.material.emissive.setHex(pigment.screenGlow);
+  const skin = [pigment.face, pigment.skinTan, pigment.skinPeach, pigment.skinUmber][id % 4];
+  const hair = [ink, wood, pigment.hairBrown, pigment.hairGold][(id * 7) % 4];
   for (const name of [
     'face',
     'handR',

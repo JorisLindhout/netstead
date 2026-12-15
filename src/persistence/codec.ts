@@ -1,3 +1,4 @@
+import { forecastText } from '../content/feedback';
 import { migrate, SCHEMA_VERSION } from './migrations';
 export { UnsupportedSchema } from './migrations';
 import type { World } from '../sim/world';
@@ -10,6 +11,11 @@ const transient = new Set(['events', 'patchTiles', 'comp', 'compDirty']);
 export function encode(world: World) {
   return JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...world }, (key, value) => {
     if (transient.has(key)) return undefined;
+    // Older readers expect a rendered forecast. It is never authoritative on load.
+    if (key === 'warning' && value === world.living.warning && value) {
+      const { kind, at, land } = value;
+      return { kind, at, land, message: forecastText(kind, world.lands[land].name) };
+    }
     if (value instanceof Map) return { entriesMap: [...value] };
     if (value instanceof Set) return { entriesSet: [...value] };
     if (value === Infinity) return { infinity: true };
@@ -51,6 +57,11 @@ export function restore(world: World, data: string) {
       .map((key) => [key, state[key]]),
   );
   validate(fields, world.seed);
+  const warning = fields.living.warning;
+  if (warning) {
+    const { kind, at, land } = warning;
+    fields.living.warning = { kind, at, land };
+  }
   const version = Math.max(world.version, fields.version) + 1;
   Object.assign(world, fields, {
     comp: new Map(),

@@ -1,7 +1,9 @@
 import { mainText } from '../content/en/mainText';
 import { messages, weatherName } from '../content/en/simulation';
-import { causeLabel, OUTAGE, type Incident, type WorldEvent } from '../sim/events';
+import { causeLabel, gameText, forecastText } from '../content/feedback';
+import { OUTAGE, type Incident, type WorldEvent } from '../sim/events';
 import type { World } from '../sim/world';
+import { landBanner } from '../ui/components';
 
 function incidentMessage(e: Incident, lands: World['lands']): string {
   switch (e.kind) {
@@ -16,7 +18,7 @@ function incidentMessage(e: Incident, lands: World['lands']): string {
     case 'frontArrived':
       return messages.weather(weatherName[e.weather], lands[e.land].name);
     case 'frontForecast':
-      return messages.approaching(messages.forecast(weatherName[e.weather], lands[e.land].name), e.seconds);
+      return messages.approaching(forecastText(e.weather, lands[e.land].name), e.seconds);
     case 'eveningRush':
       return messages.surge;
   }
@@ -51,12 +53,10 @@ export function presentEvents(
           toast(incidentMessage(event.incident, world.lands));
           break;
         case 'toast':
-          toast(event.text);
+          toast(gameText(event.message, world.lands));
           break;
         case 'landReached': {
-          const banner = document.createElement('div');
-          banner.className = 'land-banner';
-          banner.textContent = mainText.online(world.lands[event.land].name);
+          const banner = landBanner(mainText.online(world.lands[event.land].name));
           document.body.append(banner);
           setTimeout(() => banner.remove(), 3200);
           break;

@@ -1,6 +1,6 @@
 import { BUILDINGS, GOODS } from '../defs';
 import { hkey, type Hex } from '../hex';
-import { clientNames } from '../sim/living';
+import { plans } from '../config/clients';
 import type { Item, World } from '../sim/world';
 
 type Snapshot = Pick<
@@ -76,12 +76,7 @@ function checkTown({ living: l, lands }: Snapshot) {
   for (const t of [l.nextFault, l.nextGrowth, l.nextWeather, l.nextReport]) check(Number.isFinite(t) || t === Infinity);
   for (const [id, c] of l.clients) {
     check(
-      c.id === id &&
-        id < l.nextId &&
-        Object.hasOwn(clientNames, c.kind) &&
-        lands[c.land] &&
-        hex(c) &&
-        Array.isArray(c.route),
+      c.id === id && id < l.nextId && Object.hasOwn(plans, c.kind) && lands[c.land] && hex(c) && Array.isArray(c.route),
     );
     finite(c, 'age', 'level', 'satisfaction', 'badTime', 'population', 'latency', 'served', 'demand', 'income');
     if (c.annex) check(hex(c.annex));
@@ -94,6 +89,15 @@ function checkTown({ living: l, lands }: Snapshot) {
   for (const entry of l.availability) finite(entry, 'residents', 'offline');
   for (const report of l.history)
     finite(report, 'time', 'population', 'online', 'income', 'balance', 'latency', 'uptime');
+  if (l.warning !== undefined) {
+    check(
+      l.warning &&
+        Number.isInteger(l.warning.land) &&
+        lands[l.warning.land] &&
+        ['storm', 'rain', 'heat', 'fog'].includes(l.warning.kind),
+    );
+    finite(l.warning, 'at');
+  }
   if (l.weather) {
     check(lands[l.weather.land] && ['storm', 'rain', 'heat', 'fog'].includes(l.weather.kind));
     finite(l.weather, 'x', 'z', 'radius', 'remaining', 'duration');

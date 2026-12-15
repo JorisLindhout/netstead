@@ -27,7 +27,7 @@ export function tickPower(world: World, dt: number): void {
       b.working = b.burn > 0;
       b.wantWork = b.working;
       if (b.burn > 0) {
-        const pace = 0.65 + 0.35 * (world.crewAt(b)?.sat ?? 0);
+        const pace = TUNING.stationBase + TUNING.stationMorale * (world.crewAt(b)?.sat ?? 0);
         n.supply +=
           TUNING.tiers[b.tier].stationPower *
           pace *
@@ -49,7 +49,7 @@ export function tickPower(world: World, dt: number): void {
     D += n.demand;
     let ratio = 1;
     if (n.supply >= n.demand) {
-      let surplus = (n.supply - n.demand) * dt * 0.5;
+      let surplus = (n.supply - n.demand) * dt * TUNING.storageEfficiency;
       for (const st of n.stores) {
         const add = Math.min(surplus, TUNING.chargeCap - st.charge);
         st.charge += add;

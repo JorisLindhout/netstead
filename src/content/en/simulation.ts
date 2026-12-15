@@ -1,3 +1,4 @@
+import type { ClientKind } from '../../sim/living';
 import { countWord } from './numbers';
 import { TUNING } from '../../config/economy';
 import { NETWORK } from '../../config/network';
@@ -9,7 +10,7 @@ export const alerts = {
   power: 'Power outage',
   server: 'Server outage',
 };
-export const islands = ['Boot Key', 'Bin Key', 'Lumen Key', 'Codec Key', 'Gain Key'] as const;
+export { islands } from '../../config/islands';
 export const specialties = {
   balanced: 'Balanced',
   rich: 'Rich deposits',
@@ -56,7 +57,7 @@ export const clientNames = {
   hotel: 'Hotel',
   hospital: 'Hospital',
   university: 'University',
-} as const;
+} as const satisfies Record<ClientKind, string>;
 export const achievements = [
   { id: `settlers`, name: `First neighborhood`, goal: `Bring ${GOALS.first} residents online.` },
   { id: `growth`, name: `Small town`, goal: `Grow the population to ${GOALS.town}.` },

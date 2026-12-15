@@ -1,4 +1,8 @@
-import { VIEW, LIGHTING, ILLUMINATION } from './design/scene';
+import { actionButton, control, selectField, rangeField } from './ui/components';
+import { VIEW, LIGHTING, ILLUMINATION, DIMENSIONS } from './design/scene';
+import { SCENE_PALETTES } from './design/pigments';
+import { PALETTE } from './palette';
+import { paintedSurface } from './render/materials';
 import { advancePreview } from './design/animation';
 import { galleryText as text } from './content/en/gallery';
 type Category = keyof typeof text.categories;
@@ -34,13 +38,20 @@ document.title = 'Netstead · ' + text.title;
 document.body.innerHTML = `<canvas></canvas><header><div class="brand"><img src="/favicon.svg" alt="">Netstead <span>${text.title}</span></div>
 <a href="/">${text.home}</a></header>
 <section><nav></nav><aside>
-<select aria-label="${text.activity}">${Object.entries(text.activities)
-  .map(([id, label]) => '<option value="' + id + '">' + label + '</option>')
-  .join('')}</select>
-<select id="supply" aria-label="${text.supply}" hidden>
-<option value="1">${PATCH_GRADE_NAMES.rich}</option><option value="0.55">${PATCH_GRADE_NAMES.okay}</option><option value="${PATCH_WEALTH_FLOOR}">${PATCH_GRADE_NAMES.thin}</option></select>
-<button id="play">${text.pause}</button><button id="spin">${text.rotate}</button><button id="actual">${text.size}</button>
-<button id="minus" aria-label="${text.out}">−</button><button id="plus" aria-label="${text.zoom}">+</button><button id="reset">${text.reset}</button>
+${selectField(
+  text.activity,
+  `${Object.entries(text.activities)
+    .map(([id, label]) => '<option value="' + id + '">' + label + '</option>')
+    .join('')}`,
+)}
+${selectField(
+  text.supply,
+  `
+<option value="1">${PATCH_GRADE_NAMES.rich}</option><option value="0.55">${PATCH_GRADE_NAMES.okay}</option><option value="${PATCH_WEALTH_FLOOR}">${PATCH_GRADE_NAMES.thin}</option>`,
+  { id: 'supply', hidden: true },
+)}
+${actionButton('play', text.pause, {}, 'id')}${actionButton('spin', text.rotate, {}, 'id')}${actionButton('actual', text.size, {}, 'id')}
+${actionButton('minus', '−', { label: text.out }, 'id')}${actionButton('plus', '+', { label: text.zoom }, 'id')}${actionButton('reset', text.reset, {}, 'id')}
 </aside></section><p>${text.hint}</p><main>${text.loading}</main>`;
 const canvas = document.querySelector('canvas')!,
   grid = document.querySelector('main')!;
@@ -86,7 +97,7 @@ add('Network', text.node, makeJunction(), undefined, 0.96, 0.11);
 add('Network', text.launch, makeLaunch(), undefined, 1.55, -0.1);
 for (const express of [false, true]) {
   const row = new T.Group();
-  box(row, express ? teal : 0xeebab0, 0, 0, 0, 1.732, 0.052, express ? 0.48 : 0.36);
+  box(row, express ? teal : SCENE_PALETTES.roads.previewBed, 0, 0, 0, 1.732, 0.052, express ? 0.48 : 0.36);
   for (const side of express ? [-1, 1] : [1]) {
     const z = side * (express ? 0.213 : 0.153);
     box(row, express ? mint : teal, 0, 0.06, z, 1.732, 0.072, 0.083);
@@ -119,7 +130,7 @@ for (const express of [false, true]) {
     { q: -1, r: 0 },
     { q: 1, r: 0 },
   ]);
-  cable.add(new T.Mesh(new T.TubeGeometry(curve, 48, 0.16, 12), new T.MeshLambertMaterial({ color: 0x1cb7cc })));
+  cable.add(new T.Mesh(new T.TubeGeometry(curve, 48, DIMENSIONS.cableRadius, 12), paintedSurface(PALETTE.accent)));
   addSpanEnds(cable, curve);
   const pulse = ball(cable, brass, 0, 0, 0, 0.114);
   add(
@@ -184,9 +195,11 @@ function renderGrid() {
   grid.replaceChildren();
   cards = [];
   for (const name of ['All', ...new Set(models.map((m) => m.category)), 'Compare'] as const) {
-    const b = document.createElement('button');
+    const b = control(undefined, undefined, {
+      disabled: name === 'Compare' && !selected.size,
+      pressed: filter === name,
+    });
     b.textContent = name === 'Compare' ? text.categories.Compare + ' (' + selected.size + ')' : text.categories[name];
-    b.disabled = name === 'Compare' && !selected.size;
     b.classList.toggle('active', filter === name);
     b.onclick = () => {
       filter = name;
@@ -202,10 +215,9 @@ function renderGrid() {
   for (const model of visible) {
     const item = document.createElement('article'),
       view = document.createElement('div'),
-      pick = document.createElement('button');
+      pick = control(undefined, undefined, { pressed: selected.has(model) });
     item.classList.toggle('selected', selected.has(model));
     pick.textContent = model.name + (selected.has(model) ? '   ✓' : '   +');
-    pick.setAttribute('aria-pressed', String(selected.has(model)));
     pick.onclick = () => {
       if (selected.has(model)) selected.delete(model);
       else if (selected.size < 3) selected.add(model);
@@ -248,7 +260,9 @@ function renderGrid() {
   }
 }
 function sync() {
+  button('spin').ariaPressed = String(spin);
   button('spin').classList.toggle('active', spin);
+  button('actual').ariaPressed = String(actual);
   button('actual').classList.toggle('active', actual);
   button('play').textContent = playing ? text.pause : text.play;
 }
@@ -290,20 +304,9 @@ window.addEventListener('resize', resize);
 resize();
 let speed = 1;
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('animations')) {
-  const label = document.createElement('label');
-  const slider = document.createElement('input');
-  const value = document.createElement('output');
-  slider.type = 'range';
-  slider.min = '0.25';
-  slider.max = '3';
-  slider.step = '0.25';
-  slider.value = '1';
-  value.value = '1×';
-  slider.oninput = () => {
-    speed = slider.valueAsNumber;
-    value.value = speed + '×';
-  };
-  label.append(text.speed, slider, value);
+  const label = rangeField(text.speed, { min: 0.25, max: 3, step: 0.25, value: speed, unit: '×' }, (v) => {
+    speed = v;
+  });
   document.querySelector('aside')!.append(label);
 }
 let last = performance.now(),

@@ -1,3 +1,5 @@
+import { DIMENSIONS } from '../design/scene';
+import { SCENE_PALETTES } from '../design/pigments';
 import { batchTemplate } from './batch';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -34,7 +36,7 @@ function toLambert(root: THREE.Object3D): void {
     const m = o.material as THREE.MeshStandardMaterial;
     if (!m || Array.isArray(m)) return;
     const lambert = new THREE.MeshLambertMaterial({
-      color: m.color?.clone() ?? new THREE.Color(0xffffff),
+      color: m.color?.clone() ?? new THREE.Color(SCENE_PALETTES.neutral.white),
       emissive: m.emissive?.clone() ?? new THREE.Color(0),
       transparent: m.transparent,
       opacity: m.opacity,
@@ -110,7 +112,10 @@ export function makeBuildingGlyph(kind: BuildingKind, tier: 1 | 2 | 3, input?: G
     inSlots: [],
     outSlots: [],
   };
-  if (loaded) glyph.root.add(makeShadow(kind === 'hub' ? 1.7 : 1.2, 0.075));
+  if (loaded)
+    glyph.root.add(
+      makeShadow(kind === 'hub' ? DIMENSIONS.hubShadowWidth : DIMENSIONS.shadowWidth, DIMENSIONS.shadowHeight),
+    );
   const def = BUILDINGS[kind];
   const inGood = input ?? def.input ?? (kind === 'cableYard' ? 'copper' : undefined);
   const outGood = output ?? def.output ?? (kind === 'cableYard' ? 'hardware' : undefined);
@@ -140,7 +145,7 @@ export function makePatchGlyph(kind: PatchKind, seed: number): THREE.Group {
   if (!scene) return procPatch(kind, seed);
   const body = scene.getObjectByName('body');
   if (body) body.rotation.y = (seed - 3) * 0.04;
-  scene.add(makeShadow(1.2, 0.075));
+  scene.add(makeShadow(DIMENSIONS.shadowWidth, DIMENSIONS.shadowHeight));
   return scene;
 }
 

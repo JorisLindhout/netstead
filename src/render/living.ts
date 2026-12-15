@@ -1,5 +1,7 @@
+import { SCENE_PALETTES } from '../design/pigments';
 import type { Incident } from '../sim/events';
-import { DIMENSIONS, MOTION, walkPhase } from '../design/scene';
+import { GROWTH } from '../config/clients';
+import { CLIENT, DIMENSIONS, MOTION, walkPhase } from '../design/scene';
 import * as T from 'three';
 import { toWorld } from '../hex';
 import type { Client } from '../sim/living';
@@ -8,24 +10,33 @@ import { excavation, frame } from './construction';
 import { WeatherView } from './front';
 import { Instances } from './instances';
 import { brass, ink, milk, coral, mint, teal, plum } from './kit';
+import { flatSurface, paintedSurface } from './materials';
 import { Neighborhood, survey } from './neighborhood';
 import { onLink, RepairView } from './repairs';
 
+const pigment = SCENE_PALETTES.living;
+
 const surveyPlot = survey();
-const skin = [0xf7cda1, 0xcb855e, 0x995934, 0xffdaac];
-const hair = [ink, 0x803627, 0x4a302c, 0xd99148];
-const outfit = [teal, plum, coral, 0x408ec8];
+const skin = [pigment.skinPeach, pigment.skinTan, pigment.skinUmber, pigment.skinCream];
+const hair = [ink, pigment.auburn, pigment.brown, pigment.ginger];
+const outfit = [teal, plum, coral, pigment.shirtBlue];
 const statusColor: Record<Client['status'], number> = {
-  excellent: 0x50ffd2,
-  good: 0x99ffe7,
-  slow: 0xffce46,
-  unstable: 0xff8736,
-  offline: 0xf04e3f,
-  abandoned: 0x865846,
+  excellent: pigment.excellent,
+  good: pigment.good,
+  slow: pigment.slow,
+  unstable: pigment.unstable,
+  offline: pigment.offline,
+  abandoned: pigment.abandoned,
 };
 
 function phase(c: Client) {
-  return c.age < 5 ? 'survey' : c.age < 9 ? 'excavation' : c.age < 16 ? 'frame' : c.kind + c.level;
+  return c.age < GROWTH.surveyUntil
+    ? 'survey'
+    : c.age < GROWTH.excavationUntil
+      ? 'excavation'
+      : c.age < GROWTH.settledAge
+        ? 'frame'
+        : c.kind + c.level;
 }
 
 class Plot {
@@ -42,14 +53,14 @@ class Plot {
       this.shape = key;
       this.root.clear();
 
-      if (c.age < 5) this.root.add(surveyPlot.clone());
-      else if (c.age < 9) this.root.add(excavation());
-      else if (c.age < 16) this.root.add(frame());
+      if (c.age < GROWTH.surveyUntil) this.root.add(surveyPlot.clone());
+      else if (c.age < GROWTH.excavationUntil) this.root.add(excavation());
+      else if (c.age < GROWTH.settledAge) this.root.add(frame());
     }
     const { x, z } = toWorld(c);
     this.root.position.set(x, 0.035, z);
     this.root.rotation.y = Math.sin(c.id * 2.31) * 0.21;
-    if (c.age < 16) return;
+    if (c.age < GROWTH.settledAge) return;
     const height = neighborhood.plot(c, t, x, z, this.root.rotation.y);
     const abandoned = c.status === 'abandoned';
 
@@ -57,7 +68,7 @@ class Plot {
     const warning = c.status === 'unstable' || c.status === 'offline';
     const r = warning ? 0.103 + Math.sin(t * 4.7) * 0.026 : 0.065;
     lights.add(statusColor[c.status], x - 0.48, 0.38, z + 0.41, r, r, r);
-    if (warning && c.badTime >= 15) {
+    if (warning && c.badTime >= GROWTH.warningBadTime) {
       const rise = height + Math.sin(t * 2 + c.id) * 0.045;
       lights.add(coral, x, rise + 0.135, z, 0.066, 0.156, 0.066);
       lights.add(coral, x, rise - 0.096, z, 0.062, 0.062, 0.062);
@@ -82,9 +93,9 @@ export class LivingScene {
 
   constructor(private scene: T.Scene) {
     const sphere = new T.SphereGeometry(1, 8, 5);
-    this.people = new Instances(scene, sphere, new T.MeshLambertMaterial(), 512);
-    this.lights = new Instances(scene, sphere, new T.MeshBasicMaterial(), 256);
-    this.cables = new Instances(scene, new T.BoxGeometry(), new T.MeshBasicMaterial(), 128);
+    this.people = new Instances(scene, sphere, paintedSurface(), 512);
+    this.lights = new Instances(scene, sphere, flatSurface(), 256);
+    this.cables = new Instances(scene, new T.BoxGeometry(), flatSurface(), 128);
     this.weather = new WeatherView(scene);
     this.neighborhood = new Neighborhood(scene);
   }
@@ -132,8 +143,8 @@ export class LivingScene {
       if (!item) continue;
       const p = toWorld(item);
       const y = (item === fault ? 0.55 : 1.7) + 0.05 * Math.sin(4 * t);
-      this.lights.add(0xf34726, p.x, y, p.z, 0.18, 0.18, 0.18);
-      this.lights.add(0xffedd0, p.x, y + 0.06, p.z + 0.15, 0.125, 0.04, 0.04);
+      this.lights.add(pigment.fault, p.x, y, p.z, 0.18, 0.18, 0.18);
+      this.lights.add(pigment.faultBadge, p.x, y + 0.06, p.z + 0.15, 0.125, 0.04, 0.04);
     }
     for (const [id, v] of this.plots) {
       if (l.clients.has(id)) continue;
@@ -171,7 +182,7 @@ export class LivingScene {
         continue;
       }
       plot.update(c, t, this.lights, this.neighborhood);
-      if (c.age < 16) {
+      if (c.age < GROWTH.settledAge) {
         if (c.age >= 5) this.resident(c, t, 0, true);
         continue;
       }
@@ -186,7 +197,7 @@ export class LivingScene {
           this.people.add(
             milk,
             p.x + 0.312 * Math.cos(a) - 0.132 * Math.sin(a) + 0.23 * rise,
-            0.674 + c.level * 0.355 + rise * 0.63,
+            0.674 + c.level * CLIENT.storey + rise * 0.63,
             p.z - 0.132 * Math.cos(a) - 0.312 * Math.sin(a),
             r,
             r,
@@ -213,7 +224,7 @@ export class LivingScene {
         const dx = b.x - a.x,
           dz = b.z - a.z;
         this.cables.add(
-          0xd34736,
+          pigment.severed,
           (a.x + b.x) / 2,
           0.106,
           (a.z + b.z) / 2,
@@ -230,7 +241,7 @@ export class LivingScene {
       if (!s || !(stats.load > 0) || s.foul > 0 || l.faults.has(id)) continue;
       const load = stats.load / stats.capacity;
       const count = Math.max(1, Math.round(s.len * (0.16 + load * 0.36)));
-      const tint = load > 0.93 ? 0xff923e : load > 0.76 ? 0xffe576 : 0x4bfff0;
+      const tint = load > 0.93 ? pigment.overloaded : load > 0.76 ? pigment.busy : pigment.flowing;
       const dir = this.direction.get(id) ?? 1;
       for (let k = 0; k < count; k++) {
         const f = ((t * (s.express ? MOTION.express : MOTION.link)) / s.len + k / count + id * 0.382) % 1;

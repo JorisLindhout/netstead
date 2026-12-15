@@ -1,11 +1,15 @@
+import { translucentOverlay, flatSurface, paintedSurface } from './materials';
+import { SCENE_PALETTES } from '../design/pigments';
 import * as THREE from 'three';
 import { keyOf, type Hex, toWorld } from '../hex';
 import { mulberry32 } from '../rng';
 import type { World } from '../sim/world';
 import { makeShadow } from './glyphs';
 
+const pigment = SCENE_PALETTES.coast;
+
 const pebble = new THREE.SphereGeometry(1, 7, 5);
-const ocean = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.58, depthWrite: false });
+const ocean = translucentOverlay(0.58);
 
 /** The scenery has its own random stream. Cosmetic changes can't alter a map. */
 export class Coast {
@@ -15,8 +19,8 @@ export class Coast {
   private readonly surf: THREE.InstancedMesh;
   private readonly sea: { x: number; z: number }[];
   private readonly clouds: THREE.Mesh[] = [];
-  private readonly birds = new THREE.InstancedMesh(pebble, new THREE.MeshBasicMaterial({ color: 0xfffdf2 }), 18);
-  private readonly fish = new THREE.InstancedMesh(pebble, new THREE.MeshBasicMaterial({ color: 0x428c9e }), 36);
+  private readonly birds = new THREE.InstancedMesh(pebble, flatSurface(pigment.bird), 18);
+  private readonly fish = new THREE.InstancedMesh(pebble, flatSurface(pigment.fish), 36);
   private readonly shoals: { x: number; z: number }[];
 
   constructor(world: World) {
@@ -40,7 +44,7 @@ export class Coast {
       this.group.add(mesh);
     }
     const color = new THREE.Color();
-    const plants = new THREE.InstancedMesh(pebble, new THREE.MeshLambertMaterial(), tiles.length * 4);
+    const plants = new THREE.InstancedMesh(pebble, paintedSurface(), tiles.length * 4);
     let n = 0;
     for (const t of tiles) {
       if (t.land < 0 || rng() < 0.24) continue;
@@ -53,14 +57,17 @@ export class Coast {
       for (let i = -1; i <= 1; i++) {
         const h = shore ? 0.09 + rng() * 0.13 : 0.062 + rng() * 0.085;
         this.place(plants, n, dx + i * 0.07, 0.04 + h * 0.4, dz + rng() * 0.08, h * 0.36, h, h * 0.43, -i * 0.56);
-        plants.setColorAt(n++, color.setHex(i === 0 && flower ? 0xfff4c5 : i === 1 ? 0x97bd62 : 0x709856));
+        plants.setColorAt(
+          n++,
+          color.setHex(i === 0 && flower ? pigment.blossom : i === 1 ? pigment.grassTip : pigment.grassBase),
+        );
       }
     }
     plants.count = n;
     this.group.add(plants);
     this.forest = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 12, 8),
-      new THREE.MeshLambertMaterial(),
+      paintedSurface(),
       tiles.filter((t) => t.land >= 0).length * 10,
     );
     this.forest.frustumCulled = false;
@@ -102,7 +109,14 @@ export class Coast {
       if (rng() > abundance) {
         if (rng() < 0.17) {
           for (let i = 0; i < 4; i++)
-            blob(x + rng() * 0.46, 0.07, z + rng() * 0.3, 0.046 + rng() * 0.035, 0.07, i % 2 ? 0xffecab : 0xfffdf0);
+            blob(
+              x + rng() * 0.46,
+              0.07,
+              z + rng() * 0.3,
+              0.046 + rng() * 0.035,
+              0.07,
+              i % 2 ? pigment.shellGold : pigment.shellPearl,
+            );
         }
         continue;
       }
@@ -114,21 +128,23 @@ export class Coast {
             z + rng() * 0.3,
             0.15 + rng() * 0.12,
             0.14 + rng() * 0.19,
-            i === 1 ? 0x819998 : 0xb8bfac,
+            i === 1 ? pigment.wetStone : pigment.dryStone,
           );
         continue;
       }
       const pink = rng() < 0.14;
-      const foliage = pink ? [0xec9478, 0xffb596, 0xffc6a8] : [0x36806c, 0x45996e, 0x79b86b];
+      const foliage = pink
+        ? [pigment.blossomShade, pigment.blossomMid, pigment.blossomLight]
+        : [pigment.canopyShade, pigment.canopyMid, pigment.canopyLight];
       const size = 0.65 + rng() * 0.49;
       const h = 0.63 * size;
-      blob(x + 0.02, 0.035, z, 0.42 * size, 0.018, 0x8ab678);
-      blob(x, 0.24, z, 0.098, 0.37, 0x895d44);
+      blob(x + 0.02, 0.035, z, 0.42 * size, 0.018, pigment.groundShadow);
+      blob(x, 0.24, z, 0.098, 0.37, pigment.trunk);
       blob(x, h, z, 0.41 * size, h * 0.68, foliage[0]);
       blob(x - 0.15, h + 0.17, z - 0.02, 0.28 * size, h * 0.58, foliage[1]);
       blob(x + 0.14, h + 0.12, z + 0.1, 0.29 * size, h * 0.53, foliage[2]);
-      blob(x + 0.41, 0.18, z + 0.13, 0.22, 0.23, 0x52956a);
-      blob(x + 0.21, 0.13, z + 0.3, 0.18, 0.16, 0x78b267);
+      blob(x + 0.41, 0.18, z + 0.13, 0.22, 0.23, pigment.shrubShade);
+      blob(x + 0.21, 0.13, z + 0.3, 0.18, 0.16, pigment.shrubLight);
     }
     forest.count = n;
     forest.instanceMatrix.needsUpdate = true;

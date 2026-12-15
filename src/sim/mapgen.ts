@@ -1,9 +1,9 @@
+import { ARCHIPELAGO, islands } from '../config/islands';
 import { deposits } from '../config/resources';
 import type { PatchKind } from '../defs';
 import { type Hex, SQRT3, distance, hkey, neighbors, toWorld, DOOR_DIR, add } from '../hex';
 import { type Rng, mulberry32, shuffle } from '../rng';
 
-import { islands, specialties } from '../content/en/simulation';
 // Legacy save identifiers. Labels can change without changing island bonuses.
 export const SPECIALTY = {
   balanced: 'Balanced',
@@ -12,11 +12,6 @@ export const SPECIALTY = {
   content: 'Content',
   geothermal: 'Geothermal',
 } as const;
-export function specialtyLabel(value: string) {
-  const key = (Object.keys(SPECIALTY) as (keyof typeof SPECIALTY)[]).find((k) => SPECIALTY[k] === value);
-  return key ? specialties[key] : value;
-}
-
 export interface Tile {
   q: number;
   r: number;
@@ -70,34 +65,38 @@ function makeShape(rng: Rng, center: Hex, radiusHexes: number): LandShape {
     cx: w.x,
     cz: w.z,
     radius: radiusHexes * SQRT3,
-    waves: [
-      { k: 2, amp: 0.06 + rng() * 0.05, phase: rng() * Math.PI * 2 },
-      { k: 3, amp: 0.05 + rng() * 0.05, phase: rng() * Math.PI * 2 },
-      { k: 5, amp: 0.02 + rng() * 0.03, phase: rng() * Math.PI * 2 },
-    ],
+    waves: ARCHIPELAGO.coast.map(({ k, base, range }) => ({
+      k,
+      amp: base + rng() * range,
+      phase: rng() * Math.PI * 2,
+    })),
   };
 }
 
 export function generateMap(seed: number): GeneratedMap {
   const rng = mulberry32(seed);
-  const homeCenter: Hex = { q: 0, r: 0 };
+  const homeCenter: Hex = { ...ARCHIPELAGO.home };
+  const { crossing, bounds } = ARCHIPELAGO;
   // Bin Key stays the short first crossing.
-  const farCenter: Hex = { q: 19, r: -3 - Math.floor(rng() * 2) };
-  const shapes = [makeShape(rng, homeCenter, 6.0), makeShape(rng, farCenter, 6.6)];
+  const farCenter: Hex = { q: crossing.q, r: crossing.r - Math.floor(rng() * crossing.variation) };
+  const shapes = [
+    makeShape(rng, homeCenter, ARCHIPELAGO.homeRadius),
+    makeShape(rng, farCenter, ARCHIPELAGO.crossingRadius),
+  ];
 
   // Medium gaps for Lumen / Codec; Gain Key is the long, foul-prone crossing.
   const outposts = [
-    { center: { q: 10, r: -26 }, name: islands[2], specialty: SPECIALTY.solar },
-    { center: { q: 4, r: 22 }, name: islands[3], specialty: SPECIALTY.content },
-    { center: { q: 42, r: 10 }, name: islands[4], specialty: SPECIALTY.geothermal },
+    { center: { ...ARCHIPELAGO.outer[0] }, name: islands[2], specialty: SPECIALTY.solar },
+    { center: { ...ARCHIPELAGO.outer[1] }, name: islands[3], specialty: SPECIALTY.content },
+    { center: { ...ARCHIPELAGO.outer[2] }, name: islands[4], specialty: SPECIALTY.geothermal },
   ];
   // Keep the original two islands stable for bookmarked seeds.
   const outerRng = mulberry32(seed ^ 0x64726565);
-  for (const { center } of outposts) shapes.push(makeShape(outerRng, center, 5.6));
+  for (const { center } of outposts) shapes.push(makeShape(outerRng, center, ARCHIPELAGO.outerRadius));
 
   const tiles = new Map<number, Tile>();
-  for (let r = -36; r <= 30; r++) {
-    for (let q = -22 - Math.ceil(r / 2); q <= 56 - Math.floor(r / 2); q++) {
+  for (let r: number = bounds.top; r <= bounds.bottom; r++) {
+    for (let q = bounds.left - Math.ceil(r / 2); q <= bounds.right - Math.floor(r / 2); q++) {
       const w = toWorld({ q, r });
       let land = -1;
       shapes.forEach((s, i) => {
@@ -113,7 +112,7 @@ export function generateMap(seed: number): GeneratedMap {
   // Guarantee open water between every pair of islands.
   const byLand: Tile[][] = [[], [], [], [], []];
   for (const t of tiles.values()) if (t.land >= 0) byLand[t.land]?.push(t);
-  const minGap = 5;
+  const minGap = ARCHIPELAGO.minGap;
   for (let a = 0; a < byLand.length; a++) {
     for (let b = a + 1; b < byLand.length; b++) {
       for (const t of byLand[b]) {
@@ -154,8 +153,8 @@ export function generateMap(seed: number): GeneratedMap {
   const get = (h: Hex) => tiles.get(hkey(h.q, h.r));
   const isShore = (t: Tile) => neighbors(t).some((n) => (get(n)?.land ?? -1) < 0);
 
-  reserve(homeCenter, 1);
-  reserve(add(homeCenter, DOOR_DIR), 1);
+  reserve(homeCenter, ARCHIPELAGO.reservation);
+  reserve(add(homeCenter, DOOR_DIR), ARCHIPELAGO.reservation);
 
   const candidates = (land: number, minDist: number) =>
     shuffle(
@@ -168,7 +167,7 @@ export function generateMap(seed: number): GeneratedMap {
   /** `facing` picks the shore hexes closest to that point, so the reef is visible across the water. */
   const placePatches = (land: number, kind: PatchKind, shore: boolean, wealths: readonly number[], facing?: Hex) => {
     let placed = 0;
-    const list = candidates(land, land === 0 ? 3 : 1);
+    const list = candidates(land, land === 0 ? ARCHIPELAGO.homeClearance : ARCHIPELAGO.outerClearance);
     if (facing) list.sort((a, b) => distance(a, facing) - distance(b, facing));
     for (const t of list) {
       if (placed >= wealths.length) break;
@@ -176,20 +175,20 @@ export function generateMap(seed: number): GeneratedMap {
       if (reserved.has(hkey(t.q, t.r))) continue;
       t.patch = kind;
       t.wealth = wealths[placed];
-      reserve(t, 1);
+      reserve(t, ARCHIPELAGO.reservation);
       placed++;
     }
   };
 
   const placeNeighborSpots = (land: number, count: number) => {
-    for (const t of candidates(land, land === 0 ? 3 : 1)) {
+    for (const t of candidates(land, land === 0 ? ARCHIPELAGO.homeClearance : ARCHIPELAGO.outerClearance)) {
       if (lands[land].neighborSpots.length >= count) break;
       if (reserved.has(hkey(t.q, t.r))) continue;
       const door = get(add(t, DOOR_DIR));
       if (!door || door.land !== land || reserved.has(hkey(door.q, door.r))) continue;
       lands[land].neighborSpots.push({ q: t.q, r: t.r });
-      reserve(t, 1);
-      reserve(door, 1);
+      reserve(t, ARCHIPELAGO.reservation);
+      reserve(door, ARCHIPELAGO.reservation);
     }
   };
 

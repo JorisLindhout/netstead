@@ -1,5 +1,5 @@
+import type { GameMessage } from './sim/messages';
 import { MAINTENANCE } from './config/network';
-import { storageText } from './content/en/storage';
 import { encode, restore } from './persistence/codec';
 import { researchWeather } from './sim/weather';
 import { protectionCost, type ClientKind } from './sim/living';
@@ -20,7 +20,7 @@ export type Command =
   | { type: 'preventive' | 'weatherResearch' | 'satelliteMode' }
   | { type: 'recover' };
 
-function apply(w: World, c: Command): string | null {
+function apply(w: World, c: Command): GameMessage | null {
   switch (c.type) {
     case 'weatherResearch':
       return researchWeather(w);
@@ -29,8 +29,8 @@ function apply(w: World, c: Command): string | null {
       return null;
     case 'preventive': {
       const price = protectionCost(w.living);
-      if (w.living.protectedUntil > w.time) return storageText.maintenanceActive;
-      if (w.living.balance < price) return storageText.maintenanceCost(price);
+      if (w.living.protectedUntil > w.time) return 'maintenanceActive';
+      if (w.living.balance < price) return { id: 'maintenanceCost', price };
       w.living.balance -= price;
       w.living.protectedUntil = w.time + MAINTENANCE.duration;
       return null;
@@ -40,13 +40,13 @@ function apply(w: World, c: Command): string | null {
       return null;
     case 'clientPriority': {
       const client = w.living.clients.get(c.id);
-      if (!client) return storageText.missingClient;
+      if (!client) return 'missingClient';
       client.priority = !client.priority;
       return null;
     }
     case 'faultPriority': {
       const fault = w.living.faults.get(c.id);
-      if (!fault) return storageText.repairComplete;
+      if (!fault) return 'repairComplete';
       fault.priority = !fault.priority;
       return null;
     }
@@ -63,11 +63,11 @@ function apply(w: World, c: Command): string | null {
     case 'span':
       return w.commissionSpan(c.from, c.to);
     case 'recover':
-      return w.recover() ? null : storageText.recharging;
+      return w.recover() ? null : 'recharging';
     case 'cargo':
     case 'express': {
       const s = w.segments.get(c.id);
-      if (!s) return storageText.missingLink;
+      if (!s) return 'missingLink';
       if (c.type === 'express') return w.upgradeLink(s);
       w.cycleCargo(s);
       return null;
@@ -76,7 +76,7 @@ function apply(w: World, c: Command): string | null {
     case 'upgrade':
     case 'priority': {
       const b = w.buildings.get(c.id);
-      if (!b) return storageText.missingBuilding;
+      if (!b) return 'missingBuilding';
       if (c.type === 'upgrade') return w.upgrade(b);
       if (c.type === 'cache') w.cycleCache(b);
       else w.prioritize(b);

@@ -1,3 +1,4 @@
+import { LOGISTICS } from '../config/logistics';
 import { seaSpeed } from './weather';
 import { mulberry32 } from '../rng';
 import { TUNING, moodPace } from '../defs';
@@ -28,8 +29,8 @@ export function tickLogistics(world: World, dt: number): void {
 
 function tickCarrier(world: World, s: Segment, dt: number, mood: number, boosted: boolean): void {
   const c = s.carrier;
-  c.sat += (mood - c.sat) * Math.min(1, dt * 1.2);
-  if (c.load.some((i) => i.good === 'streams')) c.sat = Math.min(1, c.sat + dt * 0.12);
+  c.sat += (mood - c.sat) * Math.min(1, dt * LOGISTICS.moodResponse);
+  if (c.load.some((i) => i.good === 'streams')) c.sat = Math.min(1, c.sat + dt * LOGISTICS.streamGain);
   c.moving = false;
   if (s.span) {
     s.foul = Math.max(0, (s.foul ?? 0) - dt);
@@ -39,7 +40,7 @@ function tickCarrier(world: World, s: Segment, dt: number, mood: number, boosted
     }
     const extra = Math.max(0, s.len - TUNING.spanBaseLen);
     if (extra > 0 && (c.state === 'fetch' || c.state === 'carry')) {
-      const steady = world.support('satellite', s.a) ? 0.5 : 1;
+      const steady = world.support('satellite', s.a) ? LOGISTICS.satelliteFoulMultiplier : 1;
       // Derive each roll from saved state so reloading preserves the crossing.
       const roll = mulberry32(world.seed ^ Math.imul(s.id, 0x9e3779b1) ^ Math.round(world.time * 1000))();
       if (roll < TUNING.spanFoulRate * extra * steady * dt) {
@@ -72,7 +73,7 @@ function tickCarrier(world: World, s: Segment, dt: number, mood: number, boosted
 
   const waitingAt = (j: Junction) => j.items.filter((i) => i.nextSeg === s.id);
   // A bounded head start prevents a priority stream from starving older cargo.
-  const rank = (i: Item) => i.waited + (i.good === s.priority ? 12 : 0);
+  const rank = (i: Item) => i.waited + (i.good === s.priority ? LOGISTICS.prioritySeconds : 0);
   const oldest = (j: Junction) => waitingAt(j).reduce((m, i) => Math.max(m, rank(i)), -1);
 
   try {
@@ -110,7 +111,7 @@ function tickCarrier(world: World, s: Segment, dt: number, mood: number, boosted
       const j = ends[c.end];
       const entering = c.load.filter((i) => world.buildings.get(i.dest)?.door === j.id).length;
       const capacity = TUNING.junctionCap - j.items.length;
-      if (c.load.length - entering > capacity && c.blocked < 3) {
+      if (c.load.length - entering > capacity && c.blocked < LOGISTICS.blockedSeconds) {
         c.blocked += dt;
         return;
       }

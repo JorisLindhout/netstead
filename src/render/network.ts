@@ -1,9 +1,13 @@
-import { MOTION } from '../design/scene';
+import { GROWTH } from '../config/clients';
+import { SCENE_PALETTES } from '../design/pigments';
+import { MOTION, ILLUMINATION } from '../design/scene';
 import * as THREE from 'three';
 import { BUILDINGS, TUNING } from '../defs';
 import { toWorld, type Hex } from '../hex';
 import type { Segment, World } from '../sim/world';
 import { suitability } from '../sim/growth';
+
+const pigment = SCENE_PALETTES.network;
 
 export type Overlay =
   | 'none'
@@ -19,10 +23,10 @@ export type Overlay =
   | 'weather'
   | 'bandwidth';
 
-const good = 0x25bb87;
-const warn = 0xff664a;
-const highlight = 0xffcb43;
-const idle = 0x4789ce;
+const good = pigment.good;
+const warn = pigment.warn;
+const highlight = pigment.highlight;
+const idle = pigment.idle;
 // One tapered, colored strip per active fiber. Local +X points downstream.
 export function signalGeometry() {
   const geo = new THREE.BufferGeometry();
@@ -32,7 +36,10 @@ export function signalGeometry() {
   );
   geo.setAttribute(
     'color',
-    new THREE.Float32BufferAttribute([0.015, 0.2, 0.27, 0.11, 1, 0.83, 0.11, 1, 0.83, 0.74, 1, 0.96], 3),
+    new THREE.Float32BufferAttribute(
+      [...ILLUMINATION.pulseTail, ...ILLUMINATION.pulseBody, ...ILLUMINATION.pulseBody, ...ILLUMINATION.pulseHead],
+      3,
+    ),
   );
   geo.setIndex([0, 2, 1, 1, 2, 3]);
   return geo;
@@ -161,7 +168,7 @@ export class Network {
       const s = w.segments.get(sid);
       if (!s || (s.a !== at && s.b !== at) || s.foul > 0 || w.living.faults.has(sid)) return;
       this.trace(s, highlight, 0.4, 0.132);
-      this.trace(s, 0xfff5b4, 0.08, 0.139);
+      this.trace(s, pigment.selected, 0.08, 0.139);
       at = at === s.a ? s.b : s.a;
     }
     const source = w.junctions.get(at);
@@ -177,7 +184,7 @@ export class Network {
   private weather(w: World) {
     const f = w.living.weather;
     if (!f) return;
-    const tint = { heat: 0xff9a29, fog: 0x9dace5, rain: 0x398cdf, storm: 0x855dc7 }[f.kind];
+    const tint = { heat: pigment.heat, fog: pigment.fog, rain: pigment.rain, storm: pigment.storm }[f.kind];
     // Front center and radius are already in scene units, including open water.
     const r = f.radius;
     const steps = Math.max(12, Math.ceil((2 * Math.PI * r) / 0.56));
@@ -250,7 +257,7 @@ export class Network {
     } else if (view === 'service') {
       for (const c of living.clients.values()) {
         const tint =
-          c.age < 16
+          c.age < GROWTH.settledAge
             ? idle
             : c.status === 'excellent' || c.status === 'good'
               ? good

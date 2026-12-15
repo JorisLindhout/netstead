@@ -1,10 +1,14 @@
+import { translucentOverlay, paintedSurface, illuminatedSurface, flatSurface } from './materials';
+import { SCENE_PALETTES } from '../design/pigments';
 import * as THREE from 'three';
 import { PALETTE } from '../palette';
 import type { World, Segment } from '../sim/world';
 import type { Hex } from '../hex';
 import { worldVec } from './coordinates';
 import { SHARED } from './prefabs';
-import { DIMENSIONS, MOTION } from '../design/scene';
+import { DIMENSIONS, MOTION, ILLUMINATION } from '../design/scene';
+
+const pigment = SCENE_PALETTES.seaCables;
 
 interface SpanView {
   group: THREE.Group;
@@ -16,44 +20,33 @@ interface SpanView {
 
 function spanMaterial(ghost: boolean): THREE.Material {
   if (ghost) {
-    return new THREE.MeshBasicMaterial({
-      color: PALETTE.accent,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-    });
+    return translucentOverlay(0.16, { color: PALETTE.accent });
   }
-  return new THREE.MeshLambertMaterial({
-    color: PALETTE.accent,
-    emissive: new THREE.Color(PALETTE.accent).multiplyScalar(0.38),
-  });
+  return illuminatedSurface(PALETTE.accent, ILLUMINATION.cable);
 }
 
 export function addSpanEnds(group: THREE.Group, curve: THREE.CatmullRomCurve3): void {
-  const mat = new THREE.MeshLambertMaterial({
-    color: PALETTE.accent,
-    emissive: new THREE.Color(PALETTE.accent).multiplyScalar(0.25),
-  });
-  const ink = new THREE.MeshLambertMaterial({ color: PALETTE.ink });
+  const mat = illuminatedSurface(PALETTE.accent, ILLUMINATION.cableTerminal);
+  const ink = paintedSurface(PALETTE.ink);
   for (const t of [0, 1]) {
     const p = curve.getPointAt(t);
     const base = new THREE.Mesh(SHARED.cyl, ink);
-    base.scale.set(0.32, 0.22, 0.32);
-    base.position.set(p.x, 0.12, p.z);
-    const collar = new THREE.Mesh(SHARED.torus, new THREE.MeshLambertMaterial({ color: 0xffb735 }));
+    base.scale.set(...DIMENSIONS.cableBase);
+    base.position.set(p.x, DIMENSIONS.terminalHeight, p.z);
+    const collar = new THREE.Mesh(SHARED.torus, paintedSurface(pigment.collar));
     collar.rotation.x = Math.PI / 2;
-    collar.scale.set(0.335, 0.335, 0.21);
+    collar.scale.set(...DIMENSIONS.cableCollar);
     collar.position.set(p.x, 0.228, p.z);
     group.add(collar);
     const cap = new THREE.Mesh(SHARED.dome, mat);
-    cap.scale.set(0.38, 0.28, 0.38);
+    cap.scale.set(...DIMENSIONS.cableCap);
     cap.position.set(p.x, 0.24, p.z);
     group.add(base, cap);
   }
 }
 
 function makeBeads(n: number): THREE.Mesh[] {
-  const mat = new THREE.MeshBasicMaterial({ color: 0xfff4cc });
+  const mat = flatSurface(pigment.signal);
   const beads: THREE.Mesh[] = [];
   for (let i = 0; i < n; i++) {
     const b = new THREE.Mesh(SHARED.sphere, mat);
@@ -156,12 +149,12 @@ export class SeaCables {
       const elapsed = t - v.connectedAt;
       const celebration = elapsed < 0 ? 0 : Math.max(0, 1 - elapsed / 4);
       const mat = v.mesh.material as THREE.MeshLambertMaterial;
-      mat.color.setHex(fouled ? 0x5a6a78 : express ? 0xf8d964 : PALETTE.accent);
+      mat.color.setHex(fouled ? pigment.fouled : express ? pigment.express : PALETTE.accent);
       mat.emissiveIntensity = fouled ? 0.15 : 1 + celebration * (2 + Math.sin(t * 8) * 2);
       v.beads.forEach((b, i) => {
         const u = (t * (express ? MOTION.expressCable : MOTION.cable) + i / v.beads.length) % 1;
         b.position.copy(v.curve.getPointAt(u));
-        b.position.y = Math.max(-0.316, b.position.y + 0.16);
+        b.position.y = Math.max(DIMENSIONS.cablePulseFloor, b.position.y + DIMENSIONS.cablePulseLift);
         b.scale.setScalar(0.1 + Math.sin(t * 5 + i) * 0.025 + celebration * 0.1);
         b.position.y += celebration * Math.abs(Math.sin(t * 5 + i));
         b.visible = !fouled;
@@ -178,7 +171,7 @@ export class SeaCables {
       this.project.beads.forEach((b, i) => {
         const u = ((t * 0.08 + i / this.project!.beads.length) % 1) * prog;
         b.position.copy(this.project!.curve.getPointAt(Math.min(0.999, u)));
-        b.position.y = Math.max(-0.316, b.position.y + 0.16);
+        b.position.y = Math.max(DIMENSIONS.cablePulseFloor, b.position.y + DIMENSIONS.cablePulseLift);
         b.visible = prog > 0.05;
       });
     }

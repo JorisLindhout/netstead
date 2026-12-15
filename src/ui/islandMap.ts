@@ -3,7 +3,7 @@ import { button } from './components';
 import { toWorld } from '../hex';
 import type { World } from '../sim/world';
 import type { Renderer } from '../render/renderer';
-import { specialtyLabel } from '../sim/mapgen';
+import { specialtyLabel } from '../content/feedback';
 export function islandMap(
   w: World,
   r: Renderer,

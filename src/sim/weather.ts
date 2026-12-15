@@ -1,6 +1,6 @@
+import type { GameMessage } from './messages';
 import { WEATHER } from '../config/weather';
 import { MAINTENANCE } from '../config/network';
-import { feedback, messages } from '../content/en/simulation';
 import { distance, toWorld, type Hex } from '../hex';
 import type { World, Building, Segment } from './world';
 import type { Fault, Front } from './living';
@@ -18,10 +18,10 @@ export function weatherStation(w: World): Building | undefined {
 
 // Research stays unlocked if the original depot is demolished. Live telemetry
 // still needs at least one staffed, powered depot on the Hub's physical network.
-export function researchWeather(w: World): string | null {
-  if (w.living.weatherResearch) return feedback.researched;
-  if (!weatherStation(w)) return feedback.noDepot;
-  if (w.living.balance < WEATHER_COST) return messages.research(WEATHER_COST);
+export function researchWeather(w: World): GameMessage | null {
+  if (w.living.weatherResearch) return 'researched';
+  if (!weatherStation(w)) return 'noDepot';
+  if (w.living.balance < WEATHER_COST) return { id: 'research', cost: WEATHER_COST };
   w.living.balance -= WEATHER_COST;
   w.living.weatherResearch = true;
   return null;

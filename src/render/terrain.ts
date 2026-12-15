@@ -1,19 +1,22 @@
+import { SCENE_PALETTES } from '../design/pigments';
 import * as THREE from 'three';
-import { PALETTE } from '../palette';
+import { PALETTE, css } from '../palette';
 import type { World } from '../sim/world';
 import { worldVec } from './coordinates';
 import { hkey } from '../hex';
 import { makePatchGlyph, updatePatchGlyph } from './prefabs';
+
+const pigment = SCENE_PALETTES.terrain;
 
 function waterTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   const ctx = c.getContext('2d')!;
   const g = ctx.createRadialGradient(266, 250, 2, 266, 250, 95);
-  g.addColorStop(0, '#94e2cf');
-  g.addColorStop(0.28, '#61bace');
-  g.addColorStop(0.62, '#549bbd');
-  g.addColorStop(1, '#46799e');
+  g.addColorStop(0, css(SCENE_PALETTES.water.lagoon));
+  g.addColorStop(0.28, css(SCENE_PALETTES.water.shelf));
+  g.addColorStop(0.62, css(SCENE_PALETTES.water.channel));
+  g.addColorStop(1, css(SCENE_PALETTES.water.deep));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
   const tex = new THREE.CanvasTexture(c);
@@ -48,7 +51,7 @@ export class Terrain {
   private buildGround(): void {
     const tiles = [...this.world.tiles.values()].filter((t) => t.land >= 0);
     const shore = tiles.filter((t) => this.world.isShore(t));
-    const white = { color: 0xffffff };
+    const white = { color: SCENE_PALETTES.neutral.white };
     // Sample the meadow in world space so neighboring tiles share one pattern.
     const meadow = new THREE.MeshLambertMaterial(white);
     meadow.onBeforeCompile = (shader) => {
@@ -111,7 +114,7 @@ export class Terrain {
 
   recolorGround(): void {
     const c = new THREE.Color();
-    const biome = [PALETTE.land, PALETTE.landFar, 0xedd687, 0x9ecaae, 0xe5be95];
+    const biome = [PALETTE.land, PALETTE.landFar, pigment.dune, pigment.meadow, pigment.clay];
     for (const [key, i] of this.groundIndex) {
       const t = this.world.tiles.get(key)!;
       const land = this.world.lands[t.land];

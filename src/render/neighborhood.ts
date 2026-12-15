@@ -1,4 +1,6 @@
-import { ILLUMINATION } from '../design/scene';
+import { paintedVertices, flatSurface } from './materials';
+import { SCENE_PALETTES } from '../design/pigments';
+import { CLIENT, ILLUMINATION } from '../design/scene';
 import * as T from 'three';
 import { Instances } from './instances';
 import { type Client, type ClientKind } from '../sim/living';
@@ -22,18 +24,20 @@ import {
   blue,
 } from './kit';
 
+const pigment = SCENE_PALETTES.neighborhood;
+
 const paint: Record<ClientKind, number> = {
   house: coral,
-  shop: 0xf49b27,
+  shop: pigment.shop,
   office: blue,
   gaming: plum,
-  studio: 0xe8729b,
-  hotel: 0x3c9c85,
-  hospital: 0x3cbcd5,
-  university: 0xad5243,
+  studio: pigment.studio,
+  hotel: pigment.hotel,
+  hospital: pigment.hospital,
+  university: pigment.university,
 };
 const sides = [-1, 1];
-const pane = 0x93dfea;
+const pane = pigment.glass;
 
 function porch(p: T.Group, color: number) {
   box(p, ink, 0, 0.215, 0.338, 0.173, 0.259, 0.053);
@@ -149,16 +153,16 @@ function paneBox(...args: Parameters<typeof box>) {
 }
 
 const homes = new Map<string, T.Group>();
-const windowMaterial = new T.MeshBasicMaterial();
-const facadeMaterial = new T.MeshLambertMaterial({ vertexColors: true });
+const windowMaterial = flatSurface();
+const facadeMaterial = paintedVertices();
 const boards = new T.Group();
 for (const x of [-0.266, 0, 0.266]) {
   box(boards, wood, x, 0.248, 0.403, 0.242, 0.065, 0.033).rotation.z = 0.67;
   box(boards, wood, x, 0.248, 0.399, 0.242, 0.065, 0.033).rotation.z = -0.67;
 }
 for (const s of sides) {
-  piece(boards, 'ball', 0x567651, s * 0.46, 0.121, 0.392, 0.21, 0.144, 0.168);
-  piece(boards, 'ball', 0x77954d, s * 0.39, 0.199, 0.479, 0.113, 0.168, 0.127);
+  piece(boards, 'ball', pigment.shrubShade, s * 0.46, 0.121, 0.392, 0.21, 0.144, 0.168);
+  piece(boards, 'ball', pigment.shrubLight, s * 0.39, 0.199, 0.479, 0.113, 0.168, 0.127);
 }
 batchTemplate(boards);
 
@@ -168,19 +172,19 @@ function residence(kind: ClientKind, level: number, style: number) {
   if (!template) {
     const walls = new T.Group(),
       glass = new T.Group();
-    const c = kind === 'house' ? [coral, teal, 0x5275ab][style] : paint[kind];
+    const c = kind === 'house' ? [coral, teal, pigment.houseBlue][style] : paint[kind];
     const floors = level + (kind === 'office' || kind === 'hotel' ? 1 : 0);
-    const h = 0.355;
+    const h = CLIENT.storey;
     const top = 0.105 + floors * h;
-    box(walls, 0xe6d3a3, 0, 0.054, 0, 1.167, 0.093, 0.954);
+    box(walls, pigment.foundation, 0, CLIENT.foundationY, 0, ...CLIENT.foundation);
     for (let floor = 0; floor < floors; floor++) {
       const y = 0.105 + h * floor;
       box(walls, kind === 'university' ? c : milk, 0, y + h / 2, 0, 0.913, h + 0.01, 0.68);
       box(walls, c, 0, y + h - 0.014, 0, 1.012, 0.084, 0.77);
       for (let x = -1; x <= 1; x++) {
         if (!floor && !x) continue;
-        paneBox(walls, ink, x * 0.278, y + 0.166, 0.34, 0.209, 0.189, 0.03);
-        paneBox(glass, milk, x * 0.278, y + 0.166, 0.359, 0.163, 0.137, 0.02);
+        paneBox(walls, ink, x * 0.278, y + 0.166, 0.34, ...CLIENT.window);
+        paneBox(glass, milk, x * 0.278, y + 0.166, 0.359, ...CLIENT.pane);
       }
       for (const s of sides) paneBox(glass, milk, s * 0.46, y + 0.168, 0, 0.028, 0.132, 0.319);
     }
@@ -215,13 +219,13 @@ function annex(kind: ClientKind) {
   let template = homes.get(key);
   if (template) return template;
   template = new T.Group();
-  box(template, 0xe6d3a3, 0, 0.045, 0, 1.14, 0.089, 0.952);
+  box(template, pigment.foundation, 0, 0.045, 0, 1.14, 0.089, 0.952);
   if (kind === 'hospital') {
     // Rooftop ambulance landing pad — soft pad with a raised teal H.
     box(template, milk, 0, 0.23, 0, 1, 0.34, 0.79);
     paneBox(template, teal, 0, 0.24, 0.403, 0.83, 0.147, 0.028);
-    drum(template, 0x3d6f78, 0, 0.445, 0, 0.523, 0.102);
-    drum(template, 0x7ec9c4, 0, 0.492, 0, 0.455, 0.036);
+    drum(template, pigment.poolEdge, 0, 0.445, 0, 0.523, 0.102);
+    drum(template, pigment.poolWater, 0, 0.492, 0, 0.455, 0.036);
     for (const x of [-0.141, 0.141]) paneBox(template, milk, x, 0.525, 0, 0.082, 0.04, 0.443);
     paneBox(template, milk, 0, 0.525, 0, 0.3, 0.04, 0.086);
     for (const s of sides) ball(template, coral, s * 0.445, 0.545, 0, 0.041);
@@ -285,14 +289,14 @@ export class Neighborhood {
       x,
       z,
       angle,
-      c.served > 0 && !vacant ? (night ? 0xffda79 : pane) : 0x274553,
+      c.served > 0 && !vacant ? (night ? pigment.nightWindow : pane) : pigment.darkWindow,
       windowMaterial,
     );
-    if (vacant) this.draw(boards, x, z, angle, 0xffffff);
+    if (vacant) this.draw(boards, x, z, angle, SCENE_PALETTES.neutral.white);
     return home.userData.height as number;
   }
   campus(c: Client, x: number, z: number) {
-    this.draw(annex(c.kind), x, z, 0, c.status === 'abandoned' ? 0x9b938c : 0xffffff);
+    this.draw(annex(c.kind), x, z, 0, c.status === 'abandoned' ? pigment.vacant : SCENE_PALETTES.neutral.white);
   }
 }
 

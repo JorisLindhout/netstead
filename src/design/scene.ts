@@ -31,6 +31,33 @@ export const LIGHTING = {
 } as const;
 
 export const DIMENSIONS = {
+  plateRadius: 0.7,
+  hubPlateRadius: 0.95,
+  plateHeight: 0.07,
+  shadowWidth: 1.2,
+  hubShadowWidth: 1.7,
+  shadowHeight: 0.075,
+  roadHeight: 0.03,
+  roadBed: 0.05,
+  roadWidth: 0.34,
+  denseRoadWidth: 0.28,
+  expressRoadWidth: 0.48,
+  fiberWidth: 0.065,
+  denseFiberWidth: 0.05,
+  expressFiberWidth: 0.097,
+  fiberLift: 0.089,
+  fiberThick: 0.072,
+  denseFiberThick: 0.05,
+  doorPathY: 0.085,
+  doorLightY: 0.123,
+  terminalHeight: 0.12,
+  cableBase: [0.32, 0.22, 0.32],
+  cableCollar: [0.335, 0.335, 0.21],
+  cableCap: [0.38, 0.28, 0.38],
+  cablePulseLift: 0.16,
+  cablePulseFloor: -0.316,
+  tablet: [0.334, 0.039, 0.247],
+  crewFaceRadius: 0.211,
   resourceBase: 0.68,
   resourceGrowth: 0.39,
   resourceRich: 1.16,
@@ -78,9 +105,27 @@ export const SHELL = {
   fascia: 0.086,
   door: [0.21, 0.245, 0.068],
   window: { width: 0.15, heightRatio: 0.47, depth: 0.043 },
+  shedBox: [1.133, 0.11, 0.897],
+  shedBody: [1.05, 0.244, 0.822],
+  entryStep: [0.36, 0.09, 0.25],
+  entryStepY: 0.055,
+  doorY: 0.158,
+  plug: [0.155, 0.045, 0.04],
+  plugY: 0.26,
+  roofLift: 0.1,
+} as const;
+
+// Client residences share storey height with chimney smoke lift in living.ts.
+export const CLIENT = {
+  storey: 0.355,
+  foundation: [1.167, 0.093, 0.954],
+  foundationY: 0.054,
+  window: [0.209, 0.189, 0.03],
+  pane: [0.163, 0.137, 0.02],
 } as const;
 
 export const VIEW = {
+  denseRoadThreshold: 40,
   closest: 7,
   widest: 80,
   initialHeight: 23,
@@ -93,6 +138,14 @@ export const VIEW = {
 } as const;
 
 export const ILLUMINATION = {
+  // Canvas gradients are CSS colors. Vertex attributes use linear RGB.
+  shadowCenter: 'rgba(59,63,74,0.55)',
+  shadowEdge: 'rgba(59,63,74,0)',
+  pulseTail: [0.015, 0.2, 0.27],
+  pulseBody: [0.11, 1, 0.83],
+  pulseHead: [0.74, 1, 0.96],
+  cable: 0.38,
+  cableTerminal: 0.25,
   lamp: 0.33,
   standby: 0.08,
   nightBoost: 0.65,

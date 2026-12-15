@@ -1,3 +1,4 @@
+import { SCENE_PALETTES } from '../design/pigments';
 import * as T from 'three';
 import { type Hex, toWorld } from '../hex';
 import type { Segment, World } from '../sim/world';
@@ -6,6 +7,8 @@ import { type Instances } from './instances';
 import { batchTemplate } from './batch';
 import { box, drum, piece, brass, coral, milk, teal, ink, half } from './kit';
 import { launch } from './props';
+
+const pigment = SCENE_PALETTES.repairs;
 
 type Point = { x: number; z: number };
 
@@ -36,7 +39,7 @@ const van = truck(false),
   skiff = truck(true);
 const technician = new T.Group();
 box(technician, teal, 0, 0.19, 0, 0.241, 0.277, 0.194);
-piece(technician, 'ball', 0xe9a070, 0, 0.394, 0, 0.153, 0.154, 0.151);
+piece(technician, 'ball', pigment.technician, 0, 0.394, 0, 0.153, 0.154, 0.151);
 for (const s of [-1, 1]) {
   box(technician, ink, s * 0.079, 0.053, 0.026, 0.097, 0.115, 0.146);
   box(technician, ink, s * 0.056, 0.392, 0.141, 0.037, 0.049, 0.021);
@@ -114,7 +117,7 @@ export class RepairView {
     const strobe = 0.072 + 0.03 * Math.sin(t * 6);
     for (const side of [-1, 1]) {
       lights.add(
-        f.priority ? 0xff5030 : brass,
+        f.priority ? pigment.priority : brass,
         site.x + side * 0.24,
         this.marker.position.y + 0.648,
         site.z,
@@ -152,7 +155,7 @@ export class RepairView {
     vehicle.rotation.set(0, Math.atan2(b.x - a.x, b.z - a.z), atSea ? 0.105 * Math.sin(t * 2.15) : 0);
     if (vehicle.visible) {
       lights.add(
-        0xffaa27,
+        pigment.beacon,
         x + 0.13 * Math.sin(vehicle.rotation.y),
         vehicle.position.y + (atSea ? 0.423 : 0.556),
         z + 0.13 * Math.cos(vehicle.rotation.y),
@@ -168,7 +171,7 @@ export class RepairView {
       for (let j = 0; j < 4; j++) {
         const d = (t * 2 + j * 0.27) % 1;
         lights.add(
-          j % 2 ? 0xffdb59 : 0xfff5bc,
+          j % 2 ? pigment.spark : pigment.sparkCore,
           site.x + d * (j - 1.5) * 0.24,
           this.marker.position.y + 0.1 + 0.235 * Math.sin(d * Math.PI),
           site.z + 0.198,
