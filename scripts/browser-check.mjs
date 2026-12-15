@@ -41,6 +41,9 @@ try {
     });
     // Hold the game at a precise animation frame, including procedural variation.
     await page.addInitScript(() => {
+      // Do not expire notifications while software WebGL renders a single frame.
+      const schedule = window.setTimeout.bind(window);
+      window.setTimeout = (fn, ms, ...args) => schedule(fn, ms >= 2000 ? 600000 : ms, ...args);
       let seed = 17;
       Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
       let now = 1000,
@@ -131,6 +134,8 @@ try {
     if (name === 'metropolis') {
       const jumps = await page.evaluate(() => {
         const { renderer: r } = window.netstead;
+        // Only inspect instance transforms after the screenshot.
+        r.draw = () => {};
         function positions() {
           const mesh = r.town.people.mesh,
             m = mesh.instanceMatrix.array,
@@ -138,7 +143,9 @@ try {
           for (let i = 0; i < mesh.count * 16; i += 16) if (Math.abs(m[i] - 0.098) < 0.001) x.push(m[i + 12]);
           return x;
         }
-        let prev = positions(),
+        const initial = positions();
+        if (!initial.length) throw Error('No residents to sample');
+        let prev = initial,
           count = 0;
         for (let i = 0; i < 45; i++) {
           window.step(50);
@@ -152,6 +159,26 @@ try {
     }
     console.log(name, stats.calls, stats.triangles);
     await page.close();
+  }
+  if (!process.env.GAME_ROOT) {
+    for (const name of ['design', 'copy', 'icons', 'balance', 'scenarios', 'animations', 'gallery']) {
+      const page = await browser.newPage();
+      page.on('pageerror', (e) => errors.push(name + ': ' + e.message));
+      await page.goto(base + '?demo=guide&' + name);
+      if (name === 'animations' || name === 'gallery') {
+        await page.waitForSelector('main button');
+        assert.equal(await page.locator('input[type=range]').count(), name === 'animations' ? 1 : 0);
+        await page.click('#play');
+        assert.equal(await page.textContent('#play'), 'Play');
+      } else {
+        await page.waitForSelector('article');
+        await page.fill('input', '__no_matches__');
+        assert.equal(await page.locator('article:visible').count(), 0);
+      }
+      assert.equal(await page.evaluate(() => localStorage.length), 0);
+      console.log(name, 'passed');
+      await page.close();
+    }
   }
   writeFileSync(resolve(output, 'errors.json'), JSON.stringify(errors, null, 2));
   assert.deepEqual(errors, []);

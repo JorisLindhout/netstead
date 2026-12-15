@@ -1,0 +1,44 @@
+name: Netstead checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+        env:
+          NETSTEAD_STRESS: '1'
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: reports/base
+          persist-credentials: false
+      - name: Capture base revision on the same browser
+        if: github.event_name == 'pull_request'
+        run: |
+          ln -s "$PWD/node_modules" reports/base/node_modules
+          GAME_ROOT=reports/base SCREENSHOTS=reports/reference npm run browser
+          echo "COMPARE=reports/reference" >> "$GITHUB_ENV"
+      - run: npm run browser
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-comparison
+          path: |
+            reports/reference
+            reports/screens

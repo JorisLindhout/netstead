@@ -16,7 +16,11 @@
     "browser": "node scripts/browser-check.mjs",
     "lint": "eslint src scripts",
     "format:check": "prettier --check src scripts",
-    "deadcode": "knip"
+    "deadcode": "knip",
+    "content": "node --import tsx scripts/content-check.ts",
+    "saves": "node --import tsx scripts/save-check.ts",
+    "bundle": "node scripts/bundle-check.mjs",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run deadcode && npm run content && npm run saves && npm run parity && npm run sim && npm run expansion && npm run build && npm run bundle"
   },
   "dependencies": {
     "three": "^0.186.1"

@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
 import { World } from '../src/sim/world';
-import { encode } from '../src/session';
+import { encode, restore } from '../src/session';
 import { autobuild } from '../src/dev/autobuild';
 import { townDemo } from '../src/dev/town';
 
@@ -13,7 +12,9 @@ const capture = process.argv.includes('--capture');
 // Only discard reconstructible caches. Preserve insertion order, every clock,
 // pending worker, shipment, money amount and all seeded land and service data.
 function digest(w: World, key: string) {
-  const state = JSON.parse(encode(w));
+  const data = encode(w);
+  restore(new World(w.seed), data);
+  const state = JSON.parse(data);
   for (const name of ['schemaVersion', 'comp', 'compDirty', 'distCache']) delete state[name];
   output[key] = createHash('sha256')
     .update(
@@ -40,7 +41,6 @@ for (const [seed, name] of [
   if (name === 'campaign') autobuild(w, name);
   else townDemo(w, name);
   digest(w, name);
-  if (capture && name === 'outage') writeFileSync(fixture('outage-68dbffa.json.gz'), gzipSync(encode(w)));
   for (let i = 0; i < 30 * 90; i++) w.tick(1 / 30);
   digest(w, name + '+90s');
 }
