@@ -6,6 +6,7 @@ export function openIsland(params: URLSearchParams) {
   const demo =
     import.meta.env.DEV &&
     [
+      'guide',
       'village',
       'city',
       'congestion',

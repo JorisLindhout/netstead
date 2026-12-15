@@ -1,3 +1,4 @@
+import { lesson } from './guide';
 import { copy } from '../copy';
 import { BUILDINGS, type BuildingKind, type Family, TUNING } from '../defs';
 import { icon } from './icons';
@@ -48,6 +49,7 @@ const ADVANCED: Partial<Record<Family, ToolId[]>> = {
 const METER_KEYS: (keyof Omit<Meters, 'uptime'>)[] = ['joy', 'power', 'flow', 'capacity'];
 
 export interface HudCallbacks {
+  findSite(id: number): void;
   selectTool(id: ToolId): void;
   cycleSpeed(): void;
   action(name: string): void;
@@ -68,6 +70,14 @@ export class Hud {
   private goalBadge = el('span', 'goal-badge hidden', '0');
   private goalPanel = el('div', 'goal-panel');
   private goal = el('button', 'goal');
+  private guide = el('div', 'guide hidden');
+  private lessonTitle = el('strong', 'lesson-title');
+  private chapter = el('button', 'chapter');
+  private why = el('div', 'lesson-why');
+  private status = el('div', 'lesson-status');
+  private advance = el('button', 'lesson-action');
+  private locate = el('button', 'lesson-locate', 'Find site');
+  private goals: Objective[] = [];
   private goalList = el('div', 'goal-list');
   private goalText = el('span', 'goal-text');
   private goalTip = el('span', 'goal-tip');
@@ -147,7 +157,40 @@ export class Hud {
       e.stopPropagation();
       this.expandGoals(!this.expanded);
     });
-    this.goalPanel.append(this.goal, toggle);
+    const skip = el('button', 'lesson-skip', 'Skip guide');
+    const lessonTop = el('div', 'lesson-row');
+    const actions = el('div', 'lesson-row');
+    this.chapter.setAttribute('aria-expanded', 'true');
+    this.chapter.title = 'Hide or show lesson';
+    this.chapter.onclick = () => {
+      const folded = this.guide.classList.toggle('folded');
+      this.chapter.setAttribute('aria-expanded', String(!folded));
+    };
+    lessonTop.append(this.chapter, skip);
+    actions.append(this.locate, this.advance);
+    this.guide.append(lessonTop, this.lessonTitle, this.why, this.status, actions);
+    skip.onclick = () => {
+      if (!this.world) return;
+      this.world.living.guideStep = -1;
+      this.setHint('');
+    };
+    this.locate.onclick = () => {
+      const page = this.world && lesson(this.world, this.goals, this.tool);
+      if (page?.target !== undefined) this.cb.findSite(page.target);
+    };
+    this.advance.onclick = () => {
+      const w = this.world;
+      if (!w) return;
+      const page = lesson(w, this.goals, this.tool);
+      if (!page) return;
+      if (page.goal.done) {
+        w.living.guideStep = page.index + 1;
+        this.cb.selectTool('look');
+        this.closeTray();
+      } else if (page.goal.tool) this.chooseGoal(page.goal);
+      this.setHint('');
+    };
+    this.goalPanel.append(this.guide, this.goal, toggle);
     this.hint.append(this.goalDock, this.goalPanel, this.goalList);
     document.addEventListener('pointerdown', (e) => {
       if (this.hint.contains(e.target as Node)) return;
@@ -257,6 +300,21 @@ export class Hud {
     }
     this.renderGroups();
     this.renderTools();
+  }
+
+  finishGuideOrder() {
+    const w = this.world;
+    if (!w || this.guide.classList.contains('hidden')) return;
+    const index = w.living.guideStep;
+    if (index === undefined || this.goals[index]?.tool !== this.tool || this.goals[index].done) return;
+    const next = objectives(w)[index];
+    if (next.done || next.tool !== this.tool) {
+      this.guide.classList.remove('folded');
+      this.chapter.setAttribute('aria-expanded', 'true');
+      this.cb.selectTool('look');
+      this.closeTray();
+      this.setHint('');
+    }
   }
 
   closeTray() {
@@ -401,7 +459,7 @@ export class Hud {
     const key = `${w.version}:${reached}:${campaignReady(w)}:${earned.join(',')}`;
     if (key !== this.goalsKey) {
       this.goalsKey = key;
-      const goals = objectives(w);
+      const goals = (this.goals = objectives(w));
       const sideGoals = serviceObjectives(w);
       const unlocked = sideGoals.filter((g) => g.done && !this.earned.has(g.tip));
       if (unlocked.length && !w.lost && !w.riotAge) {
@@ -494,7 +552,22 @@ export class Hud {
     if (this.goalTip.textContent !== tip) this.goalTip.textContent = tip;
 
     // After the home chain, collapse to a chip unless something urgent needs the bar.
-    const dock = tutorialDone(w) && !urgent;
+    const page = !urgent && !progress && !w.lost ? lesson(w, this.goals, this.tool) : undefined;
+    this.guide.classList.toggle('hidden', !page);
+    this.goal.classList.toggle('hidden', !!page);
+    this.hint.classList.toggle('guided', !!page);
+    if (page) {
+      this.hint.classList.remove('compact', 'complete');
+      this.chapter.textContent = page.index + 1 + ' / ' + page.total + ' · ' + page.chapter;
+      this.lessonTitle.textContent = page.title;
+      this.why.textContent = page.description;
+      this.status.textContent = page.status;
+      this.advance.textContent = page.action;
+      this.advance.classList.toggle('hidden', !page.action);
+      this.locate.classList.toggle('hidden', page.target === undefined);
+      this.locate.textContent = page.index === 0 ? 'Find Hub' : 'Find site';
+    }
+    const dock = !page && tutorialDone(w) && !urgent;
     if (dock !== this.canDock) {
       this.canDock = dock;
       if (!dock) {

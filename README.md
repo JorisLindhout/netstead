@@ -6,6 +6,7 @@ A browser settlement game about keeping a little internet archipelago online. Bu
 
 Use Node 20.19+ or 22.12+ and run `npm ci`, then `npm run dev`. Open [Netstead](http://localhost:5287/). For a loopback-only server use `npm run dev -- --host 127.0.0.1`.
 
+- [Guided first island](http://localhost:5287/?demo=guide&seed=7)
 - [Home production](http://localhost:5287/?demo=home&seed=7)
 - [First crossing](http://localhost:5287/?demo=span&seed=7)
 - [Harbor settlement](http://localhost:5287/?demo=wide&seed=7)

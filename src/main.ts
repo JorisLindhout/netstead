@@ -38,6 +38,13 @@ document.title = copy.title;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const { world } = island;
+if (
+  (!island.demo || params.get('demo') === 'guide') &&
+  world.living.guideStep === undefined &&
+  !world.segments.size &&
+  world.buildings.size === 1
+)
+  world.living.guideStep = 0;
 const orders = new History(world);
 const { loadModels } = await import('./render/prefabs');
 await loadModels();
@@ -56,7 +63,7 @@ if (island.demo && demo === 'riot') {
   for (const worker of world.workers.values()) worker.sat = 0;
 }
 const demoFocus =
-  import.meta.env.DEV && island.demo && demo && !['wide', 'archipelago', 'home', 'span', 'riot'].includes(demo)
+  import.meta.env.DEV && island.demo && demo && !['guide', 'wide', 'archipelago', 'home', 'span', 'riot'].includes(demo)
     ? (await import('./dev/town')).townDemo(world, demo)
     : null;
 const renderer = new Renderer(canvas, world);
@@ -87,6 +94,14 @@ const hud = new Hud(document.getElementById('hud')!, {
   cycleSpeed() {
     speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 0.5 : 1;
     hud.setSpeed(speed);
+  },
+  findSite(id) {
+    const b = world.buildings.get(id);
+    if (!b) return;
+    const p = toWorld(b);
+    renderer.target.set(p.x, 0, p.z);
+    renderer.viewH = Math.min(renderer.viewH, Math.max(12, (9 * canvas.clientHeight) / canvas.clientWidth));
+    renderer.updateCamera();
   },
   action(name) {
     const b = selection?.kind === 'building' ? world.buildings.get(selection.id) : undefined;
@@ -208,6 +223,7 @@ function clearAt(h: Hex) {
 function order(c: Command) {
   if (world.lost) return;
   const err = orders.execute(c);
+  if (!err && (c.type === 'place' || c.type === 'link')) hud.finishGuideOrder();
   desk.audio.cue(err ? 'error' : c.type);
   report(err);
 }
@@ -399,7 +415,7 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-window.addEventListener('resize', () => renderer.resize());
+new ResizeObserver(() => renderer.resize()).observe(canvas);
 
 // ------------------------------------------------------------ highlights
 

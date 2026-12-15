@@ -61,6 +61,7 @@ export interface Report {
   latency: number;
 } // uptime 0..1, income net per minute
 export interface Living {
+  guideStep?: number;
   available: Set<number>;
   headroom: Map<number, { mbps: number; ms: number }>;
   emergencyOnly: boolean;

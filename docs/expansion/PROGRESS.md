@@ -33,3 +33,8 @@ Reproduced a 12px overlap in landscape. The toolbar now clears the counter by 10
 
 ## Walking continuity
 Residents use a fixed per-person cadence and fractional simulation time. Crew poses no longer multiply elapsed time by changing satisfaction. Isolated Metropolis seed 7, 50 visible walkers over roughly two simulation seconds, measured 82 horizontal steps over 0.08 world units per frame before and zero after at half speed. Also zero at 1×. Typecheck, build, expansion and sim passed. Tests cover steady viewing, excluding camera jumps and save changes.
+
+## Phone and onboarding review
+The service warning and first report section now share the same cause, icon and color. Verified damage, storm and demand cases in Chrome. A fixed map wrapper now sizes the canvas independently of the safe-area controls. In six browser sizes from 320×568 to 1366×850 the map filled the screen and the guide cleared the other controls. Physical iOS standalone mode still needs confirmation.
+
+New islands use 15 player-paced lessons. The guide waits for construction, shows deliveries and output, supports finding a site and remembers progress or dismissal. Existing developed saves keep their current objectives. Played the first Link and Solar Panel in the isolated guide demo. Typecheck, build, sim and expansion passed, including new checks for all lesson targets, manual progression, skip and restore. No deployment.

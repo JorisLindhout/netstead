@@ -236,9 +236,11 @@ export class Renderer {
 
   // ------------------------------------------------------------ camera
 
+  private aspect = 1;
   resize(): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const { clientWidth: w, clientHeight: h } = this.gl.domElement;
+    if (!w || !h) return;
+    this.aspect = w / h;
     this.gl.setSize(w, h, false);
     const aspect = w / h;
     if (this.syncedVersion === -1) this.viewH = Math.max(23, 21 / aspect);
@@ -246,7 +248,7 @@ export class Renderer {
   }
 
   updateCamera(): void {
-    const aspect = window.innerWidth / window.innerHeight;
+    const aspect = this.aspect;
     this.viewH = Math.min(80, Math.max(7, this.viewH));
     const hw = (this.viewH * aspect) / 2;
     const hh = this.viewH / 2;

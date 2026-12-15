@@ -10,7 +10,7 @@ export interface Objective {
   done: boolean;
 }
 
-const chain: BuildingKind[] = [
+export const chain: BuildingKind[] = [
   'solarPanel',
   'batteryWorks',
   'powerStation',

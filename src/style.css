@@ -28,7 +28,7 @@ body {
   height: 100%;
   overflow: hidden;
   --dusk: 0;
-  background: color-mix(in srgb, #efe6d4 calc((1 - var(--dusk)) * 100%), #1a2438 calc(var(--dusk) * 100%));
+  background: color-mix(in srgb, #60b3b7 calc((1 - var(--dusk)) * 100%), #1a2438 calc(var(--dusk) * 100%));
   overscroll-behavior: none;
   touch-action: none;
   -webkit-user-select: none;
@@ -36,11 +36,16 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-#game {
+/* The fixed wrapper fills the standalone viewport under both safe areas.
+   A canvas is a replaced element so inset alone won't stretch it. */
+.map-viewport {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
+}
+
+#game {
+  width: 100%;
+  height: 100%;
   display: block;
   touch-action: none;
 }
@@ -1118,4 +1123,149 @@ body.riot .end {
   .hud-top .chip-label {
     display: none;
   }
+}
+
+/* Keep the current lesson readable while leaving the map interactive. */
+.hint.guided {
+  --hint-width: min(428px, 100% - 460px);
+}
+.guide {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0 10px 15px;
+}
+.lesson-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.lesson-row:last-child:has(.lesson-action.hidden):has(.lesson-locate.hidden) {
+  display: none;
+}
+.guide .chapter {
+  color: #196955;
+  font-size: 11px;
+  font-weight: 800;
+}
+.lesson-title {
+  display: block;
+  font-size: 16px;
+}
+.lesson-why,
+.lesson-status {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--soft-ink);
+  margin-top: 4px;
+}
+.lesson-status {
+  color: #176251;
+  font-weight: 750;
+}
+.guide button {
+  background: transparent;
+  color: #205c57;
+  font-size: 12px;
+  font-weight: 750;
+  padding: 7px 0;
+}
+.guide .lesson-action {
+  border-radius: 12px;
+  background: #235853;
+  color: #fff;
+  padding: 8px 12px;
+  margin-left: auto;
+}
+.guide .lesson-skip {
+  font-size: 11px;
+  color: #596b67;
+}
+.guide .lesson-row:last-child {
+  margin-top: 6px;
+}
+.hint.guided .goal-toggle {
+  align-items: flex-start;
+  padding-top: 17px;
+}
+@media (max-width: 800px) {
+  .hint.guided {
+    --hint-width: min(390px, 100% - 74px);
+    width: var(--hint-width);
+  }
+}
+@media (max-height: 500px) {
+  .hint.guided:not(.collapsed) {
+    --hint-width: min(294px, 41vw);
+    left: auto;
+    transform: none;
+    right: calc(env(safe-area-inset-right) + 10px);
+    top: calc(env(safe-area-inset-top) + 56px);
+  }
+}
+
+.hint.guided ~ .toast {
+  top: calc(env(safe-area-inset-top) + 202px);
+}
+@media (max-width: 800px) and (min-height: 501px) {
+  .hint.guided ~ .toast {
+    top: calc(env(safe-area-inset-top) + 262px);
+  }
+}
+@media (max-width: 370px), (max-height: 500px) {
+  .guide {
+    padding: 4px 0 6px 10px;
+  }
+  .lesson-why,
+  .lesson-status {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .lesson-title {
+    font-size: 14px;
+  }
+  .hint.guided .goal-toggle {
+    width: 28px;
+    padding: 10px 0 0;
+  }
+  .guide .lesson-action {
+    padding: 7px 9px;
+  }
+}
+@media (max-height: 500px) {
+  .hint.guided.open .guide {
+    display: none;
+  }
+  .hint.guided.open .goal {
+    display: flex !important;
+  }
+  .hint.guided .goal-list {
+    max-height: 44dvh;
+  }
+  .hint.guided ~ .toast {
+    top: calc(env(safe-area-inset-top) + 65px);
+    left: 12%;
+    max-width: 42%;
+  }
+}
+
+.guide .chapter::before {
+  content: '−';
+  margin-right: 5px;
+}
+.guide.folded .chapter::before {
+  content: '+';
+}
+.guide.folded > :not(:first-child),
+.guide.folded .lesson-skip {
+  display: none;
+}
+.guide.folded {
+  padding-block: 5px;
+}
+.hint.guided:has(.folded) {
+  width: min(228px, 100% - 76px);
+}
+.hint.guided:has(.folded) .goal-toggle {
+  padding-top: 10px;
 }
