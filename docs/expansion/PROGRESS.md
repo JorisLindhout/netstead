@@ -63,3 +63,20 @@ The refactor separates tuning, simulation, UI, text, design and scene constructi
 - Ten state digests matched the baseline and each snapshot loaded through validation. Save migration, malformed input, recovery and restart passed.
 - Twelve Chromium screenshots matched the original pixel for pixel with notification expiry held during capture. Warning details, island reachability, resident movement, studio pages and gallery passed. Production JS and CSS total 269,397 bytes compressed.
 - Remaining risks include device-specific graphics and installed iOS behavior, backup space on constrained browsers, and CI differences in fonts or rendering. The workflow has been exercised locally through its npm commands. No deployment.
+
+### Follow-up audit · 2026-12-15
+
+Reviewed the original maintenance checklist and the earlier project conversations. Retained click-to-open objectives, the unread badge, the final Hardware icon, the five Key names and evening rush only. No new automatic expansion or special demand events. Existing islands retain their saved names.
+
+- Shared controls and live component examples, formatted content previews, responsive breakpoint checks, configuration-derived text, separate placement, construction, service graph and quality modules, incident listeners and application lifecycle modules are integrated.
+- Only schema 0 can infer a missing town. A damaged schema 1 settlement now attempts backup recovery. The migration test reproduces a legacy settlement without the modern schema marker.
+- NETSTEAD_STRESS=1 npm run check passed. All ten simulation hashes match, 244 workers filled all 140 jobs, campaign first win remains 3,620 seconds and 420 subsequent samples meet the goals. Compressed JS and CSS total 272,493 bytes.
+- Browser checks passed against 68dbffa with all twelve images identical. Verified the riot restart, bypass advantage, collapsed and expanded objective focus, landscape controls, incident detail, studio examples and gallery. All 47 exported GLBs matched in isolated exports.
+- With reduced motion requested, decorative motion is suppressed and the gallery starts paused. Normal playback remains unchanged. Installed iOS behavior, low-end performance, human campaign pacing and remote workflow execution remain outside the local checks. No deployment.
+
+### Six-item acceptance pass
+
+- The HUD delegates objective state, docking, guides and unread tracking to ObjectivePresenter. Shared accessible controls are exercised in the design preview. Settings and reports have separate modules. BuildingScene handles model and tier transitions. Demolition and sea route planning are separate from World.
+- Content checks cover the four cited descriptions against the values used in play. Copy previews use typed formatter examples. Balance includes searchable client, difficulty and building comparisons.
+- Incidents feed achievement tracking on the simulation clock and independent repair rendering, weather audio, report and notification listeners after the tick. Repair mesh allocation stays in the original scene order.
+- The stress-enabled suite passed, including 140 staffed jobs, ten matching snapshots and a 3,620-second first campaign win. The final build totals 273,056 gzip bytes. Chromium passed all twelve exact screenshot comparisons, all studio views, portrait and landscape pinch, pan and cancel, button reachability, report text layout and the riot ending. The construction test passed for pit, frame, completion and tier upgrade using shipped models. No device or deployment claims beyond the local checks above.

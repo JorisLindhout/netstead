@@ -20,3 +20,7 @@ A client plan describes a level-one building. A positive peak follows daylight. 
 When changing a value, check related explanatory text in `src/content/en`, including the guide and network report. Keep settings imported by text modules free of runtime imports back into content. Building definitions join names with recipes, so import numeric settings directly from their owning modules.
 
 Use `npm run balance` for measurements. Run `npm run typecheck`, `npm run sim`, `npm run expansion` and `npm run build` before release. The expansion checks cover service, growth, tutorial progress, weather, reliability and campaign viability. Compare deterministic snapshots for maintenance changes. For an intentional balance change, review the resulting differences and record the gameplay rationale before updating expected results.
+
+## Inspect the live settings
+
+Open `?demo=guide&balance` under Vite. Compare level-one clients, incident rules by difficulty and tier-one building costs in the tables. Search filters both the rows and the full parameter list below. Production rates can differ from tier-one values as morale, site wealth, weather and upgrades change.

@@ -39,3 +39,19 @@ Geometry in the modeling kit is shared. Scale and position a mesh instead of cha
 Use simulation seconds for activity that should stop when paused. Use elapsed frame time for camera interpolation. The resident walk phase takes fractional simulation time plus a stable seed. A changing rate multiplied by total game time creates large jumps on mature islands. For variable-speed movement accumulate distance or elapsed increments. The reusable `crewStride` function keeps body and leg phases consistent. Pausing, changing speed, panning offscreen and returning should preserve continuity. Timing settings in the design layer never change shipment speed, construction or economic outcomes.
 
 Verify the guide, island crossing, storm, outage, night and metropolis scenarios with isolated development demo URLs. Preserve scene insertion order and model names during maintenance. Compare the same seed, camera, time and viewport when reviewing screenshots.
+
+### Responsive rules
+
+Use the named thresholds in `src/design/breakpoints.ts`. Keep the media rules beside their components so their position in the cascade stays stable. Native CSS media conditions require literal values. The breakpoint check compares the registry against the actual stylesheets. Exercise the 800px compact layout and 500px short layout at their threshold and one pixel on either side when changing them.
+
+### Model profiles
+
+Use `SHELL` for the shared building radius, wall height, foundation, roof trim, entrance and window proportions. `MODEL_COLORS` stores pigments and emitted colors. Build glass with the teal pigment and the kit lamp helper so offline, construction and night states work together. `LIGHTING` stores environmental colors and `ILLUMINATION` supplies strengths and a common solar clock for the scene, client windows and building lamps.
+
+Choose the detail sphere or cylinder in the kit for small attached parts and the silhouette profile in glyphs for large objects. `VIEW` controls both profiles and the game and gallery framing. At the widest view, preserve the footprint, roof silhouette and family color. At the initial view, check the entry, activity markers and abundance of each resource. At the closest view, inspect the join between the shell and named machinery. Geometry stays fixed across zoom levels so a camera move cannot change the model silhouette.
+
+Use `sceneFrame` in `src/design/animation.ts` to distinguish actor interpolation, world time, the ending sequence and decorative motion. Reduced motion freezes ornamental building and resource motion and ring pulses while preserving delivery positions, warning states and daylight. The gallery starts paused under this preference and allows manual playback. Use `advancePreview` for speed changes and `smoothStepWeight` for exponential interpolation of camera and cargo positions.
+
+## Component previews
+
+Use `?demo=guide&design` to inspect controls with their real styles. The examples in `src/ui/componentPreviews.ts` create shadow roots so the game layout rules stay isolated from studio navigation. Use the factories in `src/ui/components.ts` for status and resource chips, menu and icon buttons, objectives, reports, progress, tabs, dialogs and empty states. A collapsed control group must be inert while its replacement remains accessible.

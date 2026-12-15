@@ -38,6 +38,6 @@ Give a concrete action and explain the consequence. Start a lesson with the prob
 
 ## Validation
 
-Run `npm run typecheck` and `npm run expansion`. For a quick guide pass, run `node --import tsx scripts/guide-check.ts`. Inspect changed text in isolated Vite demos, for example `?seed=7&demo=storm` for incident descriptions and `?seed=7&demo=metropolis` for dense reports. Check narrow screens, the folded and open guide, accessible names and messages containing counts. See [the design system](DESIGN_SYSTEM.md) for layout checks.
+Add a representative call in `src/dev/examples.ts` for each new formatter. The studio renders these examples alongside static copy. Run `npm run content` to check formatter output, tool icons, objectives and building descriptions. Derive player-facing costs, durations and rates directly from configuration. Run `npm run typecheck` and `npm run expansion`. For a quick guide pass, run `node --import tsx scripts/guide-check.ts`. Inspect changed text in isolated Vite demos, for example `?seed=7&demo=storm` for incident descriptions and `?seed=7&demo=metropolis` for dense reports. Check narrow screens, the folded and open guide, accessible names and messages containing counts. See [the design system](DESIGN_SYSTEM.md) for layout checks.
 
 A second language would also need locale selection, number formatting, plural rules and a review of existing sentence fragments. Use the English catalog keys and function signatures as the translation contract.

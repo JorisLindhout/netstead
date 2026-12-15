@@ -22,3 +22,9 @@ COMPARE=reports/reference npm run browser
 The comparison counts every changed pixel. Keep the OS, fonts, browser, graphics backend and dependencies identical. Inspect both images before interpreting a difference. The workflow captures the PR base on the same runner. Changes to a scenario or intended visual changes require explicit review of the comparison and corresponding test updates.
 
 Check touch input, background/resume, safe areas and installed web app behavior on a real phone when changing viewport or lifecycle code. Browser emulation cannot verify iOS standalone behavior.
+
+## Interaction and timing
+
+Run `npm run presentation` to check the CSS breakpoint registry, incident listeners, queued event order, reduced motion and pause/speed changes. Browser checks test the expanded objective panel after transitions finish, the collapsed panel's keyboard isolation, accessible button names and overflow, the restart action after a riot, camera and pause controls in landscape, and the difference in residents online when a bypass is available. Studio checks activate a live button and dialog and search formatted content.
+
+The construction test loads the shipped GLBs and exercises a Power Station at 0%, 39%, 40%, 99%, completion, upgrade and tier replacement. It verifies visibility, model identity and scale. Touch checks send Chromium touch events for pinch zoom, panning and cancellation in both orientations. The layout audit scans visible text for unintended clipping and hit-tests controls after scrolling. It covers the HUD, settings and each report tab. Labels explicitly styled for ellipsis or line clamping have separate layout rules.

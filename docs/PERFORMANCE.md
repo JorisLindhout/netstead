@@ -2,7 +2,7 @@
 
 | Measurement | Maintenance baseline | Check |
 | --- | ---: | ---: |
-| Production JS and CSS, gzip | about 269 kB | ≤ 300,000 bytes |
+| Production JS and CSS, gzip | about 273 kB | ≤ 300,000 bytes |
 | Metropolis draw calls | 1,280 | < 1,700 |
 | Metropolis triangles | 1,023,188 | < 1,600,000 |
 
