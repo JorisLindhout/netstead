@@ -54,3 +54,12 @@ Captured ten deterministic state comparisons and a historical outage save from 6
 
 ### Save compatibility
 Schema 1 preserves existing keys and reads unversioned settlements. Save checks passed for the original outage fixture, invalid input, replay, recovery, quota and restart. All ten simulation digests match. A full storage quota can prevent retaining a backup.
+
+### Maintenance verification
+
+The refactor separates tuning, simulation, UI, text, design and scene construction. Development previews share the isolated demo registry. No geometry exports changed.
+
+- `NETSTEAD_STRESS=1 npm run check` passed. The updated grid respects building clearance and staffs all 140 jobs with 244 workers. The campaign first wins at 3,620 seconds with 420 winning samples, matching 68dbffa.
+- Ten state digests matched the baseline and each snapshot loaded through validation. Save migration, malformed input, recovery and restart passed.
+- Twelve Chromium screenshots matched the original pixel for pixel with notification expiry held during capture. Warning details, island reachability, resident movement, studio pages and gallery passed. Production JS and CSS total 269,397 bytes compressed.
+- Remaining risks include device-specific graphics and installed iOS behavior, backup space on constrained browsers, and CI differences in fonts or rendering. The workflow has been exercised locally through its npm commands. No deployment.

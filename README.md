@@ -75,3 +75,9 @@ Cozy has no riots, and satisfaction falls more slowly. Standard gives 90 seconds
 - src/render contains Three.js models, scenes, coastal animation, network layers and camera tracking. src/ui contains objectives, HUD and diagnostics. src/controls.ts implements the side controls and reports. src/audio.ts synthesizes the soundtrack and effects.
 
 [Original design notes](DESIGN.md) record the early concept and terminology. The playable game has evolved beyond that plan.
+
+## Maintenance
+
+See [Contributing](CONTRIBUTING.md), [Architecture](docs/ARCHITECTURE.md) and [Tests](docs/TESTING.md). Run `npm run check` and `npm run browser` before release.
+
+On the development server open [Netstead studio](http://localhost:5287/?demo=guide&studio) to inspect design tokens, icons, English text, balance parameters, isolated scenarios and model animations. The individual views accept `&design`, `&icons`, `&copy`, `&balance`, `&scenarios` and `&animations` after `?demo=guide`. These views are read-only. The regular model gallery remains available through `?gallery`.
