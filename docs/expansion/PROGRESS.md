@@ -107,3 +107,11 @@ Verification: typecheck, expansion (including wear-check), sim, content, saves, 
 ## Wear toast clarity · 2026-12-15
 
 Dropped organic wear toasts entirely — packed/paved roads and conditioned/hardened fiber are already visible on the map and in the inspector. Toasts stay reserved for incidents and other easy-to-miss feedback. HUD still queues toasts (~3.6s). Typecheck, presentation, content and deadcode passed. No deployment.
+
+## Portable simulation math · 2026-12-15
+
+The first CI run failed `npm run parity` on both campaign digests. Cause: Node rounds `**`, `Math.exp`, `Math.cos`, `Math.sin` and `Math.atan2` differently on arm64 (where the digests were captured) and x64 (the GitHub runner). Running the unchanged check under an x64 Node build locally reproduced the two CI digests exactly. The simulation now takes these from `sim/numeric.ts`, built only from exact arithmetic, and lint rejects the engine versions in `src/sim` and `src/config`.
+
+Six digests refreshed for this reason only: `outage+90s`, `storm+90s`, `metropolis`, `metropolis+90s`, `campaign`, `campaign+90s`. No balance change: campaign first win stays 3,850s with 171 winning samples, and generated maps are unchanged for seeds 1–5,000.
+
+Verification: `NETSTEAD_STRESS=1 npm run check` passed (244 workers, 140 staffed jobs, ten matching digests, 281,115 gzip bytes). Parity, saves, sim and all expansion checks also passed with identical output under Node 22.20.0 and 22.23.5 on both arm64 and x64 (x64 through Rosetta on macOS). Not committed, not pushed, no deployment. Risks: not yet confirmed on the Linux runner itself; `npm run browser` not rerun; `Math.hypot` is still the engine's and matched on both architectures only for the inputs tested; a save resumed after this change continues with slightly different rounding than before.

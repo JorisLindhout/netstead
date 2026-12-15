@@ -3,6 +3,7 @@ import { deposits } from '../config/resources';
 import type { PatchKind } from '../defs';
 import { type Hex, SQRT3, distance, hkey, neighbors, toWorld, DOOR_DIR, add } from '../hex';
 import { type Rng, mulberry32, shuffle } from '../rng';
+import { atan2, sin } from './numeric';
 
 // Legacy save identifiers. Labels can change without changing island bonuses.
 export const SPECIALTY = {
@@ -55,7 +56,7 @@ interface LandShape {
 
 function shapeRadius(s: LandShape, angle: number): number {
   let f = 1;
-  for (const w of s.waves) f += w.amp * Math.sin(w.k * angle + w.phase);
+  for (const w of s.waves) f += w.amp * sin(w.k * angle + w.phase);
   return s.radius * f;
 }
 
@@ -103,7 +104,7 @@ export function generateMap(seed: number): GeneratedMap {
         const dx = w.x - s.cx;
         const dz = w.z - s.cz;
         const d = Math.hypot(dx, dz);
-        if (d < shapeRadius(s, Math.atan2(dz, dx))) land = i;
+        if (d < shapeRadius(s, atan2(dz, dx))) land = i;
       });
       tiles.set(hkey(q, r), { q, r, land, patch: null, wealth: 0, occ: null });
     }

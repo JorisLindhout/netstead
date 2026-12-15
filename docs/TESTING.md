@@ -4,7 +4,9 @@ Use Node 22.12 or newer in the 22 series and run `npm ci`. Run `npm run check` f
 
 ## State and saves
 
-`npm run parity` compares five settlements at two times with hashes captured from commit 68dbffa. The hash sorts object keys and preserves map insertion order. It skips schema metadata and routing caches. `npm run saves` separately exercises restored routing data and an unversioned outage save.
+`npm run parity` compares five settlements at two times with the hashes in `scripts/fixtures/state.json`. The file's history records each refresh and its reason. The hash sorts object keys and preserves map insertion order. It skips schema metadata and routing caches. `npm run saves` separately exercises restored routing data and an unversioned outage save.
+
+The hashes must match on every CPU. Node rounds `**`, `Math.pow`, `Math.exp` and the trigonometric functions differently on arm64 and x64, so simulation code uses `sim/numeric.ts` and lint rejects the engine versions in `src/sim` and `src/config`. A hash that differs only on CI or only on one machine points to an operation that still depends on the architecture, not to a stale fixture.
 
 When a gameplay change is intentional, review the affected simulation and campaign output before running `npm run parity -- --capture`. Explain the fixture changes in the commit. Keep historical save fixtures immutable. Add another compressed fixture for each new migration.
 

@@ -2,6 +2,7 @@ import { NETWORK } from '../config/network';
 // Deterministic service routing. This layer knows only graph edges and client
 // flows. Building eligibility, demand and the credit ledger belong to service.
 import type { Client, LinkStats } from './living';
+import { power } from './numeric';
 
 export const EPS = 1e-7;
 export const SOURCE = -1;
@@ -87,7 +88,7 @@ export function shortest(graph: Graph): Map<number, Hop> {
 }
 
 export function queueDelay(edge: Edge) {
-  return NETWORK.queueMs * (edge.stats.load / edge.stats.capacity) ** NETWORK.queueExponent;
+  return NETWORK.queueMs * power(edge.stats.load / edge.stats.capacity, NETWORK.queueExponent);
 }
 
 export function choose(flow: Flow, tree: Map<number, Hop>): Path | undefined {

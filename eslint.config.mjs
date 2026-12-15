@@ -1,4 +1,11 @@
 import tseslint from 'typescript-eslint';
+// The engine rounds these differently on arm64 and x64, which breaks simulation parity.
+const engineMath = [
+  ...['pow', 'exp', 'expm1', 'log', 'log2', 'log10', 'log1p', 'cbrt'],
+  ...['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2'],
+  ...['sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh'],
+];
+const portable = 'Results differ between CPU architectures. Use or extend sim/numeric.';
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'reports/**', 'public/**'] },
   {
@@ -34,6 +41,12 @@ export default [
       'no-restricted-properties': [
         'error',
         { object: 'Math', property: 'random', message: 'Use seeded random numbers.' },
+        ...engineMath.map((property) => ({ object: 'Math', property, message: portable })),
+      ],
+      'no-restricted-syntax': [
+        'error',
+        { selector: "BinaryExpression[operator='**']", message: portable },
+        { selector: "AssignmentExpression[operator='**=']", message: portable },
       ],
       'no-restricted-imports': [
         'error',

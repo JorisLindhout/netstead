@@ -9,6 +9,7 @@ import type { World } from './world';
 import type { Tile } from './mapgen';
 import { plans, serve } from './service';
 import { tickIncidents } from './incidents';
+import { power } from './numeric';
 
 export function settlePlot(w: World, t: Tile, kind: ClientKind): Client {
   if (t.land < 0 || t.patch || t.occ) throw Error('Occupied client site');
@@ -99,7 +100,7 @@ export function plotInfo(w: World, t: Tile): [number, GameMessage] {
     if (
       !path ||
       path.mbps < GROWTH.minHeadroom ||
-      path.ms + NETWORK.accessMs * d ** NETWORK.accessExponent > GROWTH.maxLatency
+      path.ms + NETWORK.accessMs * power(d, NETWORK.accessExponent) > GROWTH.maxLatency
     )
       continue;
     for (const sid of j.segs) {
@@ -137,7 +138,7 @@ function fits(w: World, t: Hex, kind: ClientKind, scale = 1) {
     const d = distance(t, j);
     if (
       d <= NETWORK.accessRadius &&
-      path.ms + NETWORK.accessMs * d ** NETWORK.accessExponent <= plan.ms &&
+      path.ms + NETWORK.accessMs * power(d, NETWORK.accessExponent) <= plan.ms &&
       w.tile(j)?.land === w.tile(t)?.land
     )
       return true;

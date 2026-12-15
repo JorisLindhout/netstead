@@ -3,12 +3,13 @@ import { NETWORK } from '../config/network';
 import { distance } from '../hex';
 import { type Hop, type Flow, queueDelay, choose } from './bandwidth';
 import type { Client } from './living';
+import { cos, exp, power } from './numeric';
 import type { World } from './world';
 const ABANDON = NETWORK.patience;
 const RETURN = NETWORK.returnDelay;
 export function prepare(w: World, c: Client): Flow {
   const plan = plans[c.kind];
-  const daylight = Math.cos((w.time * Math.PI) / (NETWORK.daySeconds / 2));
+  const daylight = cos((w.time * Math.PI) / (NETWORK.daySeconds / 2));
   const size = 1 + (c.level - 1) * NETWORK.levelIncrease;
   c.population = c.status === 'abandoned' ? 0 : Math.round(plan.people * size);
   c.demand = plan.mbps * size * (1 + plan.peak * daylight) * (w.time < w.living.surgeUntil ? NETWORK.surge : 1);
@@ -20,7 +21,7 @@ export function prepare(w: World, c: Client): Flow {
   for (const j of w.junctions.values()) {
     const d = distance(c, j);
     if (d <= NETWORK.accessRadius && w.tile(j)?.land === c.land)
-      access.push({ node: j.id, ms: NETWORK.accessMs * d ** NETWORK.accessExponent });
+      access.push({ node: j.id, ms: NETWORK.accessMs * power(d, NETWORK.accessExponent) });
   }
   return { client: c, weight, access, parts: new Map() };
 }
@@ -68,7 +69,7 @@ export function settle(flow: Flow, spare: Map<number, Hop>, dt: number) {
         : quality < NETWORK.excellent
           ? 'good'
           : 'excellent';
-  c.satisfaction += (quality - c.satisfaction) * (1 - Math.exp(-dt / NETWORK.satisfactionSeconds));
+  c.satisfaction += (quality - c.satisfaction) * (1 - exp(-dt / NETWORK.satisfactionSeconds));
   c.badTime = quality < NETWORK.decline ? c.badTime + dt : 0;
   if (c.badTime >= ABANDON) {
     c.status = 'abandoned';

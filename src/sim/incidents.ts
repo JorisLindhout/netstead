@@ -9,6 +9,7 @@ import type { Building, Segment, World } from './world';
 
 import { DAMAGE, OUTAGE, type Incident, type Damage } from './events';
 import { digitalEffects } from './wear';
+import { sin } from './numeric';
 import { MAINTENANCE } from '../config/network';
 import { WEATHER } from '../config/weather';
 import { DIFFICULTY } from '../config/difficulty';
@@ -93,7 +94,7 @@ function weather(w: World, crossing: Segment | undefined) {
     const progress = 1 - f.remaining / f.duration;
     const center = toWorld(w.lands[f.land].center);
     f.x = center.x - front.travel / 2 + progress * front.travel;
-    f.z = center.z + Math.sin(progress * Math.PI * 2) * front.sway;
+    f.z = center.z + sin(progress * Math.PI * 2) * front.sway;
     if (f.kind === 'storm') {
       const strike = Math.ceil(f.duration * front.strikeRemaining);
       if (f.remaining === strike || (w.mode === 'challenge' && f.remaining === front.challengeStrike)) {

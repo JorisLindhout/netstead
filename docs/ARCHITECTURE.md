@@ -12,7 +12,7 @@ Start at `src/entry.ts`. The normal path loads `main.ts`, which opens an island,
 
 ## Dependency rules
 
-- Keep the simulation and configuration free of browser APIs and Three.js. Prefer type imports for references back to World. Run the headless tests to catch accidental module initialization dependencies.
+- Keep the simulation and configuration free of browser APIs and Three.js. Prefer type imports for references back to World. Run the headless tests to catch accidental module initialization dependencies. Use `sim/numeric.ts` for powers, exponentials and trigonometry, because the engine's versions round differently per CPU architecture.
 - Put balance parameters in `src/config`, game vocabulary in `src/content/en`, and visual constants in `src/design`. Keep domain identifiers stable when editing a label. See the [content guide](CONTENT_GUIDE.md) and [design system](DESIGN_SYSTEM.md).
 - Keep demo construction separate from real saves. Register a new isolated scenario in `dev/scenarios.ts` and supply its builder in `dev/town.ts` or `dev/autobuild.ts`. A town scenario needs an initial camera focus.
 - See [testing](TESTING.md) for regression fixtures and [performance](PERFORMANCE.md) for budgets.
