@@ -111,8 +111,14 @@ for (const cause of [OUTAGE.power, OUTAGE.server]) {
 }
 damage(w, main.id, DAMAGE.storm);
 const alert = w.events.at(-1);
-assert.ok(alert?.type === 'toast');
-assert.deepEqual(alert.incident, { kind: 'linkDamaged', segment: main.id, cause: DAMAGE.storm });
+assert.ok(alert?.type === 'incident');
+assert.deepEqual(alert.incident, {
+  kind: 'linkDamaged',
+  segment: main.id,
+  cause: DAMAGE.storm,
+  span: main.span,
+  backup: l.links.get(main.id)?.redundant,
+});
 assert.equal(l.faults.get(main.id)!.cause, 'Storm damage'); // existing save ID
 assert.equal(causeLabel('future fault'), 'future fault');
 const normal = l.faults.get(main.id)!.duration;

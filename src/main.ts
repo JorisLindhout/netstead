@@ -1,5 +1,6 @@
 import { townDemos } from './dev/scenarios';
-import { storageText } from './content/en/storage';
+import { installAutosave } from './app/autosave';
+import { startLoop } from './app/loop';
 import { mainText } from './content/en/mainText';
 import { acquisition } from './sim/growth';
 import { BUILDINGS, type BuildingKind } from './defs';
@@ -152,21 +153,7 @@ desk = controls(world, renderer, {
   },
 });
 
-let saveWarning = island.failed;
-if (island.failed) hud.toast(mainText.localSaveError);
-else if (island.recovered) hud.toast(storageText.recovered);
-function autosave() {
-  if (world.lost || island.demo || saveWarning) return;
-  if (!island.save()) {
-    saveWarning = true;
-    hud.toast(mainText.autosaveError);
-  }
-}
-setInterval(autosave, 20000);
-window.addEventListener('pagehide', autosave);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) autosave();
-});
+installAutosave(island, (text) => hud.toast(text));
 function inspect(id: number) {
   const b = world.buildings.get(id);
   if (!b) return;
@@ -424,73 +411,15 @@ function refreshInspect() {
   hud.showInspect(html, selection?.kind === 'plot' ? null : selection);
 }
 
-// ------------------------------------------------------------------ hints
-
-// ------------------------------------------------------------------- loop
-
-const STEP = 1 / 30;
-let acc = 0;
-let last = performance.now();
-let uiTimer = 0;
-
-function retryIsland() {
-  island.restart(true);
-}
-
-function frame(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
-  const simStart = performance.now();
-  if (!world.lost && !desk.paused && !document.hidden) {
-    acc += dt * speed;
-    let steps = 0;
-    while (acc >= STEP && steps < 16) {
-      world.tick(STEP);
-      if (world.riotAge > 0 && speed > 1) hud.setSpeed((speed = 1));
-      if (world.lost) {
-        acc = 0;
-        break;
-      }
-      acc -= STEP;
-      steps++;
-    }
-    if (steps === 16) acc = 0;
-  }
-
-  for (const e of world.events.splice(0)) {
-    if (e.type === 'built') desk.audio.cue('built');
-    if (e.type === 'landReached') {
-      desk.audio.cue('land');
-      const banner = document.createElement('div');
-      banner.className = 'land-banner';
-      banner.textContent = mainText.online(world.lands[e.land].name);
-      document.body.append(banner);
-      setTimeout(() => banner.remove(), 3200);
-    }
-    if (e.type === 'toast') hud.toast(e.text);
-  }
-  if (world.lost) {
-    document.body.classList.add('riot');
-    if (renderer.riotElapsed >= 5) hud.showRiot(retryIsland);
-  }
-
-  const renderStart = performance.now();
-  if (!world.lost) refreshHighlight();
-  renderer.render(dt, acc);
-  renderer.draw();
-  desk.measure(renderStart - simStart, performance.now() - renderStart);
-
-  uiTimer -= dt;
-  if (uiTimer <= 0) {
-    uiTimer = 0.25;
-    desk.update();
-    hud.setMeters(world.meters, world.stock('hardware'));
-    hud.setHint();
-    refreshInspect();
-  }
-  requestAnimationFrame(frame);
-}
-
-requestAnimationFrame(frame);
-
+startLoop({
+  world,
+  renderer,
+  hud,
+  desk,
+  speed: () => speed,
+  normalSpeed: () => hud.setSpeed((speed = 1)),
+  retryIsland: () => island.restart(true),
+  refreshHighlight,
+  refreshInspect,
+});
 if (import.meta.env.DEV) Object.assign(window, { netstead: { world, renderer, audio: desk.audio } });

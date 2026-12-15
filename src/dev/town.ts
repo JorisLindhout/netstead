@@ -1,3 +1,4 @@
+import { DAMAGE } from '../sim/events';
 import { DOOR_DIR, add, distance, keyOf, neighbors, type Hex } from '../hex';
 import { reserveAnnex, settlePlot } from '../sim/growth';
 import { damage, startWeather, tickIncidents } from '../sim/incidents';
@@ -175,7 +176,7 @@ export function townDemo(w: World, name: string): Hex {
     }
   }
   if (branch && name !== 'congestion') {
-    damage(w, branch.cut, 'Fiber cut');
+    damage(w, branch.cut, DAMAGE.fiber);
     if (name === 'repair') tickIncidents(w);
   }
   l.nextReport = w.time;

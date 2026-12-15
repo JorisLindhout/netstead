@@ -1,3 +1,4 @@
+import type { Incident } from './sim/events';
 import type { World } from './sim/world';
 import { fromWorld, toWorld } from './hex';
 
@@ -114,6 +115,11 @@ export class Soundscape {
               ? [220, 165]
               : [587];
     notes.forEach((hz, i) => this.note(hz, 0.55, 0.055, i * 0.11, 'triangle'));
+  }
+
+  onIncident(event: Incident) {
+    // A newly arrived storm has its own thunder sequence. Leave the music clock alone.
+    if (event.kind === 'frontArrived') this.lastStrike = -1;
   }
 
   update(w: World, target: { x: number; z: number }) {

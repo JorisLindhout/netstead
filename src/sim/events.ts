@@ -1,3 +1,4 @@
+import type { Front } from './living';
 import { alerts } from '../content/en/simulation';
 
 // Wire values are part of existing saves. Only edit the displayed labels in content.
@@ -18,15 +19,17 @@ export function causeLabel(cause: string) {
 }
 
 export type Incident =
-  | { kind: 'linkDamaged'; segment: number; cause: Damage }
+  | { kind: 'linkDamaged'; segment: number; cause: Damage; span: boolean; backup?: boolean }
   | { kind: 'linkRestored'; segment: number }
-  | { kind: 'nodeOffline'; node: number }
-  | { kind: 'providerOffline'; building: number; cause: Outage }
-  | { kind: 'frontArrived' | 'frontForecast'; land: number }
+  | { kind: 'nodeOffline'; node: number; remaining: number }
+  | { kind: 'providerOffline'; building: number; cause: Outage; land: number; remaining: number }
+  | { kind: 'frontArrived'; land: number; weather: Front['kind'] }
+  | { kind: 'frontForecast'; land: number; weather: Front['kind']; seconds: number }
   | { kind: 'eveningRush' };
 
 export type WorldEvent =
   | { type: 'built' }
-  | { type: 'toast'; text: string; incident?: Incident }
+  | { type: 'toast'; text: string }
+  | { type: 'incident'; incident: Incident }
   | { type: 'landReached'; land: number }
   | { type: 'riot' };

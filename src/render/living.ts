@@ -1,3 +1,4 @@
+import type { Incident } from '../sim/events';
 import { DIMENSIONS, MOTION, walkPhase } from '../design/scene';
 import * as T from 'three';
 import { toWorld } from '../hex';
@@ -68,7 +69,7 @@ class Plot {
 /** Shared instance buffers keep the number of draw calls independent of packet and pedestrian counts. */
 export class LivingScene {
   private readonly plots = new Map<number, Plot>();
-  private readonly crews = new Map<number, RepairView>();
+  private readonly crews = new Map<number, RepairView | undefined>();
   private readonly people: Instances;
   private readonly lights: Instances;
   private readonly cables: Instances;
@@ -86,6 +87,29 @@ export class LivingScene {
     this.cables = new Instances(scene, new T.BoxGeometry(), new T.MeshBasicMaterial(), 128);
     this.weather = new WeatherView(scene);
     this.neighborhood = new Neighborhood(scene);
+  }
+
+  onIncident(event: Incident) {
+    // Schedule the crew now, but allocate its meshes in scene order after the plots.
+    // Creating scene objects during dispatch changes the seeded variation of later meshes.
+    if (event.kind === 'linkDamaged' && !this.crews.has(event.segment)) this.crews.set(event.segment, undefined);
+    if (event.kind === 'linkRestored') this.releaseCrew(event.segment);
+  }
+
+  private repairCrew(id: number) {
+    let crew = this.crews.get(id);
+    if (!crew) {
+      crew = new RepairView();
+      this.scene.add(crew.root);
+      this.crews.set(id, crew);
+    }
+    return crew;
+  }
+
+  private releaseCrew(id: number) {
+    const crew = this.crews.get(id);
+    if (crew) this.scene.remove(crew.root);
+    this.crews.delete(id);
   }
 
   update(w: World, t: number, camera?: T.OrthographicCamera) {
@@ -174,20 +198,14 @@ export class LivingScene {
       if (c.population > 12) this.resident(c, t, 1, false);
       if (c.node != null && c.served > 0) this.lastMile(c, w, t);
     }
-    for (const [sid, crew] of this.crews) {
-      if (l.faults.has(sid) && w.segments.has(sid)) continue;
-      this.scene.remove(crew.root);
-      this.crews.delete(sid);
+    // Restores, demolition and undo can change faults without emitting a new incident.
+    for (const sid of this.crews.keys()) {
+      if (!l.faults.has(sid) || !w.segments.has(sid)) this.releaseCrew(sid);
     }
     for (const f of l.faults.values()) {
       const s = w.segments.get(f.segment);
       if (!s) continue;
-      let crew = this.crews.get(s.id);
-      if (!crew) {
-        crew = new RepairView();
-        this.scene.add(crew.root);
-        this.crews.set(s.id, crew);
-      }
+      const crew = this.repairCrew(s.id);
       crew.update(w, s, f, t, this.lights);
       for (let i = 0; i < s.len; i++) {
         const a = onLink(s, i / s.len),

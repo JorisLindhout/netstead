@@ -1,4 +1,6 @@
-import { GOALS } from '../config/progression';
+import { INCIDENTS } from '../config/incidents';
+const { repair, exposure, failure: riskRules, front, peak } = INCIDENTS;
+import { trackIncident } from './achievements';
 import { forecastLead, repairRate } from './weather';
 import { toWorld } from '../hex';
 import { mulberry32, pick, type Rng } from '../rng';
@@ -6,7 +8,7 @@ import type { Fault, Front } from './living';
 import type { Building, Segment, World } from './world';
 
 import { weatherName, messages } from '../content/en/simulation';
-import { DAMAGE, OUTAGE, causeLabel, type Incident, type Damage } from './events';
+import { DAMAGE, OUTAGE, type Incident, type Damage } from './events';
 import { MAINTENANCE } from '../config/network';
 import { WEATHER } from '../config/weather';
 import { DIFFICULTY } from '../config/difficulty';
@@ -17,8 +19,9 @@ function rolls(w: World, salt: number) {
   return mulberry32(w.seed ^ Math.imul(Math.round(w.time), 0x9e3779b1) ^ salt);
 }
 
-function notice(w: World, text: string, incident: Incident) {
-  w.events.push({ type: 'toast', text, incident });
+function notice(w: World, incident: Incident) {
+  trackIncident(w, incident);
+  w.events.push({ type: 'incident', incident });
 }
 
 export function startWeather(w: World, kind: Front['kind'], land: number): void {
@@ -27,23 +30,13 @@ export function startWeather(w: World, kind: Front['kind'], land: number): void 
   const l = w.living;
   const center = toWorld(island.center);
   const duration = DIFFICULTY[w.mode].frontDuration;
-  const radius = kind === 'storm' ? 9 : 7;
+  const radius = kind === 'storm' ? front.stormRadius : front.radius;
   delete l.warning;
-  l.weather = { kind, land, x: center.x - 12, z: center.z, radius, duration, remaining: duration };
-  delete l.stormTrial;
-  if (kind === 'storm') {
-    l.storms++;
-    if (
-      l.online === l.population &&
-      l.population >= GOALS.first &&
-      [...l.clients.values()].some((c) => c.land === land && c.population)
-    ) {
-      l.stormTrial = { land, damaged: false };
-    }
-  }
+  l.weather = { kind, land, x: center.x - front.travel / 2, z: center.z, radius, duration, remaining: duration };
+  if (kind === 'storm') l.storms++;
   const gap = DIFFICULTY[w.mode].gap;
-  l.nextWeather = w.time + duration + gap + Math.floor(rolls(w, 43)() * 60);
-  notice(w, messages.weather(weatherName[kind], island.name), { kind: 'frontArrived', land });
+  l.nextWeather = w.time + duration + gap + Math.floor(rolls(w, 43)() * front.jitter);
+  notice(w, { kind: 'frontArrived', weather: kind, land });
 }
 
 // Faults disable digital service only. The physical graph stays intact for
@@ -54,11 +47,12 @@ export function damage(w: World, segment: number, cause: Damage): void {
   if (!s || l.faults.has(segment)) return;
   const scale = DIFFICULTY[w.mode].repairScale;
   const mitigation = cause === DAMAGE.storm && w.time < l.protectedUntil ? MAINTENANCE.protection : 1;
-  const duration = Math.round(mitigation * scale * ((s.span ? 65 : 46) + Math.min(30, s.len * 2)));
+  const duration = Math.round(
+    mitigation * scale * ((s.span ? repair.sea : repair.land) + Math.min(repair.lengthCap, s.len * repair.perHex)),
+  );
   l.faults.set(segment, { segment, cause, duration, remaining: duration, priority: false, depot: null });
-  if (cause === DAMAGE.storm && l.stormTrial) l.stormTrial.damaged = true;
   const backup = l.links.get(segment)?.redundant;
-  notice(w, messages.damaged(s.span, segment, backup), { kind: 'linkDamaged', segment, cause });
+  notice(w, { kind: 'linkDamaged', segment, cause, span: s.span, backup });
 }
 
 function exposed(s: Segment, f: Front) {
@@ -79,7 +73,11 @@ function failure(w: World, rng: Rng, front?: Front) {
     if (l.faults.has(s.id) || (front && !exposed(s, front))) continue;
     const stats = l.links.get(s.id);
     const usage = stats && stats.capacity ? stats.load / stats.capacity : 0;
-    const risk = Math.sqrt(s.len) * (1 + 2 * usage) * (s.span ? 3 : 1) * (s.express ? 0.55 : 1);
+    const risk =
+      Math.sqrt(s.len) *
+      (1 + exposure.utilization * usage) *
+      (s.span ? exposure.sea : 1) *
+      (s.express ? exposure.express : 1);
     total += risk;
     if (rng() * total < risk) candidate = s;
   }
@@ -93,11 +91,11 @@ function weather(w: World, crossing: Segment | undefined) {
     f.remaining--;
     const progress = 1 - f.remaining / f.duration;
     const center = toWorld(w.lands[f.land].center);
-    f.x = center.x - 12 + progress * 24;
-    f.z = center.z + Math.sin(progress * Math.PI * 2) * 1.5;
+    f.x = center.x - front.travel / 2 + progress * front.travel;
+    f.z = center.z + Math.sin(progress * Math.PI * 2) * front.sway;
     if (f.kind === 'storm') {
-      const strike = Math.ceil(f.duration * 0.6);
-      if (f.remaining === strike || (w.mode === 'challenge' && f.remaining === 15)) {
+      const strike = Math.ceil(f.duration * front.strikeRemaining);
+      if (f.remaining === strike || (w.mode === 'challenge' && f.remaining === front.challengeStrike)) {
         failure(w, rolls(w, 71), f);
       }
     }
@@ -123,7 +121,7 @@ function weather(w: World, crossing: Segment | undefined) {
         ).id;
     const message = messages.forecast(weatherName[kind], w.lands[land].name);
     l.warning = { kind, at: l.nextWeather, land, message };
-    notice(w, messages.approaching(message, Math.ceil(l.nextWeather - w.time)), { kind: 'frontForecast', land });
+    notice(w, { kind: 'frontForecast', land, weather: kind, seconds: Math.ceil(l.nextWeather - w.time) });
   }
   if (w.time + 1e-6 >= l.warning.at) startWeather(w, l.warning.kind, l.warning.land);
 }
@@ -139,7 +137,7 @@ function dispatch(w: World, f: Fault, s: Segment, busy: Set<number>) {
   let nearest = Infinity;
   if (s.span && w.living.balance < MAINTENANCE.boatCost) return;
   for (const b of w.buildings.values()) {
-    if (busy.has(b.id) || !canReach(w, b, s) || (!s.span && b.inv.hardware < 1)) continue;
+    if (busy.has(b.id) || !canReach(w, b, s) || (!s.span && b.inv.hardware < MAINTENANCE.truckCost)) continue;
     const distance = Math.min(w.distTo(s.a).get(b.door) ?? Infinity, w.distTo(s.b).get(b.door) ?? Infinity);
     if (distance < nearest) {
       nearest = distance;
@@ -148,7 +146,7 @@ function dispatch(w: World, f: Fault, s: Segment, busy: Set<number>) {
   }
   if (!best) return;
   if (s.span) w.living.balance -= MAINTENANCE.boatCost;
-  else best.inv.hardware--;
+  else best.inv.hardware -= MAINTENANCE.truckCost;
   best.pulse = 1;
   f.depot = best.id;
   busy.add(best.id);
@@ -177,7 +175,7 @@ function repairs(w: World) {
     if (f.remaining > 0) continue;
     l.faults.delete(f.segment);
     l.repairs++;
-    notice(w, messages.restored(f.segment), { kind: 'linkRestored', segment: f.segment });
+    notice(w, { kind: 'linkRestored', segment: f.segment });
   }
 }
 
@@ -187,16 +185,16 @@ function equipmentFailure(w: World, rng: Rng) {
   const l = w.living;
   const choice = rng();
   const remaining = DIFFICULTY[w.mode].outageDuration;
-  if (choice < 0.25) {
+  if (choice < riskRules.node) {
     const nodes = [...w.junctions.values()].filter((j) => j.segs.length && j.door === null);
     if (!nodes.length) return false;
     const node = pick(rng, nodes).id;
     l.nodeFault = { node, remaining };
-    notice(w, messages.node(node, remaining), { kind: 'nodeOffline', node });
+    notice(w, { kind: 'nodeOffline', node, remaining });
     return true;
   }
-  if (choice < 0.6) {
-    const power = choice < 0.4;
+  if (choice < riskRules.provider) {
+    const power = choice < riskRules.power;
     const sites = [...w.buildings.values()].filter(
       (b) =>
         b.state === 'active' &&
@@ -206,11 +204,7 @@ function equipmentFailure(w: World, rng: Rng) {
     const site = pick(rng, sites);
     const cause = power ? OUTAGE.power : OUTAGE.server;
     l.blackout = { building: site.id, remaining, cause };
-    notice(w, messages.outage(causeLabel(cause), w.lands[site.land].name, power, remaining), {
-      kind: 'providerOffline',
-      building: site.id,
-      cause,
-    });
+    notice(w, { land: site.land, remaining, kind: 'providerOffline', building: site.id, cause });
     return true;
   }
   return false;
@@ -227,18 +221,19 @@ export function tickIncidents(w: World): void {
   if (w.time + 1e-6 >= l.nextFault) {
     const rng = rolls(w, 102);
     const chance = DIFFICULTY[w.mode].faultChance;
-    const risk = chance * (crossing ? 1 : 0.5) * (w.time < l.protectedUntil ? MAINTENANCE.protection : 1);
-    if (w.segments.size >= 3 && rng() < risk && !(crossing && equipmentFailure(w, rng))) failure(w, rng);
+    const risk = chance * (crossing ? 1 : riskRules.opening) * (w.time < l.protectedUntil ? MAINTENANCE.protection : 1);
+    if (w.segments.size >= riskRules.minimumLinks && rng() < risk && !(crossing && equipmentFailure(w, rng)))
+      failure(w, rng);
     const interval = DIFFICULTY[w.mode].faultInterval;
-    l.nextFault = w.time + interval + Math.floor(rng() * 100);
+    l.nextFault = w.time + interval + Math.floor(rng() * riskRules.jitter);
   }
   // The evening peak is on the same 300-second cycle as the sun. Demand
   // surges apply to mature districts only, leaving the opening undisturbed.
-  if (Math.round(w.time) % 300 === 120 && l.population >= 10 && w.time >= l.surgeUntil) {
+  if (Math.round(w.time) % peak.period === peak.at && l.population >= peak.residents && w.time >= l.surgeUntil) {
     const chance = DIFFICULTY[w.mode].surgeChance;
     if (rolls(w, 139)() < chance) {
       l.surgeUntil = w.time + DIFFICULTY[w.mode].surgeDuration;
-      notice(w, messages.surge, { kind: 'eveningRush' });
+      notice(w, { kind: 'eveningRush' });
     }
   }
 }

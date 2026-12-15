@@ -1,8 +1,26 @@
+import { DAMAGE, type Incident } from './events';
 import { GOALS } from '../config/progression';
 import type { World } from './world';
 
 import { achievements } from '../content/en/simulation';
 export { achievements };
+// This listener runs synchronously, even in a headless simulation or a multi-tick frame.
+export function trackIncident(w: World, event: Incident) {
+  const l = w.living;
+  if (event.kind === 'frontArrived') {
+    delete l.stormTrial;
+    if (
+      event.weather === 'storm' &&
+      l.online === l.population &&
+      l.population >= GOALS.first &&
+      [...l.clients.values()].some((c) => c.land === event.land && c.population)
+    ) {
+      l.stormTrial = { land: event.land, damaged: false };
+    }
+  } else if (event.kind === 'linkDamaged' && event.cause === DAMAGE.storm && l.stormTrial) {
+    l.stormTrial.damaged = true;
+  }
+}
 // Sample on the simulation clock so saving, undo and fast-forward all agree.
 export function recordAchievements(w: World) {
   const l = w.living;
