@@ -1,3 +1,4 @@
+import { SPECIALTY } from './mapgen';
 import { BUILDINGS, TUNING } from '../defs';
 import type { World, Building } from './world';
 
@@ -28,7 +29,9 @@ export function tickPower(world: World, dt: number): void {
       if (b.burn > 0) {
         const pace = 0.65 + 0.35 * (world.crewAt(b)?.sat ?? 0);
         n.supply +=
-          TUNING.tiers[b.tier].stationPower * pace * (world.lands[b.land].specialty === 'Geothermal' ? 1.5 : 1);
+          TUNING.tiers[b.tier].stationPower *
+          pace *
+          (world.lands[b.land].specialty === SPECIALTY.geothermal ? TUNING.specialtyMultiplier : 1);
         b.burn -= dt;
       }
     }

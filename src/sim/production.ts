@@ -1,3 +1,4 @@
+import { SPECIALTY } from './mapgen';
 import { productionRate } from './weather';
 import { BUILDINGS, needsCrew, TUNING, PATCH_WEALTH_FLOOR, moodPace, patchYield, type PatchKind } from '../defs';
 import { distance, type Hex } from '../hex';
@@ -101,10 +102,10 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
   let yieldMul = (source ? patchYield(source.wealth) : 1) * productionRate(world, b);
   const specialty = world.lands[b.land].specialty;
   if (
-    (specialty === 'Solar' && b.kind === 'solarPanel') ||
-    (specialty === 'Content' && def.output && ['bits', 'content', 'streams'].includes(def.output))
+    (specialty === SPECIALTY.solar && b.kind === 'solarPanel') ||
+    (specialty === SPECIALTY.content && def.output && ['bits', 'content', 'streams'].includes(def.output))
   ) {
-    yieldMul *= 1.5;
+    yieldMul *= TUNING.specialtyMultiplier;
   }
   if (def.input && b.working) {
     for (const other of world.buildings.values()) {

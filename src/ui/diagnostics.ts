@@ -1,3 +1,5 @@
+import { diagnosticsText } from '../content/en/diagnosticsText';
+import { specialtyLabel } from '../sim/mapgen';
 import { BUILDINGS, GOOD_NAMES, PATCH_HARVESTER, type BuildingKind, type Good, TUNING } from '../defs';
 import type { Building, Item, World } from '../sim/world';
 
@@ -9,7 +11,7 @@ function targetButton(b: Building, text: string) {
 }
 
 function buildButton(kind: BuildingKind) {
-  return `<button data-action="tool:${kind}">Build ${BUILDINGS[kind].name}</button>`;
+  return `<button data-action="tool:${kind}">${diagnosticsText.build(BUILDINGS[kind].name)}</button>`;
 }
 
 function freight(w: World, items: Item[]) {
@@ -18,8 +20,8 @@ function freight(w: World, items: Item[]) {
       const dest = w.buildings.get(item.dest);
       const name = GOOD_NAMES[item.good];
       return dest
-        ? `<button data-action="follow:${item.id}">Follow ${name} → ${BUILDINGS[dest.kind].name}</button>`
-        : `<span>${name} awaiting a route</span>`;
+        ? `<button data-action="follow:${item.id}">${diagnosticsText.follow(name, BUILDINGS[dest.kind].name)}</button>`
+        : `<span>${diagnosticsText.awaitingARoute(name)}</span>`;
     })
     .join('');
 }
@@ -40,7 +42,11 @@ function supplier(w: World, b: Building, input: Good) {
     const kind = (Object.keys(BUILDINGS) as BuildingKind[]).find((k) => BUILDINGS[k].output === input);
     return kind ? buildButton(kind) : '';
   }
-  const status = !dist.has(best.door) ? 'Disconnected' : ready(best) ? 'In stock' : 'Check supply';
+  const status = !dist.has(best.door)
+    ? diagnosticsText.disconnected
+    : ready(best)
+      ? diagnosticsText.inStock
+      : diagnosticsText.checkSupply;
   return targetButton(best, `${status} · ${BUILDINGS[best.kind].name}`);
 }
 
@@ -63,10 +69,10 @@ export function diagnostics(w: World, target: Target) {
       const input = b.state === 'site' || b.state === 'upgrading' ? 'hardware' : def.input;
       const output = b.state === 'active' ? def.output : undefined;
       const land = w.lands[b.land];
-      const rows = [`<span>${land.name} · ${land.specialty}</span>`];
+      const rows = [`<span>${land.name} · ${specialtyLabel(land.specialty)}</span>`];
       if (input) {
         const n = input === 'hardware' ? b.got : b.inv[input];
-        rows.push(`<span>${GOOD_NAMES[input]} ${n} · ${b.incoming[input]} in transit</span>`);
+        rows.push(`<span>${diagnosticsText.inTransit(GOOD_NAMES[input], n, b.incoming[input])}</span>`);
         rows.push(supplier(w, b, input));
       }
       const incoming = w.allItems().filter(({ item }) => item.dest === b.id);
@@ -79,7 +85,7 @@ export function diagnostics(w: World, target: Target) {
         );
       if (output) rows.push(`<span>${GOOD_NAMES[output]} ${b.out}/${TUNING.outputCap}</span>`);
       if (b.kind !== 'hub' && !w.junctions.get(b.door)?.segs.length)
-        rows.push('<button data-action="tool:path">Connect door</button>');
+        rows.push(`<button data-action="tool:path">${diagnosticsText.connectDoor}</button>`);
       if (b.state === 'empty' && w.stats.jobs > w.stats.neighbors) rows.push(buildButton('hotspot'));
       return rows.join('');
     }

@@ -2,6 +2,20 @@ import type { PatchKind } from '../defs';
 import { type Hex, SQRT3, distance, hkey, neighbors, toWorld, DOOR_DIR, add } from '../hex';
 import { type Rng, mulberry32, shuffle } from '../rng';
 
+import { islands, specialties } from '../content/en/simulation';
+// Legacy save identifiers. Labels can change without changing island bonuses.
+export const SPECIALTY = {
+  balanced: 'Balanced',
+  rich: 'Rich deposits',
+  solar: 'Solar',
+  content: 'Content',
+  geothermal: 'Geothermal',
+} as const;
+export function specialtyLabel(value: string) {
+  const key = (Object.keys(SPECIALTY) as (keyof typeof SPECIALTY)[]).find((k) => SPECIALTY[k] === value);
+  return key ? specialties[key] : value;
+}
+
 export interface Tile {
   q: number;
   r: number;
@@ -72,9 +86,9 @@ export function generateMap(seed: number): GeneratedMap {
 
   // Medium gaps for Lumen / Codec; Gain Key is the long, foul-prone crossing.
   const outposts = [
-    { center: { q: 10, r: -26 }, name: 'Lumen Key', specialty: 'Solar' },
-    { center: { q: 4, r: 22 }, name: 'Codec Key', specialty: 'Content' },
-    { center: { q: 42, r: 10 }, name: 'Gain Key', specialty: 'Geothermal' },
+    { center: { q: 10, r: -26 }, name: islands[2], specialty: SPECIALTY.solar },
+    { center: { q: 4, r: 22 }, name: islands[3], specialty: SPECIALTY.content },
+    { center: { q: 42, r: 10 }, name: islands[4], specialty: SPECIALTY.geothermal },
   ];
   // Keep the original two islands stable for bookmarked seeds.
   const outerRng = mulberry32(seed ^ 0x64726565);
@@ -110,8 +124,8 @@ export function generateMap(seed: number): GeneratedMap {
 
   const lands: Land[] = [
     {
-      name: 'Boot Key',
-      specialty: 'Balanced',
+      name: islands[0],
+      specialty: SPECIALTY.balanced,
       id: 0,
       center: homeCenter,
       reached: true,
@@ -120,8 +134,8 @@ export function generateMap(seed: number): GeneratedMap {
       timer: 0,
     },
     {
-      name: 'Bin Key',
-      specialty: 'Rich deposits',
+      name: islands[1],
+      specialty: SPECIALTY.rich,
       id: 1,
       center: farCenter,
       reached: false,

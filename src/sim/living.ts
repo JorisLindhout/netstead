@@ -1,14 +1,9 @@
+import { GROWTH } from '../config/clients';
+import type { Damage, Outage } from './events';
+import { MAINTENANCE } from '../config/network';
 import type { Hex } from '../hex';
-export const clientNames = {
-  house: 'House',
-  shop: 'Shop',
-  office: 'Office',
-  gaming: 'Gaming Café',
-  studio: 'Creative Studio',
-  hotel: 'Hotel',
-  hospital: 'Hospital',
-  university: 'University',
-} as const;
+import { clientNames } from '../content/en/simulation';
+export { clientNames };
 export type ClientKind = keyof typeof clientNames;
 export interface Client extends Hex {
   annex?: Hex;
@@ -42,7 +37,7 @@ export interface Fault {
   segment: number;
   remaining: number;
   duration: number;
-  cause: string;
+  cause: Damage;
   depot: number | null;
   priority: boolean;
 } // depot building id
@@ -68,7 +63,7 @@ export interface Living {
   satelliteActive: boolean;
   weatherResearch: boolean;
   protectedUntil: number;
-  blackout?: { building: number; remaining: number; cause: string };
+  blackout?: { building: number; remaining: number; cause: Outage };
   nodeFault?: { node: number; remaining: number };
   warning?: { land: number; at: number; message: string; kind: Front['kind'] };
   qualitySeconds: number;
@@ -125,19 +120,19 @@ export function newLiving(): Living {
     onlineSeconds: 0,
     uptime: 1,
     income: 0,
-    balance: 150,
+    balance: GROWTH.startingCredits,
     latency: 0,
     history: [],
     priority: null,
     repairs: 0,
     storms: 0,
     clock: 0,
-    nextGrowth: 25,
+    nextGrowth: GROWTH.firstPlot,
     nextReport: 10,
   };
 }
 
 // Size contracts in blocks so small population changes don't move the price every second.
 export function protectionCost(l: Living) {
-  return Math.max(120, Math.ceil(l.population / 20) * 30);
+  return Math.max(MAINTENANCE.minimum, Math.ceil(l.population / MAINTENANCE.residents) * MAINTENANCE.blockCost);
 }

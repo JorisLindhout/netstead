@@ -1,9 +1,21 @@
+import { objectivesText } from '../content/en/objectivesText';
+import { GOALS } from '../config/progression';
 import { BUILDINGS, type BuildingKind, TUNING } from '../defs';
 import { achievements } from '../sim/achievements';
 import type { World } from '../sim/world';
-import type { ToolId } from './hud';
+import type { ToolId } from './tools';
 
 export interface Objective {
+  id:
+    | 'firstLink'
+    | 'secondIsland'
+    | 'backup'
+    | 'regionalService'
+    | 'allIslands'
+    | 'health'
+    | 'riot'
+    | `build:${BuildingKind}:${number}`
+    | `achievement:${(typeof achievements)[number]['id']}`;
   label: string;
   tip: string;
   tool?: ToolId;
@@ -33,9 +45,9 @@ export function campaignReady(w: World) {
     'loop' in l.achievements &&
     'regional' in l.achievements &&
     w.lands.every((land) => land.reached) &&
-    w.meters.uptime >= 90 &&
-    l.online >= 50 &&
-    l.uptime >= 0.9
+    w.meters.uptime >= GOALS.finalHealth &&
+    l.online >= GOALS.finalOnline &&
+    l.uptime >= GOALS.finalService
   );
 }
 
@@ -45,8 +57,9 @@ export function objectives(w: World): Objective[] {
   const home = w.compOf(hub.door);
   const result: Objective[] = [
     {
-      label: 'Make your first Link',
-      tip: 'Drag from the Hub’s Node (lower-right) onto open ground.',
+      id: 'firstLink',
+      label: objectivesText.makeYourFirstLink,
+      tip: objectivesText.firstLinkTip,
       tool: 'path',
       done: !!w.junctions.get(hub.door)?.segs.length,
     },
@@ -59,9 +72,10 @@ export function objectives(w: World): Objective[] {
     const placed = same.length >= needed;
     const online = same.filter((b) => w.compOf(b.door) === home).length >= needed;
     result.push({
+      id: `build:${kind}:${needed}`,
       label: kind === 'hotspot' ? `${def.name} ${homes}` : def.name,
       tool: placed && !online ? 'path' : kind,
-      tip: placed ? 'Drag from its door to your Hub network.' : def.blurb,
+      tip: placed ? objectivesText.connectTip : def.blurb,
       done: online,
     });
   }
@@ -69,34 +83,37 @@ export function objectives(w: World): Objective[] {
   const satellite = buildings.some((b) => b.kind === 'satellite' && b.state === 'active');
   result.push(
     {
-      label: 'Connect a second island',
-      tip: 'Drag from a shore Node across open water.',
+      id: 'secondIsland',
+      label: objectivesText.connectASecondIsland,
+      tip: objectivesText.shoreTip,
       tool: 'span',
       done: reached > 1,
     },
     {
-      label: 'Build a backup route',
-      tip: 'Join two connected Nodes by a second path so a cut can be bypassed.',
+      id: 'backup',
+      label: objectivesText.buildABackupRoute,
+      tip: objectivesText.backupTip,
       tool: 'path',
       done: 'loop' in w.living.achievements,
     },
     {
-      label: 'Serve three islands',
-      tip: 'Leave open lots near Nodes and keep spare bandwidth so clients settle on three islands.',
+      id: 'regionalService',
+      label: objectivesText.regionalGoal,
+      tip: objectivesText.regionalTip,
       tool: 'path',
       done: 'regional' in w.living.achievements,
     },
     {
-      label: `Connect every island · ${reached}/${w.lands.length}`,
-      tip: satellite
-        ? 'A powered Satellite Station steadies long Sea Cables against fouls.'
-        : 'Long crossings foul more. A Satellite Station steadies them.',
+      id: 'allIslands',
+      label: objectivesText.connectEveryIsland(reached, w.lands.length),
+      tip: satellite ? objectivesText.satelliteEffect : objectivesText.satelliteTip,
       tool: 'span',
       done: reached === w.lands.length,
     },
     {
-      label: 'Reach 90% Health and Service',
-      tip: 'Bring 50 residents online. Keep settlement Health and Service at 90% or higher.',
+      id: 'health',
+      label: objectivesText.healthGoal,
+      tip: objectivesText.healthTip,
       done: campaignReady(w),
     },
   );
@@ -106,7 +123,7 @@ export function objectives(w: World): Objective[] {
 /** Home build chain finished — island / service phase starts. */
 export function tutorialDone(w: World) {
   const goals = objectives(w);
-  const idx = goals.findIndex((o) => o.label.startsWith('Connect a second'));
+  const idx = goals.findIndex((o) => o.id === 'secondIsland');
   return idx >= 0 && goals.slice(0, idx).every((o) => o.done);
 }
 
@@ -126,6 +143,7 @@ export function serviceObjectives(w: World): Objective[] {
     nines: 'path',
   };
   return achievements.map((a) => ({
+    id: `achievement:${a.id}`,
     label: a.goal,
     tip: a.name,
     tool: steps[a.id],
@@ -137,8 +155,9 @@ export function urgentObjective(w: World): Objective | null {
   if (w.lost || w.meters.joy * 100 >= TUNING.riotJoy) return null;
   const time = Math.max(0, Math.ceil(w.riotGrace - w.riotAge));
   return {
-    label: Number.isFinite(time) ? `Riot in ${time}s` : 'Joy is low',
-    tip: 'Supply Streams or call for a delivery.',
+    id: 'riot',
+    label: Number.isFinite(time) ? objectivesText.riotCountdown(time) : objectivesText.joyIsLow,
+    tip: objectivesText.joyTip,
     done: false,
   };
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { toWorld } from '../src/hex';
 import { World } from '../src/sim/world';
 import { encode, restore } from '../src/session';
+import { DAMAGE } from '../src/sim/events';
 import { damage, tickIncidents } from '../src/sim/incidents';
 import {
   forecastLead,
@@ -86,7 +87,7 @@ const crossing = {
   ],
 };
 w.segments.set(link.id, crossing);
-damage(w, link.id, 'Fiber cut');
+damage(w, link.id, DAMAGE.fiber);
 const fault = l.faults.get(link.id)!;
 assert.equal(seaSpeed(w, crossing, 0), 1);
 assert.equal(seaSpeed(w, crossing, 0.5), 0.65);

@@ -1,6 +1,11 @@
+import { healthText } from '../content/en/healthText';
+import { hudText } from '../content/en/hudText';
+import { el } from './components';
+import { toolInfo, type ToolId, GROUPS, ADVANCED } from './tools';
+export { toolInfo, type ToolId } from './tools';
 import { lesson } from './guide';
 import { copy } from '../copy';
-import { BUILDINGS, type BuildingKind, type Family, TUNING } from '../defs';
+import { BUILDINGS, type BuildingKind, TUNING } from '../defs';
 import { icon } from './icons';
 import {
   campaignReady,
@@ -13,39 +18,6 @@ import {
 import { diagnostics, type Target } from './diagnostics';
 import type { Meters, World } from '../sim/world';
 
-export type ToolId = 'look' | 'path' | 'junction' | 'clear' | 'span' | BuildingKind;
-
-const TRAY_LABEL: Partial<Record<BuildingKind, string>> = {
-  depot: 'Depot',
-};
-
-export function toolInfo(id: ToolId): { label: string; cost?: number } {
-  if (id in copy.tools) return { label: copy.tools[id as keyof typeof copy.tools] };
-  const def = BUILDINGS[id as BuildingKind];
-  return { label: TRAY_LABEL[id as BuildingKind] ?? def.name, cost: def.cost };
-}
-
-const GROUPS: { id: keyof typeof copy.groups; label: string; family: Family; tools: ToolId[] }[] = [
-  { id: 'ways', label: copy.groups.ways, family: 'network', tools: ['path', 'junction', 'cache', 'depot', 'clear'] },
-  { id: 'power', label: copy.groups.power, family: 'power', tools: ['solarPanel', 'batteryWorks', 'powerStation'] },
-  { id: 'soft', label: copy.groups.soft, family: 'hardware', tools: ['sifter', 'glassworks', 'workshop'] },
-  {
-    id: 'neighbors',
-    label: copy.groups.neighbors,
-    family: 'users',
-    tools: ['recorder', 'editor', 'streamer', 'hotspot'],
-  },
-  { id: 'span', label: copy.groups.span, family: 'cable', tools: ['diver', 'cableYard', 'span'] },
-];
-
-const ADVANCED: Partial<Record<Family, ToolId[]>> = {
-  network: ['lab'],
-  power: ['cooler'],
-  hardware: ['fiberworks', 'recycler'],
-  users: ['datacenter'],
-  cable: ['satellite'],
-};
-
 const METER_KEYS: (keyof Omit<Meters, 'uptime'>)[] = ['joy', 'power', 'flow', 'capacity'];
 
 export interface HudCallbacks {
@@ -55,11 +27,11 @@ export interface HudCallbacks {
   action(name: string): void;
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
+// The detailed staffing hint is reserved for a settlement with all three production chains.
+function hasStaffingContext(w: World) {
+  if (!w.segments.size || w.lost || w.riotAge > 0) return false;
+  const built = new Set(Array.from(w.buildings.values(), (b) => b.kind));
+  return built.has('powerStation') && built.has('workshop') && built.has('streamer');
 }
 
 export class Hud {
@@ -76,7 +48,7 @@ export class Hud {
   private why = el('div', 'lesson-why');
   private status = el('div', 'lesson-status');
   private advance = el('button', 'lesson-action');
-  private locate = el('button', 'lesson-locate', 'Find site');
+  private locate = el('button', 'lesson-locate', hudText.findSite);
   private goals: Objective[] = [];
   private goalList = el('div', 'goal-list');
   private goalText = el('span', 'goal-text');
@@ -116,14 +88,14 @@ export class Hud {
     // Warning-only Health chip; full meters live in the Island report.
     this.healthWarn = el('button', 'chip chip-btn health-warn-chip hidden');
     this.healthWarn.type = 'button';
-    this.healthWarn.append(icon('pulse', 18), el('span', '', 'Joy low'));
-    this.healthWarn.title = 'Settlement Health is at risk. Tap for details.';
+    this.healthWarn.append(icon('pulse', 18), el('span', '', hudText.joyLow));
+    this.healthWarn.title = hudText.healthAlert;
     this.healthWarn.addEventListener('click', () => this.cb.action('openHealth'));
 
     this.fittingsLabel = el('span', 'hw-label', copy.hud.hardwareCount(0));
     const hardware = el('span', 'chip hardware');
     hardware.title = copy.hud.hardwareTitle;
-    hardware.append(icon('soft', 18), el('span', 'chip-label', 'Hardware'), this.fittingsLabel);
+    hardware.append(icon('soft', 18), el('span', 'chip-label', hudText.hardware), this.fittingsLabel);
 
     top.append(hardware, this.healthWarn);
     const detail = el('span', 'goal-detail');
@@ -141,8 +113,8 @@ export class Hud {
       else this.expandGoals(!this.expanded);
     });
     this.goalDock.type = 'button';
-    this.goalDock.setAttribute('aria-label', 'Objectives');
-    this.goalDock.title = 'Objectives';
+    this.goalDock.setAttribute('aria-label', hudText.objectives);
+    this.goalDock.title = hudText.objectives;
     this.goalDock.append(icon('flag', 18), this.goalBadge);
     this.goalDock.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -152,16 +124,16 @@ export class Hud {
     const toggle = el('button', 'goal-toggle');
     toggle.type = 'button';
     toggle.append(icon('down', 16));
-    toggle.setAttribute('aria-label', 'Show objectives');
+    toggle.setAttribute('aria-label', hudText.showObjectives);
     toggle.addEventListener('click', (e) => {
       e.stopPropagation();
       this.expandGoals(!this.expanded);
     });
-    const skip = el('button', 'lesson-skip', 'Skip guide');
+    const skip = el('button', 'lesson-skip', hudText.skipGuide);
     const lessonTop = el('div', 'lesson-row');
     const actions = el('div', 'lesson-row');
     this.chapter.setAttribute('aria-expanded', 'true');
-    this.chapter.title = 'Hide or show lesson';
+    this.chapter.title = hudText.hideOrShowLesson;
     this.chapter.onclick = () => {
       const folded = this.guide.classList.toggle('folded');
       this.chapter.setAttribute('aria-expanded', String(!folded));
@@ -172,7 +144,7 @@ export class Hud {
     skip.onclick = () => {
       if (!this.world) return;
       this.world.living.guideStep = -1;
-      this.setHint('');
+      this.setHint(false);
     };
     this.locate.onclick = () => {
       const page = this.world && lesson(this.world, this.goals, this.tool);
@@ -188,7 +160,7 @@ export class Hud {
         this.cb.selectTool('look');
         this.closeTray();
       } else if (page.goal.tool) this.chooseGoal(page.goal);
-      this.setHint('');
+      this.setHint(false);
     };
     this.goalPanel.append(this.guide, this.goal, toggle);
     this.hint.append(this.goalDock, this.goalPanel, this.goalList);
@@ -313,7 +285,7 @@ export class Hud {
       this.chapter.setAttribute('aria-expanded', 'true');
       this.cb.selectTool('look');
       this.closeTray();
-      this.setHint('');
+      this.setHint(false);
     }
   }
 
@@ -328,12 +300,12 @@ export class Hud {
     this.reliefReady = !w || w.recoveryCooldown <= 0;
     this.delivery.disabled = !this.reliefReady;
     this.delivery.textContent = this.reliefReady
-      ? 'Request emergency supplies'
-      : `Supplies in ${Math.ceil(w!.recoveryCooldown)}s`;
+      ? healthText.requestEmergencySupplies
+      : healthText.cooldown(Math.ceil(w!.recoveryCooldown));
     const warn = m.joy * 100 < TUNING.riotJoy;
     this.healthWarn.classList.toggle('hidden', !warn);
     this.healthWarn.classList.toggle('riot', warn);
-    this.healthWarn.replaceChildren(icon('pulse', 18), el('span', '', `${m.uptime}% Joy risk`));
+    this.healthWarn.replaceChildren(icon('pulse', 18), el('span', '', hudText.joyRisk(m.uptime)));
     this.fittingsLabel.textContent = copy.hud.hardwareCount(hardware);
   }
 
@@ -367,7 +339,7 @@ export class Hud {
     this.earned = new Set(
       serviceObjectives(world)
         .filter((g) => g.done)
-        .map((g) => g.tip),
+        .map((g) => g.id),
     );
     this.goalsKey = '';
     this.endShown = false;
@@ -439,14 +411,10 @@ export class Hud {
   /** Once the home chain is running, the card headlines the place — not the next checklist item. */
   private journeyHeadline(goal: Objective | undefined): boolean {
     if (!goal) return false;
-    return (
-      goal.label.startsWith('Connect a second') ||
-      goal.label.startsWith('Connect every') ||
-      goal.label.startsWith('Reach 90%')
-    );
+    return goal.id === 'secondIsland' || goal.id === 'allIslands' || goal.id === 'health';
   }
 
-  setHint(text: string) {
+  setHint(showStaffing = true) {
     const w = this.world;
     if (!w) return;
     const reached = w.lands.filter((l) => l.reached).length;
@@ -461,7 +429,7 @@ export class Hud {
       this.goalsKey = key;
       const goals = (this.goals = objectives(w));
       const sideGoals = serviceObjectives(w);
-      const unlocked = sideGoals.filter((g) => g.done && !this.earned.has(g.tip));
+      const unlocked = sideGoals.filter((g) => g.done && !this.earned.has(g.id));
       if (unlocked.length && !w.lost && !w.riotAge) {
         this.toast('★ ' + unlocked.map((g) => g.tip).join(' · '));
         if (this.canDock && !this.peeking && !this.expanded) {
@@ -469,12 +437,12 @@ export class Hud {
           this.syncBadge();
         }
       }
-      this.earned = new Set(sideGoals.filter((g) => g.done).map((g) => g.tip));
+      this.earned = new Set(sideGoals.filter((g) => g.done).map((g) => g.id));
       this.current = goals.find((o) => !o.done);
       this.goalList.replaceChildren();
       for (const [i, o] of [...goals, ...sideGoals].entries()) {
         if (i === goals.length) {
-          const header = el('strong', 'goal-section', `Service milestones · ${earned.length}/${sideGoals.length}`);
+          const header = el('strong', 'goal-section', hudText.serviceMilestones(earned.length, sideGoals.length));
           this.goalList.append(header);
         }
         const entry = el('button', o === this.current ? 'next-goal' : '');
@@ -491,57 +459,63 @@ export class Hud {
     const progress = w.project;
     if (!next && !this.celebrated) {
       this.celebrated = true;
-      this.toast(`★ Every island is online!`);
+      this.toast(hudText.everyIslandIsOnline);
     }
     this.hint.classList.toggle('complete', !next && !urgent && this.tool === 'look');
-    let label = next?.label ?? '★ Archipelago complete';
-    let tip = next?.tip ?? `All ${reached} islands online · ${w.meters.uptime}% settlement Health`;
+    let label = next?.label ?? hudText.archipelagoComplete;
+    let tip = next?.tip ?? hudText.completionStats(reached, w.meters.uptime);
     if (next && !next.tool && reached === w.lands.length) {
       const lowest = METER_KEYS.reduce((a, b) => (w.meters[a] < w.meters[b] ? a : b));
       tip = {
-        joy: 'Deliver Streams to homes and workplaces.',
-        power: 'Match generation to demand. Check the Power layer.',
-        flow: 'Split busy Links and remove unused routes.',
-        capacity: 'Match crew bunks to jobs. Check the island report.',
+        joy: hudText.joyTip,
+        power: hudText.powerTip,
+        flow: hudText.congestionTip,
+        capacity: hudText.staffingTip,
       }[lowest];
     }
     if (this.tool === 'look' && next && w.stats.jobs > w.stats.neighbors && !progress) {
-      tip = text === copy.hint.emptyJobs ? text : 'Need more crew? Link another Crew House.';
+      tip = showStaffing && hasStaffingContext(w) ? copy.hint.emptyJobs : hudText.crewTip;
     }
     // Surface service issues while the player is exploring a mature network.
     if (this.tool === 'look' && !progress && !urgent && this.journeyHeadline(next)) {
       const l = w.living;
       if (l.faults.size) {
-        label = l.faults.size === 1 ? 'One damaged Link' : `${l.faults.size} damaged Links`;
-        tip = 'Open Incidents to prioritize repairs.';
+        label = l.faults.size === 1 ? hudText.oneDamagedLink : hudText.damagedLinks(l.faults.size);
+        tip = hudText.repairTip;
       } else if (l.online < l.population) {
-        label = `${l.population - l.online} residents offline`;
-        tip = 'Check Clients for weak connections and add another route.';
+        label = hudText.residentsOffline(l.population - l.online);
+        tip = hudText.weakServiceTip;
       } else if (reached < w.lands.length) {
-        label = reached > 1 ? `${reached} of ${w.lands.length} islands online` : 'Ready for a crossing';
+        label = reached > 1 ? hudText.ofIslandsOnline(reached, w.lands.length) : hudText.readyForACrossing;
         tip = reached > 1 ? next!.tip : copy.hint.humming;
       }
     }
     if (progress) {
       const landing = w.tile(progress.to)?.land;
-      label = `Sea Cable to ${w.lands[landing ?? -1]?.name ?? 'new island'}`;
-      tip = `Copper ${progress.copper}/${progress.copperNeed ?? TUNING.spanCopper} · Hardware ${progress.hardware}/${progress.hardwareNeed ?? TUNING.spanHardware} · ${Math.round(progress.progress * 100)}%`;
+      label = hudText.seaCableTo(w.lands[landing ?? -1]?.name ?? hudText.newIsland);
+      tip = hudText.crossingProgress(
+        progress.copper,
+        progress.copperNeed ?? TUNING.spanCopper,
+        progress.hardware,
+        progress.hardwareNeed ?? TUNING.spanHardware,
+        Math.round(progress.progress * 100),
+      );
     } else if (this.tool !== 'look') {
       label = toolInfo(this.tool).label;
-      if (this.tool in BUILDINGS) tip = BUILDINGS[this.tool as BuildingKind].blurb + ' Tap a highlighted tile.';
+      if (this.tool in BUILDINGS) tip = BUILDINGS[this.tool as BuildingKind].blurb + hudText.placementTip;
       else if (this.tool === 'path') tip = next?.tool === 'path' ? next.tip : copy.toast.dragLink;
       else if (this.tool === 'span') tip = copy.toast.dragSpan;
-      else if (this.tool === 'clear') tip = 'Tap a building, Node or Link to remove it.';
-      else tip = 'Tap a Link to split it or open ground to place a Node.';
+      else if (this.tool === 'clear') tip = hudText.clearTip;
+      else tip = hudText.splitTip;
     }
     this.hint.classList.toggle('urgent', !!urgent);
     if (urgent) {
       label = urgent.label;
-      tip = this.reliefReady ? 'Tap for emergency supplies.' : `Supply Streams. ${this.delivery.textContent}.`;
+      tip = this.reliefReady ? hudText.tapForEmergencySupplies : hudText.supplyStreams(this.delivery.textContent);
     }
     const action =
       urgent && this.reliefReady
-        ? 'Relief'
+        ? hudText.relief
         : !progress && next?.tool && next.tool !== this.tool && !this.journeyHeadline(next)
           ? toolInfo(next.tool).label
           : '';
@@ -565,7 +539,7 @@ export class Hud {
       this.advance.textContent = page.action;
       this.advance.classList.toggle('hidden', !page.action);
       this.locate.classList.toggle('hidden', page.target === undefined);
-      this.locate.textContent = page.index === 0 ? 'Find Hub' : 'Find site';
+      this.locate.textContent = page.index === 0 ? hudText.findHub : hudText.findSite;
     }
     const dock = !page && tutorialDone(w) && !urgent;
     if (dock !== this.canDock) {

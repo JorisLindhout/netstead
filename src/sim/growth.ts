@@ -1,3 +1,6 @@
+import { GROWTH } from '../config/clients';
+import { NETWORK } from '../config/network';
+import { feedback, messages } from '../content/en/simulation';
 import { distance, hkey, neighbors, type Hex } from '../hex';
 import { PATCH_HARVESTER } from '../defs';
 import { mulberry32 } from '../rng';
@@ -24,7 +27,7 @@ export function settlePlot(w: World, t: Tile, kind: ClientKind): Client {
     demand: 0,
     served: 0,
     latency: 0,
-    satisfaction: 0.8,
+    satisfaction: GROWTH.initialSatisfaction,
     status: 'offline',
     priority: false,
     income: 0,
@@ -43,18 +46,18 @@ export function reserveAnnex(c: Client, tile: Tile) {
 }
 
 export function acquisition(c: Client) {
-  return c.status === 'abandoned' || c.age < 16 ? 0 : 5 * c.level;
+  return c.status === 'abandoned' || c.age < GROWTH.settledAge ? 0 : GROWTH.relocationPerLevel * c.level;
 }
 export function reclaim(w: World, t: Tile) {
-  if (t.occ?.kind !== 'client') return 'No client here';
+  if (t.occ?.kind !== 'client') return feedback.noClient;
   const l = w.living,
     c = l.clients.get(t.occ.id)!;
   const price = acquisition(c);
-  if (l.balance < price) return 'Need ' + price + ' credits to relocate these clients.';
+  if (l.balance < price) return messages.relocation(price);
   l.balance -= price;
   if (price)
     for (const other of l.clients.values())
-      if (distance(other, c) <= 2) other.satisfaction = Math.max(0, other.satisfaction - 0.1);
+      if (distance(other, c) <= 2) other.satisfaction = Math.max(0, other.satisfaction - GROWTH.relocationPenalty);
   l.clients.delete(c.id);
   w.tile(c)!.occ = null;
   if (c.annex) w.tile(c.annex)!.occ = null;
@@ -72,8 +75,8 @@ function industry(w: World, t: Hex) {
 }
 
 export function plotInfo(w: World, t: Tile): [number, string] {
-  if (t.land < 0 || t.occ || t.patch || !w.lands[t.land].reached) return [0, 'No available plot'];
-  if (w.project && distance(w.project.to, t) === 0) return [0, 'Reserved for a cable landing'];
+  if (t.land < 0 || t.occ || t.patch || !w.lands[t.land].reached) return [0, feedback.noPlot];
+  if (w.project && distance(w.project.to, t) === 0) return [0, feedback.landing];
   // Preserve a first extraction plot and its entrance at each local source.
   for (const patch of w.patchTiles) {
     if (patch.land !== t.land || distance(patch, t) > 2) continue;
@@ -82,33 +85,32 @@ export function plotInfo(w: World, t: Tile): [number, string] {
         (b) => b.land === t.land && distance(b, patch) <= 2 && PATCH_HARVESTER[patch.patch!] === b.kind,
       )
     )
-      return [0, 'Reserved for resource extraction'];
+      return [0, feedback.extraction];
   }
   const l = w.living;
   let score = 0;
   let nearby = false;
   for (const j of w.junctions.values()) {
     const d = distance(j, t);
-    if (d > 2 || !j.segs.length || w.tile(j)?.land !== t.land) continue;
+    if (d > NETWORK.accessRadius || !j.segs.length || w.tile(j)?.land !== t.land) continue;
     nearby = true;
     const path = l.headroom.get(j.id);
-    if (!path || path.mbps < 3.84 || path.ms + 4 * d ** 2 > 100) continue;
+    if (!path || path.mbps < GROWTH.minHeadroom || path.ms + NETWORK.accessMs * d ** 2 > GROWTH.maxLatency) continue;
     for (const sid of j.segs) {
       const stats = l.links.get(sid);
       if (!stats || l.faults.has(sid) || !stats.capacity) continue;
       const spare = 1 - stats.load / stats.capacity;
-      if (spare < 0.05) continue;
+      if (spare < GROWTH.minSpare) continue;
       score = Math.max(score, 0.37 + spare * 0.31 + (d === 1 ? 0.1 : 0) + (stats.redundant ? 0.12 : 0));
     }
   }
-  if (!score)
-    return [0, nearby ? 'Needs spare bandwidth and a low-latency route' : 'Needs a connected Node nearby'];
+  if (!score) return [0, nearby ? feedback.spare : feedback.nearby];
   const noisy = industry(w, t);
-  const local = [...l.clients.values()].filter((c) => distance(c, t) <= 2 && c.age >= 16);
-  if (local.some((c) => c.satisfaction < 0.45)) return [0, 'Nearby clients need better service'];
+  const local = [...l.clients.values()].filter((c) => distance(c, t) <= 2 && c.age >= GROWTH.settledAge);
+  if (local.some((c) => c.satisfaction < GROWTH.unhappy)) return [0, feedback.unhappy];
   return [
     Math.min(1, score + (local.length ? 0.09 : 0) - (noisy ? 0.24 : 0)),
-    noisy ? 'Nearby industry limits housing' : 'Within reach of a Node with spare capacity',
+    noisy ? feedback.industry : feedback.viable,
   ];
 }
 export function suitability(w: World, t: Tile) {
@@ -122,7 +124,12 @@ function fits(w: World, t: Hex, kind: ClientKind, scale = 1) {
     const path = w.living.headroom.get(j.id);
     if (!path || path.mbps < plan.mbps * (1 + Math.abs(plan.peak)) * scale) continue;
     const d = distance(t, j);
-    if (d <= 2 && path.ms + 4 * d ** 2 <= plan.ms && w.tile(j)?.land === w.tile(t)?.land) return true;
+    if (
+      d <= NETWORK.accessRadius &&
+      path.ms + NETWORK.accessMs * d ** 2 <= plan.ms &&
+      w.tile(j)?.land === w.tile(t)?.land
+    )
+      return true;
   }
   return false;
 }
@@ -185,7 +192,7 @@ function develop(w: World) {
   if (l.clients.size === 1 || n === 0)
     w.events.push({
       type: 'toast',
-      text: clientNames[kind] + ' planned on ' + w.lands[plot.land].name + ' · keep nearby Nodes online.',
+      text: messages.planned(clientNames[kind], w.lands[plot.land].name),
     });
 }
 
@@ -197,8 +204,18 @@ export function tickTown(w: World, dt: number) {
   let upgraded = false;
   for (const c of l.clients.values()) {
     c.age++;
-    if (upgraded || c.level >= 3 || c.age <= 150 * c.level || c.age % 30 !== 0) continue;
-    if (c.status === 'excellent' && c.satisfaction > 0.92 && fits(w, c, c.kind, 0.6)) {
+    if (
+      upgraded ||
+      c.level >= GROWTH.maxLevel ||
+      c.age <= GROWTH.minLevelAge * c.level ||
+      c.age % GROWTH.upgradeInterval !== 0
+    )
+      continue;
+    if (
+      c.status === 'excellent' &&
+      c.satisfaction > GROWTH.upgradeSatisfaction &&
+      fits(w, c, c.kind, NETWORK.levelIncrease)
+    ) {
       c.level++;
       upgraded = true;
     }
@@ -206,7 +223,7 @@ export function tickTown(w: World, dt: number) {
   tickIncidents(w);
   serve(w, 1);
   if (w.time >= l.nextGrowth) {
-    l.nextGrowth = w.time + 20;
-    if (w.meters.joy > 0.45) develop(w);
+    l.nextGrowth = w.time + GROWTH.interval;
+    if (w.meters.joy > GROWTH.minJoy) develop(w);
   }
 }

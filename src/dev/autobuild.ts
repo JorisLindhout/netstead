@@ -1,7 +1,7 @@
 // Scripted builds for testing: the headless sim check and the `?demo=` dev mode both use this.
 import { BUILDINGS, TUNING, type BuildingKind } from '../defs';
 import { type Hex, distance, hkey, neighbors } from '../hex';
-import { NEED_SHORE_NODE, type World } from '../sim/world';
+import type { World } from '../sim/world';
 
 export type DemoStage = 'home' | 'span' | 'wide' | 'archipelago';
 
@@ -157,7 +157,7 @@ export function autobuild(
     if (done) break;
     for (const f of [...farTiles].sort((a, b) => distance(a, s) - distance(b, s))) {
       if (distance(s, f) > TUNING.cableReach) break;
-      if (w.checkSpan(s, f).err !== NEED_SHORE_NODE) continue;
+      if (w.checkSpan(s, f).code !== 'needShoreNode') continue;
       w.placeJunction(s);
       if (!connect(s, hubDoor())) {
         w.demolishAt(s);

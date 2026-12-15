@@ -1,36 +1,16 @@
-import { acquisition, plotInfo } from './sim/growth';
-import { clientNames } from './sim/living';
-import { FRAME_AT } from './render/construction';
+import { mainText } from './content/en/mainText';
+import { acquisition } from './sim/growth';
+import { BUILDINGS, type BuildingKind } from './defs';
+import { inspectHtml, type Selection } from './ui/inspector';
 import './style.css';
 import { copy } from './copy';
-import {
-  BUILDINGS,
-  GOODS,
-  GOOD_NAMES,
-  PATCH_FLOW_NAMES,
-  PATCH_GRADE_NAMES,
-  PATCH_HARVESTER,
-  PATCH_NAMES,
-  TUNING,
-  type BuildingKind,
-  patchGrade,
-} from './defs';
 import { type Hex, adjacent, eq, line, neighbors, toWorld } from './hex';
 import { Input } from './input';
 import { Renderer } from './render/renderer';
 import { controls } from './controls';
 import { openIsland } from './persistence';
 import { History, type Command } from './session';
-import { type Building } from './sim/world';
 import { Hud, type ToolId } from './ui/hud';
-
-type Selection =
-  | { kind: 'client'; id: number }
-  | { kind: 'plot'; q: number; r: number }
-  | { kind: 'building'; id: number }
-  | { kind: 'junction'; id: number }
-  | { kind: 'segment'; id: number }
-  | { kind: 'patch'; q: number; r: number };
 
 const params = new URLSearchParams(location.search);
 const island = openIsland(params);
@@ -83,6 +63,10 @@ let spanFrom: Hex | null = null;
 let highlightKey = '';
 
 let desk: ReturnType<typeof controls>;
+function cycleSpeed() {
+  speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 0.5 : 1;
+  hud.setSpeed(speed);
+}
 const hud = new Hud(document.getElementById('hud')!, {
   selectTool(id) {
     renderer.setBlueprint(null, null, false);
@@ -91,10 +75,7 @@ const hud = new Hud(document.getElementById('hud')!, {
     if (id !== 'look') select(null);
     highlightKey = '';
   },
-  cycleSpeed() {
-    speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 0.5 : 1;
-    hud.setSpeed(speed);
-  },
+  cycleSpeed,
   findSite(id) {
     const b = world.buildings.get(id);
     if (!b) return;
@@ -111,10 +92,10 @@ const hud = new Hud(document.getElementById('hud')!, {
       return order({ type: 'faultPriority', id: selection.id });
     if (name.startsWith('follow:')) {
       const id = Number(name.slice(7));
-      if (!world.allItems().some((f) => f.item.id === id)) return hud.toast('Already delivered');
+      if (!world.allItems().some((f) => f.item.id === id)) return hud.toast(mainText.alreadyDelivered);
       select(null);
       renderer.followItem = id;
-      return hud.toast('Following cargo · pan to stop');
+      return hud.toast(mainText.followingCargo);
     }
     if (name === 'cache' && b) return order({ type: 'cache', id: b.id });
     if ((name === 'express' || name === 'cargo') && selection?.kind === 'segment')
@@ -128,7 +109,7 @@ const hud = new Hud(document.getElementById('hud')!, {
     if (name === 'upgrade' && b) return order({ type: 'upgrade', id: b.id });
     if (name === 'clear') {
       if (selection?.kind === 'segment') {
-        if (confirm('Remove this Link? Its Nodes will stay in place.')) order({ type: 'unlink', id: selection.id });
+        if (confirm(mainText.confirmRemoveLink)) order({ type: 'unlink', id: selection.id });
       } else {
         const h = selectionHex();
         if (h) clearAt(h);
@@ -151,31 +132,31 @@ desk = controls(world, renderer, {
   faultPriority: (id) => order({ type: 'faultPriority', id }),
   classPriority: (kind) => order({ type: 'classPriority', kind }),
   priority: (id) => order({ type: 'priority', id }),
-  cycleSpeed() {
-    speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 0.5 : 1;
-    hud.setSpeed(speed);
-  },
+  cycleSpeed,
   speedLabel: () => hud.speedLabel(),
   recover: () => order({ type: 'recover' }),
-  save: () => hud.toast(island.save() ? 'Island saved' : island.demo ? 'Demos are temporary' : 'Save unavailable'),
+  save: () =>
+    hud.toast(
+      island.save() ? mainText.islandSaved : island.demo ? mainText.demosAreTemporary : mainText.saveUnavailable,
+    ),
   restart: island.restart,
   list: island.list,
   load: island.load,
   rewind(redo) {
-    if (!orders.rewind(redo)) return hud.toast(redo ? 'Nothing to redo' : 'Nothing to undo');
+    if (!orders.rewind(redo)) return hud.toast(redo ? mainText.nothingToRedo : mainText.nothingToUndo);
     select(null);
     highlightKey = '';
-    hud.toast(redo ? 'Order restored' : 'Rewound to before your order');
+    hud.toast(redo ? mainText.orderRestored : mainText.undoComplete);
   },
 });
 
 let saveWarning = island.failed;
-if (island.failed) hud.toast('Local save unavailable. Playing without autosave.');
+if (island.failed) hud.toast(mainText.localSaveError);
 function autosave() {
   if (world.lost || island.demo || saveWarning) return;
   if (!island.save()) {
     saveWarning = true;
-    hud.toast('Autosave failed. Check browser storage.');
+    hud.toast(mainText.autosaveError);
   }
 }
 setInterval(autosave, 20000);
@@ -208,17 +189,10 @@ function clearAt(h: Hex) {
     const c = world.living.clients.get(occ.id);
     if (!c) return;
     const cost = acquisition(c);
-    if (
-      confirm(
-        cost
-          ? 'Relocate for ' + cost + ' credits? Nearby satisfaction will fall by 10 points.'
-          : 'Clear this vacant plot?',
-      )
-    )
-      order({ type: 'clear', at: h });
+    if (confirm(cost ? mainText.relocate(cost) : mainText.confirmVacancy)) order({ type: 'clear', at: h });
     return;
   }
-  if (confirm('Clear this structure and its connections?')) order({ type: 'clear', at: h });
+  if (confirm(mainText.confirmClear)) order({ type: 'clear', at: h });
 }
 function order(c: Command) {
   if (world.lost) return;
@@ -319,9 +293,9 @@ new Input(canvas, renderer, {
       extendPath(drawPath, h);
       renderer.setPreview(drawPath, world.checkPath(drawPath) === null);
     } else if (spanFrom) {
-      const { err, path } = world.checkSpan(spanFrom, h);
+      const { err, path, code } = world.checkSpan(spanFrom, h);
       // Keep the accent preview while the pointer is still over water.
-      const ok = err === null || err === copy.place.landOnIsland;
+      const ok = err === null || code === 'landOnIsland';
       renderer.setPreview(path, ok, true);
     }
   },
@@ -436,208 +410,8 @@ function refreshHighlight() {
 
 // --------------------------------------------------------------- inspect
 
-function pct(v: number) {
-  return `${Math.round(v * 100)}%`;
-}
-
-function buildingStatus(b: Building): string {
-  const def = BUILDINGS[b.kind];
-  const door = world.junctions.get(b.door);
-  const connected = !!door && door.segs.length > 0;
-  const t = copy.inspect;
-  if (b.state === 'site' || b.state === 'upgrading') {
-    const verb = b.state === 'site' ? t.beingBuilt : t.upgrading;
-    if (b.got < b.need) return t.buildNeed(verb, GOOD_NAMES.hardware, b.got, b.need, connected ? '' : t.linkToNetwork);
-    const stage = b.state === 'upgrading' ? t.fittingOut : b.buildProgress < FRAME_AT ? t.scaffolding : t.raisingWalls;
-    return t.buildProgress(verb, stage, pct(b.buildProgress));
-  }
-  if (b.state === 'empty') {
-    const coming = [...world.workers.values()].some((w) => w.job === b.id);
-    if (!connected) return t.finishedLink;
-    if (coming) return t.finishedComing;
-    if (world.stats.neighbors <= world.stats.staffed) return t.finishedNoCrew;
-    return t.finishedWaiting;
-  }
-  const crew = world.crewAt(b);
-  const slack = crew && crew.sat < 0.55 ? t.crewWantsStreams : '';
-  if (b.kind === 'powerStation') {
-    const out = TUNING.tiers[b.tier].stationPower;
-    return b.working ? t.heartOnline(out, b.inv.battery, slack) : t.heartOffline;
-  }
-  if (def.storeCap) {
-    const goods = GOODS.filter((g) => b.inv[g] > 0).map((g) => `${GOOD_NAMES[g]} ${b.inv[g]}`);
-    return t.storeStock(goods.join(' · ') || t.empty, Math.round(b.charge));
-  }
-  if (b.kind === 'hotspot') {
-    const bunks = def.capacity ?? 0;
-    const here = [...world.workers.values()].filter((w) => w.home === b.id);
-    const atHome = here.filter((w) => w.state === 'home').length;
-    if (!here.length) return t.lodgingWaiting(bunks);
-    if (atHome) return t.lodgingHome(here.length, bunks, atHome);
-    return t.lodgingAtWork(here.length, bunks);
-  }
-  if (b.kind === 'cableYard') {
-    const p = world.project;
-    if (!p) return t.spanworksReady;
-    return t.spanworksLaying(
-      pct(p.progress),
-      p.copper,
-      p.copperNeed ?? TUNING.spanCopper,
-      p.hardware,
-      p.hardwareNeed ?? TUNING.spanHardware,
-      b.working && b.warm < 1 ? t.slowedPower : '',
-    );
-  }
-  if (!connected) return t.offlineLink;
-  if (b.wantWork && b.warm < 0.12) return t.noPower;
-  if (b.working) {
-    const why = [b.warm < 1 ? t.shortOnPower : '', slack ? t.crewScrolling : ''].filter(Boolean);
-    return why.length ? t.workingSlowed(why.join(', ')) : t.working;
-  }
-  if (b.out >= TUNING.outputCap) return t.pilingUp(GOOD_NAMES[def.output!]);
-  if (def.input && b.inv[def.input] === 0) return t.waitingFor(GOOD_NAMES[def.input]);
-  return crew?.phone ? t.phoneBreak : t.resting;
-}
-
-function inspectHtml(): string | null {
-  if (!selection) return null;
-  const actions: string[] = [];
-  let title = '';
-  let status = '';
-  let blurb = '';
-  if (selection.kind === 'plot') {
-    const t = world.tile(selection);
-    if (!t || t.occ) return null;
-    const [score, reason] = plotInfo(world, t);
-    title = 'Development potential';
-    status = score ? Math.round(score * 100) + '% suitability' : 'Unavailable';
-    blurb = reason;
-  } else if (selection.kind === 'client') {
-    const c = world.living.clients.get(selection.id);
-    if (!c) return null;
-    title = clientNames[c.kind] + (c.annex ? ' campus' : '') + ' · ' + world.lands[c.land].name;
-    status =
-      c.age < 5
-        ? 'Surveying'
-        : c.age < 16
-          ? 'Building · ' + Math.ceil(16 - c.age) + 's'
-          : c.status === 'abandoned'
-            ? 'Vacant · restore service to attract residents'
-            : c.population + ' clients · ' + c.status + ' · ' + Math.round(c.satisfaction * 100) + '% happy';
-    blurb =
-      c.age < 16
-        ? 'Clients move in automatically. Keep a Node nearby on open land.'
-        : c.served
-          ? c.served.toFixed(1) +
-            ' / ' +
-            c.demand.toFixed(1) +
-            ' Mbps · ' +
-            Math.round(c.latency) +
-            ' ms · ' +
-            c.income.toFixed(1) +
-            ' credits/min'
-          : 'No service. Check the nearest Node and its route to a provider.';
-    if (c.age >= 16)
-      actions.push('<button data-action="clientPriority">' + (c.priority ? '★ Priority' : 'Prioritize') + '</button>');
-    actions.push(
-      '<button class="soft" data-action="clear">' +
-        (acquisition(c) ? 'Relocate · ' + acquisition(c) : 'Clear') +
-        '</button>',
-    );
-  } else if (selection.kind === 'building') {
-    const b = world.buildings.get(selection.id);
-    if (!b) return null;
-    const def = BUILDINGS[b.kind];
-    title = def.name + (b.tier > 1 ? ' · Tier ' + b.tier : '');
-    status = buildingStatus(b);
-    blurb = def.blurb;
-    if (b.state === 'site' || b.state === 'upgrading')
-      actions.push(`<button data-action="priority">${b.priority ? '★ First' : 'Prioritize'}</button>`);
-    if (b.kind === 'cache')
-      actions.push(`<button data-action="cache">Reserve · ${b.cached ? GOOD_NAMES[b.cached] : 'Auto'} ↻</button>`);
-    if (world.canUpgrade(b))
-      actions.push(`<button data-action="upgrade">${copy.hud.upgrade(TUNING.tiers[b.tier].upgradeCost)}</button>`);
-    if (b.kind !== 'hub') actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
-  } else if (selection.kind === 'junction') {
-    const j = world.junctions.get(selection.id);
-    if (!j) return null;
-    const door = j.door != null ? world.buildings.get(j.door) : undefined;
-    title = door ? copy.inspect.buildingNode(BUILDINGS[door.kind].name) : copy.inspect.node;
-    status = j.items.length
-      ? copy.inspect.goodsQueued(j.items.length) + (j.items.length >= 6 ? copy.inspect.congested : '')
-      : copy.inspect.nodeClear;
-    blurb = copy.inspect.nodeBlurb;
-    for (const id of j.segs) actions.push(`<button data-action="segment:${id}">Link #${id}</button>`);
-    if (!door || door.kind !== 'hub')
-      actions.push(`<button data-action="clear" class="soft">${copy.inspect.clear}</button>`);
-  } else if (selection.kind === 'segment') {
-    const s = world.segments.get(selection.id);
-    if (!s) return null;
-    const c = s.carrier;
-    const t = copy.inspect;
-    const load = c.load.map((i) => GOOD_NAMES[i.good]).join(', ') || t.goodsFallback;
-    title = (s.express ? 'Express ' : '') + (s.span ? t.seaCable : t.link) + ' #' + s.id;
-    if (!s.express) actions.push('<button data-action="express">Express · 2 Hardware</button>');
-    actions.push(`<button data-action="cargo">First · ${s.priority ? GOOD_NAMES[s.priority] : 'Auto'} ↻</button>`);
-    status =
-      (s.foul ?? 0) > 0
-        ? t.cableFouled
-        : c.blocked > 0
-          ? t.carrierWaiting
-          : c.phone && !c.moving
-            ? t.carrierPhone
-            : c.sat < 0.55
-              ? c.state === 'fetch'
-                ? t.carrierFetchSlow
-                : t.carryingSlow(load)
-              : c.state === 'idle'
-                ? t.carrierResting
-                : c.state === 'fetch'
-                  ? t.carrierFetching
-                  : t.carrying(load);
-    blurb = (s.span ? t.spanBlurb : t.linkBlurb(s.len)) + ' Express doubles speed and adds one cargo slot.';
-    const stats = world.living.links.get(s.id);
-    const fault = world.living.faults.get(s.id);
-    if (stats)
-      blurb =
-        stats.load.toFixed(1) +
-        ' / ' +
-        stats.capacity.toFixed(1) +
-        ' Mbps · ' +
-        (stats.redundant ? 'Backup route' : 'Single route') +
-        ' · ' +
-        blurb;
-    if (fault) {
-      status =
-        fault.cause +
-        ' · ' +
-        Math.ceil(fault.remaining / (fault.depot === null ? 1 : 4) / (fault.priority ? 1.5 : 1)) +
-        's to repair';
-      actions.push(
-        '<button data-action="faultPriority">' +
-          (fault.priority ? '★ Repair first' : 'Prioritize repair') +
-          '</button>',
-      );
-    }
-    if (!s.span) actions.push(`<button data-action="clear" class="soft">${t.clear}</button>`);
-  } else {
-    const tile = world.tile(selection);
-    if (!tile?.patch) return null;
-    const harv = BUILDINGS[PATCH_HARVESTER[tile.patch]];
-    const grade = patchGrade(tile.wealth);
-    const good = harv.output ? GOOD_NAMES[harv.output] : copy.inspect.goodsFallback;
-    title = PATCH_NAMES[tile.patch];
-    status = copy.inspect.patchStatus(PATCH_GRADE_NAMES[grade], PATCH_FLOW_NAMES[grade], good);
-    blurb = copy.inspect.patchBlurb(harv.name, TUNING.harvestReach);
-  }
-  return `<div class="inspect-head"><strong>${title}</strong><button data-action="close" class="x" aria-label="${copy.hud.close}">×</button></div>
-    <div class="inspect-status">${status}</div>
-    <div class="inspect-blurb">${blurb}</div>
-    ${actions.length ? `<div class="inspect-actions">${actions.join('')}</div>` : ''}`;
-}
-
 function refreshInspect() {
-  const html = inspectHtml();
+  const html = inspectHtml(world, selection);
   if (html === null && selection) {
     selection = null;
     renderer.focusBuilding = null;
@@ -648,45 +422,6 @@ function refreshInspect() {
 }
 
 // ------------------------------------------------------------------ hints
-
-function has(kind: BuildingKind, activeOnly = false): boolean {
-  for (const b of world.buildings.values()) if (b.kind === kind && (!activeOnly || b.state === 'active')) return true;
-  return false;
-}
-
-function currentHint(): string {
-  const far = world.lands[1];
-  const m = world.meters;
-  const h = copy.hint;
-  if (world.segments.size === 0) return h.firstLink;
-  if (!has('powerStation')) return h.power;
-  if (!has('workshop')) return h.hardware;
-  if (!has('streamer')) return h.streams;
-  if (world.lost) return h.riot;
-  if (world.riotAge > 0) return h.riotWarn;
-  if (world.stats.jobs > world.stats.neighbors) return h.emptyJobs;
-  if (m.joy < 0.5) return h.phones;
-  if (m.power < 0.35) return h.lowPower;
-  if (m.flow < 0.4) return h.congestion;
-  if (!far.reached) {
-    const p = world.project;
-    if (p)
-      return h.layingSpan(
-        p.copper,
-        p.copperNeed ?? TUNING.spanCopper,
-        p.hardware,
-        p.hardwareNeed ?? TUNING.spanHardware,
-        pct(p.progress),
-      );
-    if (has('cableYard', true)) return h.dragSpan;
-    if (m.uptime >= 80) return h.humming;
-    return h.readySpan;
-  }
-  if (world.stats.jobs > world.stats.staffed) return h.farEmpty;
-  if (m.joy < 0.6) return h.farStreams;
-  if (m.uptime >= 80) return h.stable;
-  return h.watch;
-}
 
 // ------------------------------------------------------------------- loop
 
@@ -725,7 +460,7 @@ function frame(now: number) {
       desk.audio.cue('land');
       const banner = document.createElement('div');
       banner.className = 'land-banner';
-      banner.textContent = '✦  ' + world.lands[e.land].name + ' online  ✦';
+      banner.textContent = mainText.online(world.lands[e.land].name);
       document.body.append(banner);
       setTimeout(() => banner.remove(), 3200);
     }
@@ -747,7 +482,7 @@ function frame(now: number) {
     uiTimer = 0.25;
     desk.update();
     hud.setMeters(world.meters, world.stock('hardware'));
-    hud.setHint(currentHint());
+    hud.setHint();
     refreshInspect();
   }
   requestAnimationFrame(frame);

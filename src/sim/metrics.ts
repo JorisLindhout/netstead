@@ -1,3 +1,4 @@
+import { feedback } from '../content/en/simulation';
 import { BUILDINGS, needsCrew, TUNING } from '../defs';
 import { copy } from '../copy';
 import type { World } from './world';
@@ -108,7 +109,7 @@ export function tickMeters(world: World, dt: number): void {
     }
     const strike = world.riotGrace / 2;
     if (world.riotAge < strike && world.riotAge + dt >= strike) {
-      world.events.push({ type: 'toast', text: 'Work slowdown. Restore Streams or call for relief.' });
+      world.events.push({ type: 'toast', text: feedback.slowdown });
     }
     world.riotAge += dt;
     if (world.riotAge >= world.riotGrace) {

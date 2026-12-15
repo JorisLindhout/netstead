@@ -1,5 +1,6 @@
 // Run with node --import tsx scripts/service-check.ts
 import assert from 'node:assert/strict';
+import { DAMAGE, OUTAGE, causeLabel } from '../src/sim/events';
 import { damage, tickIncidents } from '../src/sim/incidents';
 import { serve } from '../src/sim/service';
 import { World } from '../src/sim/world';
@@ -45,7 +46,7 @@ function client(kind: ClientKind, r = 1): Client {
   return c;
 }
 function cut(segment: number) {
-  l.faults.set(segment, { segment, remaining: 20, duration: 20, cause: 'test', depot: null, priority: false });
+  l.faults.set(segment, { segment, remaining: 20, duration: 20, cause: DAMAGE.fiber, depot: null, priority: false });
 }
 function tick(seconds = 1) {
   for (let n = 0; n < seconds; ++n) {
@@ -100,7 +101,7 @@ assert(w.junctionPath(start.id, w.junctionAt(end)!.id));
 tickIncidents(w);
 tick();
 assert.equal(a.status, 'excellent');
-for (const cause of ['Power outage', 'Server outage']) {
+for (const cause of [OUTAGE.power, OUTAGE.server]) {
   l.blackout = { building: hub.id, remaining: 1, cause };
   tick();
   assert.equal(a.status, 'offline');
@@ -108,11 +109,16 @@ for (const cause of ['Power outage', 'Server outage']) {
   tick();
   assert.equal(a.status, 'excellent');
 }
-damage(w, main.id, 'Storm damage');
+damage(w, main.id, DAMAGE.storm);
+const alert = w.events.at(-1);
+assert.ok(alert?.type === 'toast');
+assert.deepEqual(alert.incident, { kind: 'linkDamaged', segment: main.id, cause: DAMAGE.storm });
+assert.equal(l.faults.get(main.id)!.cause, 'Storm damage'); // existing save ID
+assert.equal(causeLabel('future fault'), 'future fault');
 const normal = l.faults.get(main.id)!.duration;
 l.faults.clear();
 l.protectedUntil = w.time + 180;
-damage(w, main.id, 'Storm damage');
+damage(w, main.id, DAMAGE.storm);
 assert.equal(l.faults.get(main.id)!.duration, Math.round(normal / 2));
 l.faults.clear();
 l.nextWeather = w.time + 1;

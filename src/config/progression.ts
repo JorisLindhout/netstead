@@ -1,0 +1,16 @@
+export const GOALS = {
+  first: 10,
+  town: 100,
+  metropolis: 1000,
+  islands: 3,
+  steady: 0.95,
+  steadySeconds: 120,
+  stormReward: 180,
+  uptimeResidents: 50,
+  uptimeSeconds: 600,
+  uptimeDenominator: 100000,
+  uptimeReward: 300,
+  finalHealth: 90,
+  finalService: 0.9,
+  finalOnline: 50,
+} as const;
