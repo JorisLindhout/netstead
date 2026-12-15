@@ -89,6 +89,7 @@ export class Roads {
     this.beds = new THREE.InstancedMesh(SHARED.box, bedMaterial, landCount * 24);
     this.corners = new THREE.InstancedMesh(SHARED.cyl, bedMaterial, world.tiles.size);
     this.detail = new THREE.InstancedMesh(SHARED.box, detailMaterial, landCount * 24);
+    // Pipe-diameter bend joins only — same material family as fiber, not fat caps.
     this.joints = new THREE.InstancedMesh(SHARED.cyl, paintedSurface(), landCount * 4);
     this.beds.frustumCulled =
       this.corners.frustumCulled =
@@ -162,21 +163,19 @@ export class Roads {
             : dense
               ? DIMENSIONS.denseFiberWidth
               : DIMENSIONS.fiberWidth;
-        // Inset fiber at true bends; fat caps sit on the actual butts so corners stay solid.
+        // Miter shoulder fibers to the true join, then a pipe-diameter disc fills the
+        // square-butt notch (radius ≈ half fiber width — not a fat cap).
         const fiberThick = dense && !s.express && fiberGrade === 0 ? DIMENSIONS.denseFiberThick : DIMENSIONS.fiberThick;
         const shoulderDist = width / 2 - 0.027;
-        const bendPad = 0.12;
-        let pullStart = 0;
-        let pullEnd = 0;
-        let alongOut: THREE.Vector3 | null = null;
-        let shoulderOut: THREE.Vector3 | null = null;
+        let shoulderPrev: THREE.Vector3 | null = null;
+        let shoulderNext: THREE.Vector3 | null = null;
         if (i > 1) {
           const prev = worldVec(s.path[i - 2], DIMENSIONS.roadHeight);
           const alongIn = a.clone().sub(prev);
           alongIn.y = 0;
           if (alongIn.lengthSq() > 1e-8) {
             alongIn.normalize();
-            if (alongIn.dot(along) < 0.98) pullStart = bendPad;
+            if (alongIn.dot(along) < 0.98) shoulderPrev = new THREE.Vector3(-alongIn.z, 0, alongIn.x);
           }
         }
         if (i < s.path.length - 1) {
@@ -185,44 +184,37 @@ export class Roads {
           alongNext.y = 0;
           if (alongNext.lengthSq() > 1e-8) {
             alongNext.normalize();
-            if (along.dot(alongNext) < 0.98) {
-              pullEnd = bendPad;
-              alongOut = alongNext;
-              shoulderOut = new THREE.Vector3(-alongNext.z, 0, alongNext.x);
-            }
+            if (along.dot(alongNext) < 0.98) shoulderNext = new THREE.Vector3(-alongNext.z, 0, alongNext.x);
           }
         }
-        const t0 = pullStart;
-        const t1 = 1 - pullEnd;
-        const fiberMid = a.clone().lerp(p, (t0 + t1) * 0.5);
-        const fiberLen = Math.max(0.2, (t1 - t0) * SQRT3);
-        const edgeAngle = -Math.atan2(p.z - a.z, p.x - a.x);
+        const shoulderMiter = (vertex: THREE.Vector3, nA: THREE.Vector3, nB: THREE.Vector3) => {
+          const join = nA.clone().add(nB);
+          if (join.lengthSq() < 1e-6) return vertex.clone().addScaledVector(nA, shoulderDist);
+          join.normalize();
+          return vertex.clone().addScaledVector(join, shoulderDist / Math.max(0.35, join.dot(nA)));
+        };
         for (const side of s.express ? [-1, 1] : [1]) {
+          const n = shoulder.clone().multiplyScalar(side);
+          const start = shoulderPrev
+            ? shoulderMiter(a, shoulderPrev.clone().multiplyScalar(side), n)
+            : a.clone().addScaledVector(n, shoulderDist);
+          const end = shoulderNext
+            ? shoulderMiter(p, n, shoulderNext.clone().multiplyScalar(side))
+            : p.clone().addScaledVector(n, shoulderDist);
+          const span = end.clone().sub(start);
+          span.y = 0;
           color.setHex(fiberTint);
-          stamp.position.copy(fiberMid).addScaledVector(shoulder, side * shoulderDist);
+          stamp.position.copy(start).add(end).multiplyScalar(0.5);
           stamp.position.y = DIMENSIONS.fiberLift;
-          stamp.rotation.y = edgeAngle;
-          stamp.scale.set(fiberLen, fiberThick, fiberWidth);
+          stamp.rotation.y = -Math.atan2(span.z, span.x);
+          stamp.scale.set(Math.max(0.05, span.length()), fiberThick, fiberWidth);
           place(this.detail);
-        }
-        if (shoulderOut && alongOut) {
-          const back = bendPad * SQRT3;
-          const jointRad = Math.max(0.32, back * 1.35);
-          for (const side of s.express ? [-1, 1] : [1]) {
-            const buttIn = p
-              .clone()
-              .addScaledVector(along, -back)
-              .addScaledVector(shoulder, side * shoulderDist);
-            const buttOut = p
-              .clone()
-              .addScaledVector(alongOut, back)
-              .addScaledVector(shoulderOut, side * shoulderDist);
-            const elbow = buttIn.clone().add(buttOut).multiplyScalar(0.5);
-            color.setHex(fiberTint);
-            stamp.position.copy(elbow);
-            stamp.position.y = DIMENSIONS.fiberLift;
+          if (shoulderNext) {
+            const rad = fiberWidth * 0.5;
+            stamp.position.copy(end);
+            stamp.position.y = DIMENSIONS.fiberLift + 0.001;
             stamp.rotation.set(0, 0, 0);
-            stamp.scale.set(jointRad, fiberThick * 1.2, jointRad);
+            stamp.scale.set(rad, fiberThick * 1.05, rad);
             place(this.joints);
           }
         }
