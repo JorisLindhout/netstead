@@ -6,3 +6,5 @@ Health preserves the original weighted settlement score and its save key. Servic
 After the first crossing the campaign asks for a redundant route and customers on three islands. The final goal checks all islands reached, 50 residents currently online and both Health and Service at 90% or higher.
 
 Staffing ignores idle-at-home crew until workplaces exist, so a fresh Hub starts near full Health. Player-facing copy says tiles or nearby lots instead of hexes. Night darkens the scene background and fog, not only the sun. The Network tray shortens Maintenance Depot to Depot.
+
+Toasts are for emergencies and easy-to-miss state changes only. Do not toast outcomes that already have clear map or inspector feedback (organic road packing, fiber conditioning, and similar).

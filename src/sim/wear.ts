@@ -21,11 +21,9 @@ export function roadEffects(s: Segment) {
   return WEAR.roadEffects[roadGrade(s.roadWear)];
 }
 
-function noteGrade(w: World, s: Segment, track: 'digital' | 'road', before: WearGrade, after: WearGrade) {
-  if (after === before) return;
-  w.wearVersion++;
-  if (after > before)
-    w.events.push({ type: 'toast', message: { id: 'wear', track, grade: after as 1 | 2, segment: s.id } });
+function noteGrade(w: World, before: WearGrade, after: WearGrade) {
+  // Visual bed/fiber update only — no toast; the grade change is obvious on the map.
+  if (after !== before) w.wearVersion++;
 }
 
 /** Digital wear follows sustained Mbps utilization once per service second. */
@@ -40,7 +38,7 @@ export function tickDigitalWear(w: World, dt: number) {
     else if (util >= WEAR.digital.mediumUtil) s.digitalWear += dt * WEAR.digital.gain;
     else s.digitalWear = Math.max(0, s.digitalWear - dt * WEAR.digital.decay);
     s.digitalWear = Math.min(WEAR.digital.cap, s.digitalWear);
-    noteGrade(w, s, 'digital', before, digitalGrade(s.digitalWear));
+    noteGrade(w, before, digitalGrade(s.digitalWear));
   }
 }
 
@@ -58,7 +56,7 @@ export function tickRoadWear(w: World, dt: number) {
     else if (c.load.length > 0 || c.state === 'fetch' || c.state === 'carry') s.roadWear += dt * WEAR.road.gain * 0.45;
     else s.roadWear = Math.max(0, s.roadWear - dt * WEAR.road.decay);
     s.roadWear = Math.min(WEAR.road.cap, s.roadWear);
-    noteGrade(w, s, 'road', before, roadGrade(s.roadWear));
+    noteGrade(w, before, roadGrade(s.roadWear));
   }
 }
 

@@ -61,5 +61,4 @@ export type GameMessage =
   | { id: 'relocation' | 'maintenanceCost'; price: number }
   | { id: 'online'; land: number }
   | { id: 'planned'; client: ClientKind; land: number }
-  | { id: 'riotWarning'; line: number }
-  | { id: 'wear'; track: 'digital' | 'road'; grade: 1 | 2; segment: number };
+  | { id: 'riotWarning'; line: number };

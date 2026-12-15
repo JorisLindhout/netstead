@@ -27,6 +27,8 @@ export class Hud {
   private endShown = false;
   private toastEl: HTMLElement;
   private toastTimer = 0;
+  private toastQueue: { text: string; ms: number }[] = [];
+  private toastShowing = false;
   private inspect: HTMLElement;
   private groupRow: HTMLElement;
   private toolRow: HTMLElement;
@@ -215,11 +217,27 @@ export class Hud {
     }
     this.objectives.setHint(showStaffing, reached);
   }
-  toast(text: string) {
-    this.toastEl.textContent = text;
+  toast(text: string, ms = 3600) {
+    this.toastQueue.push({ text, ms });
+    if (this.toastQueue.length > 4) this.toastQueue.splice(0, this.toastQueue.length - 4);
+    this.pumpToast();
+  }
+
+  private pumpToast() {
+    if (this.toastShowing) return;
+    const next = this.toastQueue.shift();
+    if (!next) return;
+    this.toastShowing = true;
+    this.toastEl.textContent = next.text;
     this.toastEl.classList.add('show');
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 2600);
+    this.toastTimer = window.setTimeout(() => {
+      this.toastEl.classList.remove('show');
+      this.toastTimer = window.setTimeout(() => {
+        this.toastShowing = false;
+        this.pumpToast();
+      }, 280);
+    }, next.ms);
   }
 
   showInspect(html: string | null, selection?: Target | null) {

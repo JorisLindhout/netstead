@@ -103,3 +103,7 @@ Phase 0 signal language: freight lightning pulses removed; digital load uses tin
 Road beds use a separate instanced mesh with meadow-style world-space grain: dirt mottles most, packed is calmer, paved/Express nearly smooth. Fiber sleeves and door fittings stay untextured.
 
 Verification: typecheck, expansion (including wear-check), sim, content, saves, lint, format, deadcode, presentation, parity (digests refreshed for intentional gameplay), and build passed. Campaign first win now 3,850s with 171 subsequent winning samples (gate ≥90). Frozen Chromium screenshot baselines need a refresh before COMPARE runs. No deployment. Risks: campaign hold window is shorter than the pre-wear 420-sample baseline; human pacing and low-end phones still unverified.
+
+## Wear toast clarity · 2026-12-15
+
+Dropped organic wear toasts entirely — packed/paved roads and conditioned/hardened fiber are already visible on the map and in the inspector. Toasts stay reserved for incidents and other easy-to-miss feedback. HUD still queues toasts (~3.6s). Typecheck, presentation, content and deadcode passed. No deployment.

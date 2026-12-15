@@ -35,7 +35,7 @@ export function dispatchEvents(world: World, ...listeners: Listener[]) {
 export function presentEvents(
   world: World,
   cue: (sound: string) => void,
-  toast: (message: string) => void,
+  toast: (message: string, ms?: number) => void,
   ...incidentListeners: ((incident: Incident) => void)[]
 ) {
   return dispatchEvents(

@@ -28,7 +28,7 @@ export function startLoop({
   const present = presentEvents(
     world,
     (sound) => desk.audio.cue(sound),
-    (text) => hud.toast(text),
+    (text, ms) => hud.toast(text, ms),
     desk.onIncident,
     (event) => renderer.town.onIncident(event),
     (event) => desk.audio.onIncident(event),
