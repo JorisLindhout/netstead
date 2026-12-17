@@ -19,7 +19,7 @@ function normalizeHeights(state: Record<string, unknown>) {
   for (const tile of tiles.values()) {
     if (!tile || typeof tile !== 'object') continue;
     const t = tile as Record<string, unknown>;
-    if (t.height !== 0 && t.height !== 1) t.height = 0;
+    if (typeof t.height !== 'number' || !Number.isInteger(t.height) || t.height < 0 || t.height > 3) t.height = 0;
   }
 }
 

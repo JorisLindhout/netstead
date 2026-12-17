@@ -268,6 +268,7 @@ export class Neighborhood {
     angle: number,
     color: number | T.Color,
     material: T.Material = facadeMaterial,
+    y = 0.035,
   ) {
     const geo = geometry(part);
     let batch = this.batches.get(geo);
@@ -275,14 +276,14 @@ export class Neighborhood {
       batch = new Instances(this.scene, geo, material, 4);
       this.batches.set(geo, batch);
     }
-    batch.add(color, x, 0.035, z, 1, 1, 1, 0, angle);
+    batch.add(color, x, y, z, 1, 1, 1, 0, angle);
   }
-  plot(c: Client, t: number, x: number, z: number, angle: number) {
+  plot(c: Client, t: number, x: number, z: number, angle: number, y = 0.035) {
     const style = (Math.imul(c.id, 2654435761) >>> 1) % (c.kind === 'house' ? 3 : 2);
     const home = residence(c.kind, c.level, style);
     const vacant = c.status === 'abandoned';
     const tint = this.tint.setScalar(vacant ? 0.37 : 0.68 + c.satisfaction * 0.32);
-    this.draw(home.children[0], x, z, angle, tint);
+    this.draw(home.children[0], x, z, angle, tint, facadeMaterial, y);
     const night = Math.cos((t * Math.PI) / ILLUMINATION.halfDay) < -0.04;
     this.draw(
       home.children[1],
@@ -291,12 +292,21 @@ export class Neighborhood {
       angle,
       c.served > 0 && !vacant ? (night ? pigment.nightWindow : pane) : pigment.darkWindow,
       windowMaterial,
+      y,
     );
-    if (vacant) this.draw(boards, x, z, angle, SCENE_PALETTES.neutral.white);
+    if (vacant) this.draw(boards, x, z, angle, SCENE_PALETTES.neutral.white, facadeMaterial, y);
     return home.userData.height as number;
   }
-  campus(c: Client, x: number, z: number) {
-    this.draw(annex(c.kind), x, z, 0, c.status === 'abandoned' ? pigment.vacant : SCENE_PALETTES.neutral.white);
+  campus(c: Client, x: number, z: number, y = 0.035) {
+    this.draw(
+      annex(c.kind),
+      x,
+      z,
+      0,
+      c.status === 'abandoned' ? pigment.vacant : SCENE_PALETTES.neutral.white,
+      facadeMaterial,
+      y,
+    );
   }
 }
 

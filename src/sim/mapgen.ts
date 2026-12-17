@@ -12,13 +12,15 @@ export const SPECIALTY = {
   content: 'Content',
   geothermal: 'Geothermal',
 } as const;
+type TileHeight = 0 | 1 | 2 | 3;
+
 export interface Tile {
   q: number;
   r: number;
   /** Land id, or -1 for Deep. */
   land: number;
-  /** 0 flat buildable land, 1 rise (blocks buildings and land links). */
-  height: 0 | 1;
+  /** 0 flat buildable land, 1..3 rises (higher peaks shed growth and grass). */
+  height: TileHeight;
   patch: PatchKind | null;
   /** 0 when empty or exhausted. Fat patches sit near 1. */
   wealth: number;
@@ -166,8 +168,7 @@ export function generateMap(seed: number): GeneratedMap {
   };
   const get = (h: Hex) => tiles.get(hkey(h.q, h.r));
   const isShore = (t: Tile) => neighbors(t).some((n) => (get(n)?.land ?? -1) < 0);
-  const flatCount = (land: number) =>
-    [...tiles.values()].filter((t) => t.land === land && t.height === 0).length;
+  const flatCount = (land: number) => [...tiles.values()].filter((t) => t.land === land && t.height === 0).length;
 
   reserve(homeCenter, ARCHIPELAGO.reservation);
   reserve(add(homeCenter, DOOR_DIR), ARCHIPELAGO.reservation);
@@ -192,7 +193,8 @@ export function generateMap(seed: number): GeneratedMap {
         ? terrainRng() < terrain.homeLagoons.chance
           ? terrain.homeLagoons.max
           : 0
-        : terrain.outerLagoons.min + Math.floor(terrainRng() * (terrain.outerLagoons.max - terrain.outerLagoons.min + 1));
+        : terrain.outerLagoons.min +
+          Math.floor(terrainRng() * (terrain.outerLagoons.max - terrain.outerLagoons.min + 1));
     let carved = 0;
     for (const mouth of shoreStarts) {
       if (carved >= budget) break;
@@ -252,8 +254,7 @@ export function generateMap(seed: number): GeneratedMap {
     const budget =
       land === 0
         ? Math.floor(terrainRng() * (terrain.homeRises.max + 1))
-        : terrain.outerRises.min +
-          Math.floor(terrainRng() * (terrain.outerRises.max - terrain.outerRises.min + 1));
+        : terrain.outerRises.min + Math.floor(terrainRng() * (terrain.outerRises.max - terrain.outerRises.min + 1));
     const clusterMax = land === 0 ? terrain.homeRises.cluster : terrain.outerRises.cluster;
     let placed = 0;
     for (const start of pool) {
@@ -275,11 +276,15 @@ export function generateMap(seed: number): GeneratedMap {
         cluster.push(t);
       }
       if (flatCount(land) - cluster.length < terrain.minFlat) continue;
-      for (const t of cluster) {
-        t.height = 1;
+      // Outer islands can reach full mountain peaks (maxHeight); home island stays gentler.
+      const heightRng = mulberry32(seed ^ (hkey(start.q, start.r) * 0x45d9f3b));
+      const maxPeak = land === 0 ? Math.min(2, terrain.maxHeight) : terrain.maxHeight;
+      const peak = (1 + Math.floor(heightRng() * maxPeak)) as TileHeight;
+      cluster.forEach((t, idx) => {
+        t.height = idx === 0 ? peak : (Math.max(1, peak - (heightRng() < 0.6 ? 1 : 0)) as TileHeight);
         reserve(t, ARCHIPELAGO.reservation);
         placed++;
-      }
+      });
     }
   }
 

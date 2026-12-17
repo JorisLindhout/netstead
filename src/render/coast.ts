@@ -1,5 +1,7 @@
 import { translucentOverlay, flatSurface, paintedSurface } from './materials';
+import { ARCHIPELAGO } from '../config/islands';
 import { SCENE_PALETTES } from '../design/pigments';
+import { surfaceY } from './terrain';
 import * as THREE from 'three';
 import { fromWorld, keyOf, type Hex, toWorld } from '../hex';
 import { mulberry32 } from '../rng';
@@ -111,7 +113,7 @@ export class Coast {
     for (const [key, tile] of world.tiles) {
       if (
         tile.land < 0 ||
-        tile.height > 0 ||
+        tile.height > ARCHIPELAGO.terrain.growthMaxHeight ||
         this.cleared.has(key) ||
         tile.occ ||
         tile.patch ||
@@ -121,13 +123,14 @@ export class Coast {
       const rng = mulberry32(world.seed ^ (key * 31));
       const shore = world.isShore(tile);
       const { x, z } = toWorld(tile);
+      const baseY = surfaceY(tile);
       const abundance = shore ? 0.57 : 0.1;
       if (rng() > abundance) {
         if (rng() < 0.17) {
           for (let i = 0; i < 4; i++)
             blob(
               x + rng() * 0.46,
-              0.07,
+              baseY + 0.07,
               z + rng() * 0.3,
               0.046 + rng() * 0.035,
               0.07,
@@ -140,7 +143,7 @@ export class Coast {
         for (let i = 0; i < 3; i++)
           blob(
             x + i * 0.27,
-            0.025,
+            baseY + 0.025,
             z + rng() * 0.3,
             0.15 + rng() * 0.12,
             0.14 + rng() * 0.19,
@@ -154,13 +157,13 @@ export class Coast {
         : [pigment.canopyShade, pigment.canopyMid, pigment.canopyLight];
       const size = 0.65 + rng() * 0.49;
       const h = 0.63 * size;
-      blob(x + 0.02, 0.035, z, 0.42 * size, 0.018, pigment.groundShadow);
-      blob(x, 0.24, z, 0.098, 0.37, pigment.trunk);
-      blob(x, h, z, 0.41 * size, h * 0.68, foliage[0]);
-      blob(x - 0.15, h + 0.17, z - 0.02, 0.28 * size, h * 0.58, foliage[1]);
-      blob(x + 0.14, h + 0.12, z + 0.1, 0.29 * size, h * 0.53, foliage[2]);
-      blob(x + 0.41, 0.18, z + 0.13, 0.22, 0.23, pigment.shrubShade);
-      blob(x + 0.21, 0.13, z + 0.3, 0.18, 0.16, pigment.shrubLight);
+      blob(x + 0.02, baseY + 0.035, z, 0.42 * size, 0.018, pigment.groundShadow);
+      blob(x, baseY + 0.24, z, 0.098, 0.37, pigment.trunk);
+      blob(x, baseY + h, z, 0.41 * size, h * 0.68, foliage[0]);
+      blob(x - 0.15, baseY + h + 0.17, z - 0.02, 0.28 * size, h * 0.58, foliage[1]);
+      blob(x + 0.14, baseY + h + 0.12, z + 0.1, 0.29 * size, h * 0.53, foliage[2]);
+      blob(x + 0.41, baseY + 0.18, z + 0.13, 0.22, 0.23, pigment.shrubShade);
+      blob(x + 0.21, baseY + 0.13, z + 0.3, 0.18, 0.16, pigment.shrubLight);
     }
     forest.count = n;
     forest.instanceMatrix.needsUpdate = true;
