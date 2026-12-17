@@ -227,7 +227,7 @@ export class Network {
     const living = world.living;
     if (view === 'development') {
       for (const tile of world.tiles.values()) {
-        if (tile.land < 0 || tile.patch || tile.occ || !world.lands[tile.land].reached) continue;
+        if (tile.land < 0 || tile.height > 0 || tile.patch || tile.occ || !world.lands[tile.land].reached) continue;
         const score = suitability(world, tile);
         if (score > 0) this.mark(tile, score > 0.65 ? good : score > 0.35 ? highlight : idle, 0.26 + 0.45 * score);
       }

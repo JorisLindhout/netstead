@@ -367,7 +367,7 @@ Keep it friendly: avoid hard protocol jargon in the UI (TCP, ISP, packet loss, e
 
 #### Phase 5 — Expand chains & map richness
 - [ ] Clearwater chain + upgraded buildings need it
-- [ ] Shoals / Rises richness
+- [x] Rises + ocean-connected fjords + exhaustible deposits (Shoals still optional)
 - [ ] 3–5 land maps
 - [ ] More upgrade tiers / archetypes
 - [ ] Audio pass (handoff clicks, warm hums, dim spells)

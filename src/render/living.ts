@@ -1,6 +1,7 @@
 import { SCENE_PALETTES } from '../design/pigments';
 import type { Incident } from '../sim/events';
 import { GROWTH } from '../config/clients';
+import { surfaceY, terrainHeightAt } from './terrain';
 import { CLIENT, DIMENSIONS, MOTION, walkPhase } from '../design/scene';
 import * as T from 'three';
 import { toWorld } from '../hex';
@@ -50,7 +51,7 @@ class Plot {
     this.root.removeFromParent();
   }
 
-  update(c: Client, t: number, lights: Instances, neighborhood: Neighborhood) {
+  update(c: Client, t: number, lights: Instances, neighborhood: Neighborhood, baseY: number) {
     const key = phase(c);
     if (key !== this.shape) {
       this.shape = key;
@@ -61,22 +62,22 @@ class Plot {
       else if (c.age < GROWTH.settledAge) this.root.add(frame());
     }
     const { x, z } = toWorld(c);
-    this.root.position.set(x, 0.035, z);
+    this.root.position.set(x, baseY + 0.035, z);
     this.root.rotation.y = Math.sin(c.id * 2.31) * 0.21;
     if (c.age < GROWTH.settledAge) return;
-    const height = neighborhood.plot(c, t, x, z, this.root.rotation.y);
+    const height = neighborhood.plot(c, t, x, z, this.root.rotation.y, baseY + 0.035);
     const abandoned = c.status === 'abandoned';
 
     if (abandoned) return;
     const warning = c.status === 'unstable' || c.status === 'offline';
     const r = warning ? 0.103 + Math.sin(t * 4.7) * 0.026 : 0.065;
-    lights.add(statusColor[c.status], x - 0.48, 0.38, z + 0.41, r, r, r);
+    lights.add(statusColor[c.status], x - 0.48, baseY + 0.38, z + 0.41, r, r, r);
     if (warning && c.badTime >= GROWTH.warningBadTime) {
-      const rise = height + Math.sin(t * 2 + c.id) * 0.045;
+      const rise = baseY + height + Math.sin(t * 2 + c.id) * 0.045;
       lights.add(coral, x, rise + 0.135, z, 0.066, 0.156, 0.066);
       lights.add(coral, x, rise - 0.096, z, 0.062, 0.062, 0.062);
     }
-    if (c.priority) lights.add(brass, x + 0.46, 0.38, z + 0.41, 0.072, 0.072, 0.072);
+    if (c.priority) lights.add(brass, x + 0.46, baseY + 0.38, z + 0.41, 0.072, 0.072, 0.072);
   }
 }
 
@@ -171,28 +172,30 @@ export class LivingScene {
       }
       if (c.annex) {
         const annex = toWorld(c.annex);
-        this.bounds.center.set(annex.x, 0.7, annex.z);
+        const annexY = surfaceY(w.tile(c.annex));
+        this.bounds.center.set(annex.x, annexY + 0.7, annex.z);
         if (!camera || this.frustum.intersectsSphere(this.bounds)) {
-          if (c.age >= 16) this.neighborhood.campus(c, annex.x, annex.z);
+          if (c.age >= 16) this.neighborhood.campus(c, annex.x, annex.z, annexY + 0.035);
           else {
             // Corner stakes mark the reserved wing even during the survey.
             for (const dx of [-0.48, 0.48])
               for (const dz of [-0.42, 0.42]) {
-                this.cables.add(brass, annex.x + dx, 0.18, annex.z + dz, 0.08, 0.36, 0.08);
-                this.cables.add(milk, annex.x + dx, 0.33, annex.z + dz, 0.09, 0.08, 0.09);
+                this.cables.add(brass, annex.x + dx, annexY + 0.18, annex.z + dz, 0.08, 0.36, 0.08);
+                this.cables.add(milk, annex.x + dx, annexY + 0.33, annex.z + dz, 0.09, 0.08, 0.09);
               }
           }
         }
       }
       const pos = toWorld(c);
-      this.bounds.center.set(pos.x, 0.7, pos.z);
+      const baseY = surfaceY(w.tile(c));
+      this.bounds.center.set(pos.x, baseY + 0.7, pos.z);
       plot.root.visible = !camera || this.frustum.intersectsSphere(this.bounds);
       if (!plot.root.visible) {
         // The overlay still needs the traffic direction of a hidden neighborhood.
         this.directionOf(c, w);
         continue;
       }
-      plot.update(c, t, this.lights, this.neighborhood);
+      plot.update(c, t, this.lights, this.neighborhood, baseY);
       if (c.age < GROWTH.settledAge) {
         if (c.age >= 5) this.resident(c, t, 0, true);
         continue;
@@ -294,12 +297,14 @@ export class LivingScene {
     if (!d) return;
     const color = c.status === 'slow' || c.status === 'unstable' ? brass : mint;
     const steps = Math.ceil(d / 0.27);
+    // Follow the sloped surface, so the line climbs a rise instead of stepping through it.
+    const drape = (u: number) => terrainHeightAt(w, a.x + u * dx, a.z + u * dz);
     for (let i = 1; i < steps; i++) {
       const u = i / steps;
       this.cables.add(
         teal,
         a.x + u * dx,
-        0.075,
+        drape(u) + 0.075,
         a.z + u * dz,
         (d / steps) * 0.61,
         0.033,
@@ -309,7 +314,15 @@ export class LivingScene {
       );
     }
     const f = ((t * MOTION.lastMile) / d + c.id * 0.117) % 1;
-    this.lights.add(color, a.x + dx * f, 0.145, a.z + dz * f, DIMENSIONS.signalRadius, 0.066, DIMENSIONS.signalRadius);
+    this.lights.add(
+      color,
+      a.x + dx * f,
+      drape(f) + 0.145,
+      a.z + dz * f,
+      DIMENSIONS.signalRadius,
+      0.066,
+      DIMENSIONS.signalRadius,
+    );
     this.directionOf(c, w);
   }
 

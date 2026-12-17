@@ -51,7 +51,7 @@ function spanLanding(world: World, landId: number, prefer: Hex): Hex | null {
   let best: Hex | null = null;
   let bestD = Infinity;
   for (const t of world.tiles.values()) {
-    if (t.land !== landId || !world.isShore(t) || t.patch) continue;
+    if (t.land !== landId || t.height > 0 || !world.isShore(t) || t.patch) continue;
     if (t.occ && t.occ.kind !== 'junction') continue;
     const d = distance(t, prefer);
     if (d < bestD) {

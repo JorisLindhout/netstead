@@ -34,6 +34,15 @@ export const DIMENSIONS = {
   plateRadius: 0.7,
   hubPlateRadius: 0.95,
   plateHeight: 0.07,
+  /** Flat meadow top Y (continuous terrain). */
+  groundY: 0,
+  /** Per-level rise step; tile center Y is groundY + height * riseLift. */
+  riseLift: 0.45,
+  /** Underside / coast skirt bottom for the land mesh. */
+  terrainBaseY: -0.22,
+  /** Shore rim centers. Fixed at sea level whatever the tile height. */
+  beachY: -0.14,
+  shallowsY: -0.25,
   shadowWidth: 1.2,
   hubShadowWidth: 1.7,
   shadowHeight: 0.075,

@@ -115,3 +115,15 @@ The first CI run failed `npm run parity` on both campaign digests. Cause: Node r
 Six digests refreshed for this reason only: `outage+90s`, `storm+90s`, `metropolis`, `metropolis+90s`, `campaign`, `campaign+90s`. No balance change: campaign first win stays 3,850s with 171 winning samples, and generated maps are unchanged for seeds 1–5,000.
 
 Verification: `NETSTEAD_STRESS=1 npm run check` passed (244 workers, 140 staffed jobs, ten matching digests, 281,115 gzip bytes). Parity, saves, sim and all expansion checks also passed with identical output under Node 22.20.0 and 22.23.5 on both arm64 and x64 (x64 through Rosetta on macOS). Not committed, not pushed, no deployment. Risks: not yet confirmed on the Linux runner itself; `npm run browser` not rerun; `Math.hypot` is still the engine's and matched on both architectures only for the inputs tested; a save resumed after this change continues with slightly different rounding than before.
+
+## Terrain-driven puzzle layouts · 2026-12-15
+
+On branch `feat/terrain-puzzle-layouts`. Seeded **rises** (`Tile.height` 0|1) block buildings and land links; **ocean-connected fjords** carve Deep notches without isolated lakes; resource patches **exhaust to 0** and clear (drain 0.00015). Visuals: hex-driven **continuous land mesh** (corner-averaged heights → slopes, clay skirts on coasts/drops); lagoons remove land; depleted glyphs disappear. Schema **2** defaults missing height to 0; historical outage fixture unchanged; added `schema1-seed7.json.gz`.
+
+Shore rims stay at sea level under a rise; lifting them with the tile floated a sand disc over the slope. Decided: rises stay both inland and on the coast, so map generation is unchanged. About a third (601 of 1,751 across seeds 1–100) land on shore hexes, where they also block Sea Cable landings.
+
+Rises are now `height` 0–3 (`riseLift` 0.45 per level; outer islands can reach 3, the home island 2). Town growth and trees stop above height 1; height 3 is bare rock. Flat hexes stay at ground level, so buildings, glyphs and roads are never buried, and a rise slopes down to that ground instead of standing as a pillar. Shore rims stay at sea level. Last-mile dashes follow the slope instead of cutting through a rise. Schema 2 accepts heights 0–3.
+
+Parity digests were refreshed after reviewing the new maps in the browser. `npm run browser` passed. A pull request's screenshot compare against main will differ on purpose, because the terrain is different; `reports/` is gitignored and CI only compares screenshots on pull requests. Same-seed new games diverge from old localStorage maps. No merge to main, no deployment.
+
+Outstanding risks: about 37% of outer islands have a rise within two hexes of the centre; campaign pacing after the growth threshold is covered by the expansion check but not by a human playthrough; low-end phones are unverified.

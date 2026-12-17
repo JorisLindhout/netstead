@@ -66,6 +66,7 @@ const fixed: Record<Extract<GameMessage, string>, string> = {
   recharging: storageText.recharging,
   regular: feedback.regular,
   relief: feedback.relief,
+  riseHex: copy.place.riseHex,
   repairComplete: storageText.repairComplete,
   researched: feedback.researched,
   slowdown: feedback.slowdown,

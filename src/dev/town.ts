@@ -8,7 +8,7 @@ import type { Tile, World } from '../sim/world';
 import { autobuild } from './autobuild';
 
 function open(w: World, land: number) {
-  return [...w.tiles.values()].filter((t) => t.land === land && !t.occ && !t.patch);
+  return [...w.tiles.values()].filter((t) => t.land === land && t.height === 0 && !t.occ && !t.patch);
 }
 
 // Route backwards from a new plot to the existing network. Only cross free
@@ -127,7 +127,7 @@ function populate(w: World, land: number, count: number, name: string) {
     if (c.land !== land || (c.kind !== 'hospital' && c.kind !== 'university')) continue;
     const wing = neighbors(c)
       .map((h) => w.tile(h))
-      .find((t) => t && !t.occ && !t.patch && t.land === land);
+      .find((t) => t && t.height === 0 && !t.occ && !t.patch && t.land === land);
     if (wing) reserveAnnex(c, wing);
   }
 }

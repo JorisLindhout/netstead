@@ -134,6 +134,7 @@ export function validate(
   const occupied = { building: s.buildings, road: s.segments, client: s.living.clients, junction: s.junctions };
   for (const [key, t] of s.tiles) {
     check(hex(t) && key === hkey(t.q, t.r) && (t.land === -1 || s.lands[t.land]));
+    check(Number.isInteger(t.height) && t.height >= 0 && t.height <= 3);
     if (t.occ) check(Object.hasOwn(occupied, t.occ.kind) && occupied[t.occ.kind].has(t.occ.id));
   }
   let hubs = 0;

@@ -12,7 +12,7 @@ restore(world, legacy);
 assert.ok(world.living.faults.size);
 const saved = encode(world);
 const state = JSON.parse(saved);
-assert.equal(state.schemaVersion, 1);
+assert.equal(state.schemaVersion, 2);
 assert.deepEqual(state.distCache, original.distCache);
 assert.deepEqual(state.living, original.living);
 for (const k of ['events', 'patchTiles', 'comp', 'compDirty']) assert.ok(!(k in state));
@@ -20,6 +20,14 @@ assert.deepEqual(
   world.patchTiles,
   [...world.tiles.values()].filter((t) => t.patch),
 );
+for (const t of world.tiles.values()) assert.equal(t.height, 0);
+
+// Schema 1 → 2 fills missing height without rewriting land under occupancy.
+const schema1Legacy = gunzipSync(readFileSync(new URL('./fixtures/schema1-seed7.json.gz', import.meta.url))).toString();
+const fromSchema1 = new World(7);
+restore(fromSchema1, schema1Legacy);
+assert.equal(JSON.parse(encode(fromSchema1)).schemaVersion, 2);
+for (const t of fromSchema1.tiles.values()) assert.equal(t.height, 0);
 
 const second = new World(world.seed);
 restore(second, saved);
@@ -37,7 +45,7 @@ assert.deepEqual(comparable(second), comparable(world));
 
 // A failed restore must not partially replace the current world.
 const before = encode(world);
-const future = JSON.stringify({ ...state, schemaVersion: 2 });
+const future = JSON.stringify({ ...state, schemaVersion: 3 });
 for (const data of [
   '{',
   future,

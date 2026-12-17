@@ -1,7 +1,7 @@
 import { WEATHER } from '../config/weather';
 import { SPECIALTY } from './mapgen';
 import { productionRate } from './weather';
-import { BUILDINGS, TUNING, PATCH_WEALTH_FLOOR, moodPace, patchYield, type PatchKind } from '../defs';
+import { BUILDINGS, TUNING, moodPace, patchYield, type PatchKind } from '../defs';
 import { distance, type Hex } from '../hex';
 import { tickConstruction } from './construction';
 import type { World, Building, Tile } from './world';
@@ -97,7 +97,10 @@ export function tickBuilding(world: World, b: Building, dt: number): void {
   }
   if (b.working && def.time) {
     b.progress += (dt * w * speed * yieldMul) / def.time;
-    if (source) source.wealth = Math.max(PATCH_WEALTH_FLOOR, source.wealth - dt * TUNING.patchDrain);
+    if (source) {
+      source.wealth = Math.max(0, source.wealth - dt * TUNING.patchDrain);
+      if (source.wealth <= 0) world.clearExhaustedPatch(source);
+    }
     if (b.progress >= 1) {
       b.progress = 0;
       b.out += def.batch ?? 1;
