@@ -16,6 +16,7 @@ import { controls } from './controls';
 import { openIsland } from './persistence';
 import { History, type Command } from './session';
 import { Hud, type ToolId } from './ui/hud';
+import { showErrorScreen } from './ui/errorScreen';
 
 const params = new URLSearchParams(location.search);
 const island = openIsland(params);
@@ -52,6 +53,10 @@ const demoFocus =
     ? (await import('./dev/town')).townDemo(world, demo)
     : null;
 const renderer = new Renderer(canvas, world);
+canvas.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  showErrorScreen('contextLost');
+});
 if (demoFocus) {
   const p = toWorld(demoFocus);
   renderer.target.set(p.x, 0, p.z);

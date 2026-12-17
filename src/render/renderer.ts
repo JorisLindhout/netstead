@@ -6,6 +6,7 @@ import { walkout } from './walkout';
 import { BuildingScene } from './buildingScene';
 import { CREW_SCALE, occupation, pose } from './props';
 import * as THREE from 'three';
+import { WebGLError } from '../ui/errorScreen';
 import { type Good, type BuildingKind } from '../defs';
 import { type Hex, SQRT3, add, DOOR_DIR, fromWorld } from '../hex';
 import { PALETTE } from '../palette';
@@ -89,7 +90,11 @@ export class Renderer {
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.world = world;
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    try {
+      this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    } catch {
+      throw new WebGLError();
+    }
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.gl.setClearColor(this.daySky, 1);
     this.scene.background = this.skyBackdrop;

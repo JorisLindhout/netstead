@@ -7,6 +7,7 @@ import { clientStatus, buildingStatus } from './en/glossary';
 import { layers, layerNames, modes } from './en/layers';
 import { controlsText } from './en/controlsText';
 import { diagnosticsText } from './en/diagnosticsText';
+import { errorText } from './en/errorText';
 import { guideText } from './en/guideText';
 import { healthText } from './en/healthText';
 import { hudText } from './en/hudText';
@@ -30,6 +31,7 @@ export const en = {
   modes,
   controlsText,
   diagnosticsText,
+  errorText,
   guideText,
   healthText,
   hudText,
