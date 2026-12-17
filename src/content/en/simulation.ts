@@ -30,14 +30,17 @@ export const messages = {
   weather: (kind: string, name: string) => kind + ' moving across ' + name + '. Local bandwidth is reduced.',
   forecast: (kind: string, name: string) => kind + ' approaching ' + name,
   approaching: (message: string, seconds: number) => message + ' in ' + seconds + 's.',
-  restored: (link: number) => 'Connection #' + link + ' restored.',
-  damaged: (span: boolean, segment: number, backup?: boolean) =>
+  restored: (span: boolean, island?: string, other?: string) =>
     (span ? 'Sea Cable' : 'Link') +
-    ' #' +
-    segment +
+    (span && island && other ? ' between ' + island + ' and ' + other : island ? ' on ' + island : '') +
+    ' restored.',
+  damaged: (span: boolean, island?: string, other?: string, backup?: boolean) =>
+    (span ? 'Sea Cable' : 'Link') +
+    (span && island && other ? ' between ' + island + ' and ' + other : island ? ' on ' + island : '') +
     ' down. ' +
     (backup ? 'Backup route available.' : 'Repairs underway.'),
-  node: (node: number, remaining: number) => 'Node #' + node + ' restarting. Links offline for ' + remaining + 's.',
+  node: (island: string | undefined, remaining: number) =>
+    (island ? 'Node on ' + island : 'A Node') + ' restarting. Links offline for ' + remaining + 's.',
   outage: (cause: string, name: string, power: boolean, remaining: number) =>
     cause + ' on ' + name + '. ' + (power ? 'Nearby Nodes' : 'Local provider') + ' offline for ' + remaining + 's.',
   planned: (name: string, land: string) => name + ' planned on ' + land + ' · keep nearby Nodes online.',

@@ -5,20 +5,39 @@ import { OUTAGE, type Incident, type WorldEvent } from '../sim/events';
 import type { World } from '../sim/world';
 import { landBanner } from '../ui/components';
 
-function incidentMessage(e: Incident, lands: World['lands']): string {
+function nodeIsland(world: World, id: number): string | undefined {
+  const j = world.junctions.get(id);
+  const land = j ? world.tile(j)?.land : undefined;
+  return land !== undefined && land >= 0 ? world.lands[land]?.name : undefined;
+}
+
+function segmentIslands(world: World, id: number): [string | undefined, string | undefined] {
+  const s = world.segments.get(id);
+  if (!s) return [undefined, undefined];
+  const a = nodeIsland(world, s.a);
+  const b = nodeIsland(world, s.b);
+  return [a, b && b !== a ? b : undefined];
+}
+
+function incidentMessage(e: Incident, world: World): string {
   switch (e.kind) {
-    case 'linkDamaged':
-      return messages.damaged(e.span, e.segment, e.backup);
-    case 'linkRestored':
-      return messages.restored(e.segment);
+    case 'linkDamaged': {
+      const [a, b] = segmentIslands(world, e.segment);
+      return messages.damaged(e.span, a, b, e.backup);
+    }
+    case 'linkRestored': {
+      const s = world.segments.get(e.segment);
+      const [a, b] = segmentIslands(world, e.segment);
+      return messages.restored(Boolean(s?.span), a, b);
+    }
     case 'nodeOffline':
-      return messages.node(e.node, e.remaining);
+      return messages.node(nodeIsland(world, e.node), e.remaining);
     case 'providerOffline':
-      return messages.outage(causeLabel(e.cause), lands[e.land].name, e.cause === OUTAGE.power, e.remaining);
+      return messages.outage(causeLabel(e.cause), world.lands[e.land].name, e.cause === OUTAGE.power, e.remaining);
     case 'frontArrived':
-      return messages.weather(weatherName[e.weather], lands[e.land].name);
+      return messages.weather(weatherName[e.weather], world.lands[e.land].name);
     case 'frontForecast':
-      return messages.approaching(forecastText(e.weather, lands[e.land].name), e.seconds);
+      return messages.approaching(forecastText(e.weather, world.lands[e.land].name), e.seconds);
     case 'eveningRush':
       return messages.surge;
   }
@@ -50,7 +69,7 @@ export function presentEvents(
     (event) => {
       switch (event.type) {
         case 'incident':
-          toast(incidentMessage(event.incident, world.lands));
+          toast(incidentMessage(event.incident, world));
           break;
         case 'toast':
           toast(gameText(event.message, world.lands));
