@@ -1,11 +1,11 @@
 import { inspectButton } from './components';
 import { inspectorText } from '../content/en/inspectorText';
+import { clientName, linkName } from '../content/en/placeNames';
 import { GROWTH } from '../config/clients';
 import { MAINTENANCE } from '../config/network';
 import { clientStatus } from '../content/en/glossary';
 import { acquisition, plotInfo } from '../sim/growth';
 import { causeLabel, gameText } from '../content/feedback';
-import { clientNames } from '../content/en/simulation';
 import { FRAME_AT } from '../render/construction';
 import { copy } from '../copy';
 import type { World, Building } from '../sim/world';
@@ -108,7 +108,7 @@ export function inspectHtml(world: World, selection: Selection | null): string |
   } else if (selection.kind === 'client') {
     const c = world.living.clients.get(selection.id);
     if (!c) return null;
-    title = clientNames[c.kind] + (c.annex ? inspectorText.campus : '') + ' · ' + world.lands[c.land].name;
+    title = clientName(world, c) + (c.annex ? inspectorText.campus : '') + ' · ' + world.lands[c.land].name;
     status =
       c.age < GROWTH.surveyUntil
         ? inspectorText.surveying
@@ -126,7 +126,7 @@ export function inspectHtml(world: World, selection: Selection | null): string |
           : inspectorText.noService;
     if (c.age >= GROWTH.settledAge)
       actions.push(
-        inspectButton('clientPriority', c.priority ? inspectorText.priority : inspectorText.prioritize, {
+        inspectButton('clientPriority', c.priority ? inspectorText.priority : inspectorText.prioritizeBandwidth, {
           pressed: c.priority,
         }),
       );
@@ -169,7 +169,7 @@ export function inspectHtml(world: World, selection: Selection | null): string |
     const c = s.carrier;
     const t = copy.inspect;
     const load = c.load.map((i) => GOOD_NAMES[i.good]).join(', ') || t.goodsFallback;
-    title = (s.express ? inspectorText.express : '') + (s.span ? t.seaCable : t.link) + ' #' + s.id;
+    title = (s.express ? inspectorText.express : '') + linkName(world, s.id);
     if (!s.express) actions.push(inspectButton('express', inspectorText.expressPrice));
     actions.push(
       inspectButton('cargo', inspectorText.cargoPriority(s.priority ? GOOD_NAMES[s.priority] : inspectorText.auto)),

@@ -1,8 +1,8 @@
 import { countWord } from './numbers';
 import { TUNING } from '../../config/economy';
 export const inspectorText = {
-  prioritizeRepair: 'Prioritize repair',
-  repairFirst: '★ Repair first',
+  prioritizeRepair: 'Repair first',
+  repairFirst: '★ Repairing first',
   service: (latency: number, income: string) => `${latency} ms · ${income} credits/min`,
   repairTime: (cause: string, seconds: number) => `${cause} · ${seconds}s to repair`,
   singleRoute: 'Single route',
@@ -19,12 +19,13 @@ export const inspectorText = {
   express: 'Express ',
   link: (id: number) => `Link #${id}`,
   reserve: (cached: string) => `Reserve · ${cached} ↻`,
-  prioritize: 'Prioritize',
-  prioritized: '★ First',
+  prioritize: 'Build first',
+  prioritized: '★ Building first',
+  prioritizeBandwidth: 'Boost bandwidth',
   tier: (name: string, level: number) => `${name} · Tier ${level}`,
   clear: 'Clear',
   relocate: (price: number) => `Relocate · ${price}`,
-  priority: '★ Priority',
+  priority: '★ Priority bandwidth',
   noService: 'No service. Check the nearest Node and its route to a provider.',
   settlementTip: 'Clients move in automatically. Keep a Node nearby on open land.',
   clients: (population: number, state: string, satisfaction: number) =>

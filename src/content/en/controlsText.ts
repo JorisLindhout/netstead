@@ -4,8 +4,8 @@ export const controlsText = {
   emptySaves: `No local saves yet. Islands save every ${TUNING.autosaveSeconds} seconds.`,
   island: (seed: number) => `Island ${seed}`,
   savedIslands: 'Saved islands',
-  prioritize: 'Prioritize',
-  first: '★ First',
+  prioritize: 'Build first',
+  first: '★ Building first',
   construction: (sites: number) => `Construction · ${sites}`,
   stockTrend: (seconds: number) => `Stock change · ${seconds}s`,
   frameTimes: (simulationMs: string, drawingMs: string) =>

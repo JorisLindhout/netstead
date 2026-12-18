@@ -12,6 +12,7 @@ import {
   selectField,
 } from './components';
 import { networkReportText } from '../content/en/networkReportText';
+import { buildingName, clientName, linkName, nodeName } from '../content/en/placeNames';
 import { clientStatus, buildingStatus } from '../content/en/glossary';
 import { causeLabel, forecastText } from '../content/feedback';
 import { WEATHER_COST, weatherStation, forecastLead, repairRate } from '../sim/weather';
@@ -120,14 +121,15 @@ export function clientReport(w: World) {
         c.age < GROWTH.settledAge || c.status === 'abandoned'
           ? ''
           : `<small>${networkReportText.serviceStats(c.served.toFixed(1), c.demand.toFixed(1), Math.round(c.latency), percent(c.satisfaction))}</small>`;
+      const name = clientName(w, c);
       return `<section class="desk-record">
         ${actionButton(
           `client:${c.id}`,
-          `${clientNames[c.kind]} #${c.id} ↗
+          `${safe(name)} ↗
           <small>${networkReportText.clientLocation(safe(w.lands[c.land].name), c.population)} <b class="status-${status}">${clientStatus[status]}</b></small>
           ${quality}`,
         )}
-        ${actionButton(`favor:${c.id}`, c.priority ? networkReportText.first : networkReportText.favor, { label: networkReportText.favorLabel(clientNames[c.kind], c.id), pressed: c.priority })}
+        ${actionButton(`favor:${c.id}`, c.priority ? networkReportText.favored : networkReportText.favor, { label: networkReportText.favorLabel(name), pressed: c.priority })}
       </section>`;
     })
     .join('');
@@ -190,7 +192,7 @@ export function incidentReport(w: World) {
         ([id, s]) =>
           `${actionButton(
             `link:${id}`,
-            `${networkReportText.linkFull(id, percent(s.load / s.capacity))}
+            `${networkReportText.linkFull(safe(linkName(w, id)), percent(s.load / s.capacity))}
       <small>${networkReportText.mbps(s.load.toFixed(1), s.capacity.toFixed(1), s.redundant ? networkReportText.backupAvailable : networkReportText.singleRoute)}</small>`,
             { cls: 'row' },
           )}`,
@@ -203,25 +205,22 @@ export function incidentReport(w: World) {
       ? `<p>${networkReportText.surgeTip(countdown(l.surgeUntil - w.time))}</p>${busyBlock || actionButton('bandwidth', networkReportText.showBandwidth, { cls: 'row' })}`
       : '';
   const hasOutages = !!(l.blackout || l.nodeFault || faults.length);
+  const blackoutSite = l.blackout ? w.buildings.get(l.blackout.building) : undefined;
   const repairs = hasOutages
-    ? `${l.blackout ? actionButton(`inspect${l.blackout.building}`, `${safe(causeLabel(l.blackout.cause))} ↗<small>${networkReportText.buildingToRecovery(l.blackout.building, countdown(l.blackout.remaining))}</small>`, { cls: 'row outage' }) : ''}
-    ${l.nodeFault ? `<p class="outage">${networkReportText.nodeOfflineToRecovery(l.nodeFault.node, countdown(l.nodeFault.remaining))}</p>` : ''}
+    ? `${l.blackout ? actionButton(`inspect${l.blackout.building}`, `${safe(causeLabel(l.blackout.cause))} ↗<small>${networkReportText.buildingToRecovery(safe(blackoutSite ? buildingName(w, blackoutSite) : BUILDINGS.hub.name), countdown(l.blackout.remaining))}</small>`, { cls: 'row outage' }) : ''}
+    ${l.nodeFault ? `<p class="outage">${networkReportText.nodeOfflineToRecovery(safe(nodeName(w, l.nodeFault.node)), countdown(l.nodeFault.remaining))}</p>` : ''}
     ${
       faults.length
         ? `<h3>${networkReportText.repairsActiveComplete(faults.length, l.repairs)}</h3>` +
           faults
             .map((f) => {
-              const link = w.segments.get(f.segment);
-              const label = link?.span ? networkReportText.seaCable : networkReportText.link;
               const source = f.depot !== null ? w.buildings.get(f.depot) : undefined;
-              const coverage = source
-                ? BUILDINGS[source.kind].name + ' #' + source.id
-                : networkReportText.slowFallbackRepair;
+              const coverage = source ? buildingName(w, source) : networkReportText.slowFallbackRepair;
               return `<section class="desk-record outage">
         ${actionButton(
           `link:${f.segment}`,
-          `${label} #${f.segment} ↗
-          <small>${networkReportText.left(safe(causeLabel(f.cause)), coverage, countdown(f.remaining / repairRate(w, f)))}</small>
+          `${safe(linkName(w, f.segment))} ↗
+          <small>${networkReportText.left(safe(causeLabel(f.cause)), safe(coverage), countdown(f.remaining / repairRate(w, f)))}</small>
           ${progressBar(f.duration - f.remaining, f.duration, networkReportText.repairProgress)}
         `,
         )}
@@ -253,7 +252,7 @@ export function incidentReport(w: World) {
       <strong>${networkReportText.stationLead(forecastLead(w))}</strong>
       ${
         l.weatherResearch
-          ? `<b>${station ? networkReportText.onlineAtDepot(station.id) : networkReportText.researchCompleteWaitingForDepot}</b>`
+          ? `<b>${station ? networkReportText.onlineAtDepot(safe(buildingName(w, station))) : networkReportText.researchCompleteWaitingForDepot}</b>`
           : actionButton('weatherResearch', networkReportText.researchCredits(WEATHER_COST), {
               disabled: !station || l.balance < WEATHER_COST,
             })
@@ -275,7 +274,7 @@ export function incidentReport(w: World) {
           (b) =>
             `${actionButton(
               `inspect${b.id}`,
-              `${BUILDINGS[b.kind].name} #${b.id} · ${safe(w.lands[b.land].name)} ↗
+              `${safe(buildingName(w, b))} · ${safe(w.lands[b.land].name)} ↗
       <small>${b.working ? networkReportText.onDuty : b.state === 'active' ? networkReportText.idle : buildingStatus[b.state]}</small>`,
               { cls: 'row' },
             )}`,
