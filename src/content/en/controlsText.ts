@@ -36,4 +36,5 @@ export const controlsText = {
   settlementControls: 'Settlement controls',
   islandMap: 'Island map',
   pauseSpace: 'Pause (Space)',
+  clearTool: 'Clear structure or link',
 };

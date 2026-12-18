@@ -18,6 +18,7 @@ const dockOrder = [
   { id: 'pause', label: controlsText.pauseSpace, path: icons.pause },
   { id: 'layers', label: controlsText.networkLayers, path: icons.layers },
   { id: 'map', label: controlsText.islandMap, path: icons.map },
+  { id: 'clear', label: controlsText.clearTool, path: icons.clear },
 ] as const;
 
 export function controls(
@@ -42,6 +43,7 @@ export function controls(
     cycleSpeed: () => void;
     speedLabel: () => string;
     recover: () => void;
+    toggleClear: () => void;
   },
 ) {
   const audio = new Soundscape();
@@ -89,6 +91,7 @@ export function controls(
     const id = (e.target as Element).closest('button')?.dataset.id;
     if (!id) return;
     if (id === 'pause') return toggle();
+    if (id === 'clear') return callbacks.toggleClear();
     if (id === 'menu') return menu();
     if (select(id)) return;
     if (id === 'recover') {
@@ -177,6 +180,12 @@ export function controls(
   return {
     audio,
     openReport: report,
+    setClearActive(active: boolean) {
+      const btn = dock.querySelector<HTMLButtonElement>('[data-id=clear]');
+      if (!btn) return;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    },
     onIncident(event: Incident) {
       updateServiceChip();
       // A queued incident may arrive while the user opens the report.

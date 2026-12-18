@@ -107,7 +107,6 @@ export function reportTabs(tab: ReportTab, w: World) {
 export function clientReport(w: World) {
   const l = w.living;
   const all = [...l.clients.values()];
-  const gross = all.reduce((n, c) => n + c.income, 0);
   const rows = all
     .sort(
       (a, b) =>
@@ -135,13 +134,9 @@ export function clientReport(w: World) {
   return `<div class="report-stats">
       ${stat(l.online + '/' + l.population, networkReportText.residentsOnline)}
       ${stat(l.population ? percent(l.uptime) : '—', networkReportText.service)}
-      ${stat(l.population ? Math.round(l.latency) + networkReportText.ms : '—', networkReportText.latency)}
       ${stat(Math.floor(l.balance), networkReportText.credits)}
-      ${stat(gross.toFixed(1), networkReportText.revenueMin)}
       ${stat(signed(l.income), networkReportText.netMin)}
     </div>
-    <p><b>${networkReportText.clientUptime(l.residentSeconds ? ((100 * l.onlineSeconds) / l.residentSeconds).toFixed(2) + '%' : '—')}</b><br>${networkReportText.uptimeTip}</p>
-    <p>${networkReportText.serviceTip(Math.max(0, gross - l.income).toFixed(1))}</p>
     ${actionButton('service', networkReportText.showClientService, { cls: 'row' })}
     <label class="report-select">${networkReportText.bandwidthPriority}
       ${selectField(
@@ -152,7 +147,6 @@ export function clientReport(w: World) {
         { name: 'class-priority' },
       )}
     </label>
-    <small>${networkReportText.priorityTip}</small>
     <h3>${networkReportText.clientsLeastSatisfiedFirst(all.length)}</h3>
     ${rows || emptyState(networkReportText.settlementTip)}
     ${actionButton('development', networkReportText.showDevelopmentOpportunities, { cls: 'row' })}`;
@@ -188,20 +182,42 @@ export function incidentReport(w: World) {
   const forecast = `${actionButton('weather', `${title} ↗<small>${weather}</small>`, { cls: 'row forecast' })}
     ${conditions ? `<p>${weatherEffects[conditions]}</p>` : ''}
 `;
-  const demand = w.time < l.surgeUntil ? `<p>${networkReportText.surgeTip(countdown(l.surgeUntil - w.time))}</p>` : '';
-  const repairs = `${l.blackout ? actionButton(`inspect${l.blackout.building}`, `${safe(causeLabel(l.blackout.cause))} ↗<small>${networkReportText.buildingToRecovery(l.blackout.building, countdown(l.blackout.remaining))}</small>`, { cls: 'row outage' }) : ''}
+  const busyBlock = links.length
+    ? `<h3>${networkReportText.busyRoutes(links.length)}</h3>
+    ${links
+      .slice(0, 6)
+      .map(
+        ([id, s]) =>
+          `${actionButton(
+            `link:${id}`,
+            `${networkReportText.linkFull(id, percent(s.load / s.capacity))}
+      <small>${networkReportText.mbps(s.load.toFixed(1), s.capacity.toFixed(1), s.redundant ? networkReportText.backupAvailable : networkReportText.singleRoute)}</small>`,
+            { cls: 'row' },
+          )}`,
+      )
+      .join('')}
+    ${actionButton('bandwidth', networkReportText.showBandwidth, { cls: 'row' })}`
+    : '';
+  const demand =
+    w.time < l.surgeUntil
+      ? `<p>${networkReportText.surgeTip(countdown(l.surgeUntil - w.time))}</p>${busyBlock || actionButton('bandwidth', networkReportText.showBandwidth, { cls: 'row' })}`
+      : '';
+  const hasOutages = !!(l.blackout || l.nodeFault || faults.length);
+  const repairs = hasOutages
+    ? `${l.blackout ? actionButton(`inspect${l.blackout.building}`, `${safe(causeLabel(l.blackout.cause))} ↗<small>${networkReportText.buildingToRecovery(l.blackout.building, countdown(l.blackout.remaining))}</small>`, { cls: 'row outage' }) : ''}
     ${l.nodeFault ? `<p class="outage">${networkReportText.nodeOfflineToRecovery(l.nodeFault.node, countdown(l.nodeFault.remaining))}</p>` : ''}
-    <h3>${networkReportText.repairsActiveComplete(faults.length, l.repairs)}</h3>
     ${
-      faults
-        .map((f) => {
-          const link = w.segments.get(f.segment);
-          const label = link?.span ? networkReportText.seaCable : networkReportText.link;
-          const source = f.depot !== null ? w.buildings.get(f.depot) : undefined;
-          const coverage = source
-            ? BUILDINGS[source.kind].name + ' #' + source.id
-            : networkReportText.slowFallbackRepair;
-          return `<section class="desk-record outage">
+      faults.length
+        ? `<h3>${networkReportText.repairsActiveComplete(faults.length, l.repairs)}</h3>` +
+          faults
+            .map((f) => {
+              const link = w.segments.get(f.segment);
+              const label = link?.span ? networkReportText.seaCable : networkReportText.link;
+              const source = f.depot !== null ? w.buildings.get(f.depot) : undefined;
+              const coverage = source
+                ? BUILDINGS[source.kind].name + ' #' + source.id
+                : networkReportText.slowFallbackRepair;
+              return `<section class="desk-record outage">
         ${actionButton(
           `link:${f.segment}`,
           `${label} #${f.segment} ↗
@@ -211,22 +227,18 @@ export function incidentReport(w: World) {
         )}
         ${actionButton(`dispatch:${f.segment}`, f.priority ? networkReportText.first : networkReportText.prioritize, { pressed: f.priority })}
       </section>`;
-        })
-        .join('') || emptyState(networkReportText.allLinksAreClear)
+            })
+            .join('')
+        : ''
     }
-`;
+`
+    : '';
   const primary = current?.section ?? 'forecast';
   const sections = { repairs, demand, forecast };
   const focus = current ? warningBanner(heading + sections[primary], current.warning) : forecast;
-  return `${focus}
-    ${primary !== 'repairs' ? repairs : ''}
-    <small>${networkReportText.repairTip}</small>
-    ${primary !== 'demand' ? demand : ''}
-    ${primary !== 'forecast' ? forecast : ''}
-    <div class="incident-actions">
-    <div class="protection" tabindex="-1" role="status">
+  const actions: string[] = [];
+  actions.push(`<div class="protection" tabindex="-1" role="status">
       <strong>${networkReportText.preventiveMaintenance}</strong>
-      <small>${networkReportText.protectionTip}</small>
       ${
         protectedTime > 0
           ? `<b>${networkReportText.protectedLeft(countdown(protectedTime))}</b>`
@@ -235,10 +247,10 @@ export function incidentReport(w: World) {
             })
       }
       <small>${networkReportText.balanceCredits(Math.floor(l.balance))}</small>
-    </div>
-    <div class="protection weather-research" tabindex="-1" role="status">
+    </div>`);
+  if (!l.weatherResearch || station) {
+    actions.push(`<div class="protection weather-research" tabindex="-1" role="status">
       <strong>${networkReportText.stationLead(forecastLead(w))}</strong>
-      <small>${networkReportText.researchTip}</small>
       ${
         l.weatherResearch
           ? `<b>${station ? networkReportText.onlineAtDepot(station.id) : networkReportText.researchCompleteWaitingForDepot}</b>`
@@ -246,16 +258,17 @@ export function incidentReport(w: World) {
               disabled: !station || l.balance < WEATHER_COST,
             })
       }
-      ${!station ? `<small>${networkReportText.activateDepot}</small>` : ''}
-    </div>
-    <div class="protection">
+      ${!station && !l.weatherResearch ? `<small>${networkReportText.activateDepot}</small>` : ''}
+    </div>`);
+  }
+  if (satellites > 0 || l.satelliteActive) {
+    actions.push(`<div class="protection">
       <strong>${networkReportText.satelliteBackup(l.satelliteActive ? networkReportText.inUse : satellites ? networkReportText.ready : networkReportText.stationOffline)}</strong>
-      <small>${networkReportText.satelliteTip(satellites)}</small>
       ${actionButton('satelliteMode', networkReportText.emergencyOnly(l.emergencyOnly ? networkReportText.on : networkReportText.off), { pressed: !!l.emergencyOnly })}
-      <small>${networkReportText.satelliteCost}</small>
-    </div>
-    </div>
-    <h3>${networkReportText.maintenanceSites(depots.length)}</h3>
+    </div>`);
+  }
+  const sitesDetails = `<details class="report-more">
+    <summary>${networkReportText.maintenanceSites(depots.length)}</summary>
     ${
       depots
         .map(
@@ -270,22 +283,14 @@ export function incidentReport(w: World) {
         .join('') || emptyState(networkReportText.noDepots)
     }
     ${actionButton('maintenance', networkReportText.showMaintenanceCoverage, { cls: 'row' })}
-    <h3>${networkReportText.busyRoutes(links.length)}</h3>
-    ${
-      links
-        .slice(0, 8)
-        .map(
-          ([id, s]) =>
-            `${actionButton(
-              `link:${id}`,
-              `${networkReportText.linkFull(id, percent(s.load / s.capacity))}
-      <small>${networkReportText.mbps(s.load.toFixed(1), s.capacity.toFixed(1), s.redundant ? networkReportText.backupAvailable : networkReportText.singleRoute)}</small>`,
-              { cls: 'row' },
-            )}`,
-        )
-        .join('') || emptyState(networkReportText.noBusyRoutes)
-    }
-    ${actionButton('bandwidth', networkReportText.showBandwidth, { cls: 'row' })}`;
+  </details>`;
+  return `${focus}
+    ${primary !== 'repairs' ? repairs : ''}
+    ${primary !== 'demand' ? demand : ''}
+    ${primary !== 'demand' ? busyBlock : ''}
+    ${primary !== 'forecast' ? forecast : ''}
+    <div class="incident-actions">${actions.join('')}</div>
+    ${sitesDetails}`;
 }
 
 type ChartKey = Exclude<keyof Report, 'time'>;

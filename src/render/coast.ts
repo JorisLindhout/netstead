@@ -35,13 +35,29 @@ export class Coast {
         return { x: x + rng() - 0.5, z: z + rng() - 0.5 };
       });
     // Separate stream so open-ocean fill cannot reshuffle shore plants or wildlife.
+    // Cover the entire archipelago bounds plus max-zoom frustum margin in every direction.
+    let minX = Infinity,
+      maxX = -Infinity,
+      minZ = Infinity,
+      maxZ = -Infinity;
+    for (const t of tiles) {
+      const { x, z } = toWorld(t);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    const margin = 95;
+    const step = 6;
     const open = mulberry32(world.seed ^ 0x51a7e);
-    for (let i = 0; i < 520; i++) {
-      const x = (open() - 0.5) * 140;
-      const z = (open() - 0.5) * 140;
-      const tile = world.tile(fromWorld(x, z));
-      if (tile && tile.land >= 0) continue;
-      this.sea.push({ x, z });
+    for (let gx = minX - margin; gx <= maxX + margin; gx += step) {
+      for (let gz = minZ - margin; gz <= maxZ + margin; gz += step) {
+        const x = gx + (open() - 0.5) * step * 0.9;
+        const z = gz + (open() - 0.5) * step * 0.9;
+        const tile = world.tile(fromWorld(x, z));
+        if (tile) continue;
+        this.sea.push({ x, z });
+      }
     }
     this.shoals = this.sea
       .slice()

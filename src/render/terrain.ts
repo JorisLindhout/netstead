@@ -128,11 +128,11 @@ export class Terrain {
     private world: World,
   ) {
     const water = new THREE.Mesh(
-      new THREE.PlaneGeometry(420, 420),
+      new THREE.PlaneGeometry(560, 560),
       new THREE.MeshLambertMaterial({ map: waterTexture() }),
     );
     water.rotation.x = -Math.PI / 2;
-    water.position.y = -0.36;
+    water.position.set(30, -0.36, 0);
     this.scene.add(water);
 
     this.buildGround();

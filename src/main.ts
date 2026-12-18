@@ -9,7 +9,7 @@ import { BUILDINGS, type BuildingKind } from './defs';
 import { inspectHtml, type Selection } from './ui/inspector';
 import './style.css';
 import { copy } from './copy';
-import { type Hex, adjacent, eq, line, neighbors, toWorld } from './hex';
+import { type Hex, adjacent, eq, hkey, line, neighbors, toWorld } from './hex';
 import { Input } from './input';
 import { Renderer } from './render/renderer';
 import { controls } from './controls';
@@ -70,9 +70,16 @@ let selection: Selection | null = null;
 let speed = demoFocus && (demo === 'city' || demo === 'metropolis') ? 0.5 : 1;
 let drawPath: Hex[] | null = null;
 let spanFrom: Hex | null = null;
+let anchorPath: Hex | null = null;
+let anchorSpan: Hex | null = null;
 let highlightKey = '';
 
 let desk: ReturnType<typeof controls>;
+function clearAnchors() {
+  anchorPath = null;
+  anchorSpan = null;
+  renderer.setPreview([], true);
+}
 function cycleSpeed() {
   speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 0.5 : 1;
   hud.setSpeed(speed);
@@ -80,8 +87,10 @@ function cycleSpeed() {
 const hud = new Hud(document.getElementById('hud')!, {
   selectTool(id) {
     renderer.setBlueprint(null, null, false);
+    clearAnchors();
     tool = id;
     hud.setTool(id);
+    desk?.setClearActive(id === 'clear');
     if (id !== 'look') select(null);
     highlightKey = '';
   },
@@ -145,6 +154,17 @@ desk = controls(world, renderer, {
   cycleSpeed,
   speedLabel: () => hud.speedLabel(),
   recover: () => order({ type: 'recover' }),
+  toggleClear() {
+    const next: ToolId = tool === 'clear' ? 'look' : 'clear';
+    renderer.setBlueprint(null, null, false);
+    clearAnchors();
+    tool = next;
+    if (next === 'clear') hud.closeTray();
+    hud.setTool(next);
+    desk.setClearActive(next === 'clear');
+    if (next !== 'look') select(null);
+    highlightKey = '';
+  },
   save: () =>
     hud.toast(
       island.save() ? mainText.islandSaved : island.demo ? mainText.demosAreTemporary : mainText.saveUnavailable,
@@ -170,8 +190,10 @@ function inspect(id: number) {
   select({ kind: 'building', id });
 }
 function focus(s: Selection) {
+  clearAnchors();
   tool = 'look';
   hud.setTool(tool);
+  desk.setClearActive(false);
   select(s);
   const h = selectionHex();
   if (h) {
@@ -252,10 +274,37 @@ new Input(canvas, renderer, {
         else select(null);
         return;
       }
-      case 'path':
+      case 'path': {
+        const hit = snapOrigin(x, y, true, pathOrigin, 0.85);
+        if (!anchorPath) {
+          if (!hit) return hud.toast(copy.toast.dragLink);
+          anchorPath = hit;
+          renderer.setPreview([hit], true);
+          return;
+        }
+        const target = hit ?? h;
+        if (eq(target, anchorPath)) return clearAnchors();
+        const routed = routePath(anchorPath, target);
+        clearAnchors();
+        if (routed && routed.length >= 2) return order({ type: 'link', path: routed });
         return hud.toast(copy.toast.dragLink);
-      case 'span':
-        return hud.toast(copy.toast.dragSpan);
+      }
+      case 'span': {
+        if (!anchorSpan) {
+          const hit = snapOrigin(x, y, true, spanOrigin, 0.95);
+          if (!hit) return hud.toast(copy.toast.dragSpan);
+          anchorSpan = hit;
+          renderer.setPreview([hit], true, true);
+          return;
+        }
+        if (eq(h, anchorSpan)) return clearAnchors();
+        const from = anchorSpan;
+        clearAnchors();
+        const err = orders.execute({ type: 'span', from, to: h });
+        report(err);
+        if (!err) hud.toast(copy.toast.spanPlanned);
+        return;
+      }
       case 'junction':
         return order({ type: 'node', at: h });
       case 'clear':
@@ -267,15 +316,16 @@ new Input(canvas, renderer, {
 
   drawStart(x, y, snap) {
     if (tool === 'path') {
-      const start = snapOrigin(x, y, snap, pathOrigin);
+      if (anchorPath) return false;
+      const start = snapOrigin(x, y, snap, pathOrigin, 0.85);
       if (!start) return false;
       drawPath = [{ q: start.q, r: start.r }];
       renderer.setPreview(drawPath, false);
       return true;
     }
     if (tool === 'span') {
-      // Always snap — a miss on the shore Node used to pan the camera instead.
-      const start = snapOrigin(x, y, true, spanOrigin);
+      if (anchorSpan) return false;
+      const start = snapOrigin(x, y, snap, spanOrigin, 0.95);
       if (!start) return false;
       spanFrom = start;
       return true;
@@ -299,13 +349,26 @@ new Input(canvas, renderer, {
 
   drawEnd(x, y) {
     if (drawPath) {
-      if (drawPath.length >= 2) order({ type: 'link', path: drawPath });
+      if (drawPath.length >= 2) {
+        order({ type: 'link', path: drawPath });
+      } else {
+        // A short tap on a start node anchors it so the player can pan/zoom and tap the destination.
+        anchorPath = drawPath[0];
+        drawPath = null;
+        renderer.setPreview([anchorPath], true);
+        return;
+      }
     } else if (spanFrom) {
       const h = renderer.hexAt(x, y);
       if (h && !eq(h, spanFrom)) {
         const err = orders.execute({ type: 'span', from: spanFrom, to: h });
         report(err);
         if (!err) hud.toast(copy.toast.spanPlanned);
+      } else {
+        anchorSpan = spanFrom;
+        spanFrom = null;
+        renderer.setPreview([anchorSpan], true, true);
+        return;
       }
     }
     this.drawCancel();
@@ -333,7 +396,7 @@ function spanOrigin(h: Hex): Hex | null {
   return world.junctionAt(h) && world.isShore(h) ? h : null;
 }
 
-function snapOrigin(x: number, y: number, snap: boolean, origin: (h: Hex) => Hex | null): Hex | null {
+function snapOrigin(x: number, y: number, snap: boolean, origin: (h: Hex) => Hex | null, maxRadius = 0.85): Hex | null {
   const h = renderer.hexAt(x, y);
   if (!h) return null;
   const hit = origin(h);
@@ -341,7 +404,7 @@ function snapOrigin(x: number, y: number, snap: boolean, origin: (h: Hex) => Hex
   const p = renderer.groundAt(x, y);
   if (!p) return null;
   let best: Hex | null = null;
-  let bestD = Infinity;
+  let bestD = maxRadius * maxRadius;
   for (const n of neighbors(h)) {
     const start = origin(n);
     if (!start) continue;
@@ -353,6 +416,35 @@ function snapOrigin(x: number, y: number, snap: boolean, origin: (h: Hex) => Hex
     }
   }
   return best;
+}
+
+function routePath(from: Hex, to: Hex): Hex[] | null {
+  const targetKey = hkey(to.q, to.r);
+  const startKey = hkey(from.q, from.r);
+  if (startKey === targetKey) return null;
+  const prev = new Map<number, Hex | null>([[startKey, null]]);
+  const queue: Hex[] = [from];
+  for (let i = 0; i < queue.length && queue.length < 400; i++) {
+    const cur = queue[i];
+    for (const n of neighbors(cur)) {
+      const k = hkey(n.q, n.r);
+      if (prev.has(k)) continue;
+      const step = world.pathStep(n);
+      if (step === 'blocked') continue;
+      prev.set(k, cur);
+      if (k === targetKey) {
+        const path: Hex[] = [];
+        let node: Hex | null = n;
+        while (node) {
+          path.push({ q: node.q, r: node.r });
+          node = prev.get(hkey(node.q, node.r)) ?? null;
+        }
+        return path.reverse();
+      }
+      if (step === 'open') queue.push(n);
+    }
+  }
+  return null;
 }
 
 function extendPath(path: Hex[], h: Hex) {
@@ -378,8 +470,10 @@ window.addEventListener('keydown', (e) => {
   if (world.lost || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
     renderer.setBlueprint(null, null, false);
+    clearAnchors();
     tool = 'look';
     hud.setTool('look');
+    desk.setClearActive(false);
     hud.closeTray();
     select(null);
     highlightKey = '';
@@ -387,12 +481,29 @@ window.addEventListener('keydown', (e) => {
 });
 
 function syncViewport() {
-  const height = window.visualViewport?.height ?? window.innerHeight;
+  const vv = window.visualViewport?.height ?? window.innerHeight;
+  const baseHeight = Math.max(vv, window.innerHeight);
+  const standalone =
+    matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const landscape = window.innerWidth > window.innerHeight;
+  const screenW = landscape
+    ? Math.max(window.screen.width, window.screen.height)
+    : Math.min(window.screen.width, window.screen.height);
+  const screenH = landscape
+    ? Math.min(window.screen.width, window.screen.height)
+    : Math.max(window.screen.width, window.screen.height);
+  // On iOS standalone PWAs with black-translucent + viewport-fit=cover, WebKit reports
+  // innerHeight / visualViewport.height short by the status-bar inset, exposing a bottom strip.
+  const fullscreenStandalone = standalone && Math.abs(window.innerWidth - screenW) <= 2;
+  const height = fullscreenStandalone && screenH > baseHeight && screenH - baseHeight <= 120 ? screenH : baseHeight;
   document.documentElement.style.setProperty('--app-height', `${Math.round(height)}px`);
   renderer.resize();
 }
 syncViewport();
 new ResizeObserver(syncViewport).observe(canvas);
+window.addEventListener('resize', syncViewport);
+window.addEventListener('pageshow', syncViewport);
 window.visualViewport?.addEventListener('resize', syncViewport);
 window.visualViewport?.addEventListener('scroll', syncViewport);
 window.addEventListener('orientationchange', () => requestAnimationFrame(syncViewport));

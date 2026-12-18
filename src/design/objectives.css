@@ -1,7 +1,7 @@
 .hint {
   --hint-width: min(414px, 100% - 480px);
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 10px);
+  top: calc(var(--hud-top-inset) + 10px);
   left: 50%;
   transform: translateX(-50%);
   width: var(--hint-width);

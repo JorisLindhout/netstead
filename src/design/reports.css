@@ -25,12 +25,13 @@
 }
 .desk .report-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-15) var(--space-5);
-  padding: var(--space-14) var(--space-6);
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-12) var(--space-8);
+  padding: var(--space-12) var(--space-8);
   background: var(--success-pale);
   border-radius: var(--radius-16);
   text-align: center;
+  margin-bottom: var(--space-10);
 }
 .report-stats b {
   font-size: var(--font-17);
@@ -174,4 +175,16 @@
   border-radius: var(--radius-12);
   background: var(--outage);
   padding: var(--space-10);
+}
+.desk .report-more {
+  margin-top: var(--space-12);
+  padding-top: var(--space-10);
+  border-top: 1px solid var(--divider-muted);
+}
+.desk .report-more summary {
+  cursor: pointer;
+  font-weight: var(--weight-700);
+  font-size: var(--font-13);
+  color: var(--report-text);
+  padding: var(--space-4) 0;
 }

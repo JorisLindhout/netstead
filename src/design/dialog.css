@@ -7,7 +7,7 @@
 .dock {
   position: fixed;
   left: calc(12px + env(safe-area-inset-left));
-  top: clamp(88px, 18vh, 160px);
+  top: max(calc(var(--hud-top-inset) + 64px), clamp(88px, 18vh, 160px));
   display: grid;
   gap: var(--space-5);
   padding: var(--space-5);
@@ -123,7 +123,7 @@
 }
 @media (max-height: 550px) {
   .dock {
-    --dock-offset: calc(env(safe-area-inset-top) + 75px);
+    --dock-offset: calc(var(--hud-top-inset) + 75px);
     top: var(--dock-offset);
     max-height: calc(100dvh - var(--dock-offset) - env(safe-area-inset-bottom) - 54px);
     overflow-y: auto;
@@ -138,7 +138,7 @@
 }
 @media (max-height: 500px) and (min-width: 600px) and (max-width: 800px) {
   .dock {
-    --dock-offset: calc(env(safe-area-inset-top) + 72px);
+    --dock-offset: calc(var(--hud-top-inset) + 72px);
   }
 }
 @media (max-width: 550px) {

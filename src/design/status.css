@@ -147,7 +147,7 @@
 .toast {
   align-self: center;
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 100px);
+  top: calc(var(--hud-top-inset) + 100px);
   z-index: 4;
   font-size: var(--font-14);
   font-weight: var(--weight-600);

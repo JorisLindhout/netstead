@@ -13,7 +13,7 @@ export function toolInfo(id: ToolId): { label: string; cost?: number } {
 }
 
 export const GROUPS: { id: keyof typeof copy.groups; label: string; family: Family; tools: ToolId[] }[] = [
-  { id: 'ways', label: copy.groups.ways, family: 'network', tools: ['path', 'junction', 'cache', 'depot', 'clear'] },
+  { id: 'ways', label: copy.groups.ways, family: 'network', tools: ['path', 'junction', 'cache', 'depot'] },
   { id: 'power', label: copy.groups.power, family: 'power', tools: ['solarPanel', 'batteryWorks', 'powerStation'] },
   { id: 'soft', label: copy.groups.soft, family: 'hardware', tools: ['sifter', 'glassworks', 'workshop'] },
   {

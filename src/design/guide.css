@@ -73,16 +73,16 @@
     left: auto;
     transform: none;
     right: calc(env(safe-area-inset-right) + 10px);
-    top: calc(env(safe-area-inset-top) + 56px);
+    top: calc(var(--hud-top-inset) + 56px);
   }
 }
 
 .hint.guided ~ .toast {
-  top: calc(env(safe-area-inset-top) + 202px);
+  top: calc(var(--hud-top-inset) + 202px);
 }
 @media (max-width: 800px) and (min-height: 501px) {
   .hint.guided ~ .toast {
-    top: calc(env(safe-area-inset-top) + 262px);
+    top: calc(var(--hud-top-inset) + 262px);
   }
 }
 @media (max-width: 370px), (max-height: 500px) {
@@ -116,7 +116,7 @@
     max-height: 44dvh;
   }
   .hint.guided ~ .toast {
-    top: calc(env(safe-area-inset-top) + 65px);
+    top: calc(var(--hud-top-inset) + 65px);
     left: 12%;
     max-width: 42%;
   }

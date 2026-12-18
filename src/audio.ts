@@ -2,6 +2,26 @@ import type { Incident } from './sim/events';
 import type { World } from './sim/world';
 import { fromWorld, toWorld } from './hex';
 
+// Minimal 1-sample silent PCM WAV to activate iOS playback audio session on first gesture.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+type AudioCtor = typeof AudioContext;
+function audioContextCtor(): AudioCtor | undefined {
+  return (
+    globalThis.AudioContext ?? (globalThis as typeof globalThis & { webkitAudioContext?: AudioCtor }).webkitAudioContext
+  );
+}
+
+function requestPlaybackSession() {
+  const nav = globalThis.navigator as (Navigator & { audioSession?: { type: string } }) | undefined;
+  if (!nav?.audioSession) return;
+  try {
+    nav.audioSession.type = 'playback';
+  } catch {
+    /* Unsupported audioSession value */
+  }
+}
+
 export class Soundscape {
   private context?: AudioContext;
   private sea?: GainNode;
@@ -10,7 +30,8 @@ export class Soundscape {
   private lastStrike = -1;
   private beat = 0;
   private next = 0;
-  enabled = typeof AudioContext !== 'undefined';
+  private iosSessionUnlocked = false;
+  enabled = typeof audioContextCtor() !== 'undefined';
   private master?: GainNode;
 
   constructor() {
@@ -19,21 +40,26 @@ export class Soundscape {
     } catch {
       /* Private storage */
     }
+    requestPlaybackSession();
     const unlock = (e: Event) => {
       if (!this.enabled || (e.target instanceof Element && e.target.closest('[data-id="sound"],[data-id="audio"]')))
         return;
-      this.start();
+      this.start(true);
     };
-    for (const name of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(name, unlock, true);
-    document.addEventListener('visibilitychange', () => {
+    for (const name of ['touchstart', 'touchend', 'click', 'pointerdown', 'pointerup', 'keydown'])
+      window.addEventListener(name, unlock, true);
+    const resumeIfVisible = () => {
       if (!this.context) return;
       if (document.hidden) void this.context.suspend();
-      else if (this.enabled) this.start();
-    });
+      else if (this.enabled) this.start(false);
+    };
+    document.addEventListener('visibilitychange', resumeIfVisible);
+    window.addEventListener('pageshow', resumeIfVisible);
+    window.addEventListener('focus', resumeIfVisible);
   }
 
   toggle() {
-    if (typeof AudioContext === 'undefined') return;
+    if (typeof audioContextCtor() === 'undefined') return;
     this.enabled = !this.enabled;
     try {
       localStorage.setItem('netstead.muted', this.enabled ? 'no' : 'yes');
@@ -41,14 +67,32 @@ export class Soundscape {
       /* Session only */
     }
     if (this.enabled) {
-      this.start();
+      this.start(true);
       if (this.master) this.master.gain.value = 0.8;
     } else if (this.master) this.master.gain.value = 0;
   }
 
-  private start() {
+  private unlockIosPlayback() {
+    if (this.iosSessionUnlocked || typeof Audio === 'undefined') return;
+    this.iosSessionUnlocked = true;
+    try {
+      const el = new Audio(SILENT_WAV);
+      el.setAttribute('playsinline', '');
+      void el.play().catch(() => {
+        this.iosSessionUnlocked = false;
+      });
+    } catch {
+      /* Audio element unavailable */
+    }
+  }
+
+  private start(fromGesture = false) {
+    requestPlaybackSession();
+    if (fromGesture) this.unlockIosPlayback();
     if (this.context?.state === 'running') return;
-    const a = (this.context ??= new AudioContext());
+    const Ctor = audioContextCtor();
+    if (!Ctor) return;
+    const a = (this.context ??= new Ctor());
     void a.resume().catch(() => {
       /* Retry on the next gesture. */
     });

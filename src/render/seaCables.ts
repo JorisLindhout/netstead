@@ -132,7 +132,21 @@ export class SeaCables {
   }
   segmentPoint(s: Segment, pos: number): THREE.Vector3 {
     const span = this.spans.get(s.id);
-    if (span) return span.curve.getPointAt(Math.min(1, Math.max(0, pos))).setY(0.04);
+    if (span) {
+      const u = Math.min(1, Math.max(0, pos));
+      const p = span.curve.getPointAt(u);
+      const a = span.curve.getPointAt(0);
+      const b = span.curve.getPointAt(1);
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz) || 1;
+      // Ride cleanly alongside the cable in open water and bow clear of the shore terminal domes at both ends.
+      const nx = -dz / len;
+      const nz = dx / len;
+      const endClearance = 0.22 * Math.cos(Math.PI * u) ** 4;
+      const offset = 0.72 + endClearance;
+      return new THREE.Vector3(p.x + nx * offset, 0.03, p.z + nz * offset);
+    }
     const t = pos * s.len;
     const i = Math.min(s.len - 1, Math.floor(t));
     const a = worldVec(s.path[i]);

@@ -451,7 +451,9 @@ export class Renderer {
       const dx = ahead.x - target.x;
       const dz = ahead.z - target.z;
       if (dx * dx + dz * dz > 1e-6) g.rotation.y = Math.atan2(dx, dz);
-      const bob = Math.abs(crewStride(t, worker.id)) * DIMENSIONS.crewBob * CREW_SCALE;
+      const bob = walk.seg.span
+        ? 0.02 * Math.sin(t * 3 + worker.id)
+        : Math.abs(crewStride(t, worker.id)) * DIMENSIONS.crewBob * CREW_SCALE;
       target.y += bob;
     } else if (worker.state === 'job' && worker.job) {
       const job = this.world.buildings.get(worker.job);
